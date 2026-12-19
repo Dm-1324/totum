@@ -8,6 +8,10 @@ export const MAX_TEXT_LENGTH = 10_000;
 export const HOST_DB_ARG = "--db=";
 export const hostDbArg = (path: string): string => HOST_DB_ARG + path;
 
+/** The user's roaming AppData folder (app.getPath("appData")), for the Start-menu index. */
+export const HOST_APPDATA_ARG = "--appdata=";
+export const hostAppDataArg = (path: string): string => HOST_APPDATA_ARG + path;
+
 /** ui -> main request/reply channel; see chat.ts. */
 export const CHAT_SEND = "chat.send";
 /** ui -> main: start a new conversation (restarts the agent with an empty memory). */

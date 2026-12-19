@@ -13,6 +13,8 @@ export interface RequiredCase {
   scope: Scope;
   /** The capability under test, with fake OS dependencies. */
   make: (db: Db) => AnyCapability[];
+  /** Whether a successful call can be undone from the log. Default: tier 1. */
+  undoable?: boolean;
   /** How many side effects happened so far (fake OS calls). */
   effects: () => number;
 }
@@ -85,7 +87,7 @@ export function requiredCapabilityTests(c: RequiredCase): void {
           input: JSON.stringify(c.input),
           outcome: "ok",
           approver: "user",
-          undoable: c.tier === 1,
+          undoable: c.undoable ?? c.tier === 1,
         }),
       ]);
     });

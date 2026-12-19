@@ -1,8 +1,10 @@
 import type { CapabilitySpec } from "../capability.js";
+import { appOpenSpec } from "./app.js";
 import { mediaControlSpec } from "./media.js";
 import { systemStatusSpec } from "./system.js";
 import { testDangerSpec, testEchoSpec, testNoteSpec, testSendSpec } from "./test.js";
 
+export * from "./app.js";
 export * from "./media.js";
 export * from "./system.js";
 export * from "./test.js";
@@ -13,6 +15,7 @@ export * from "./test.js";
  */
 export const PRODUCTION_CAPABILITY_SPECS: ReadonlyArray<CapabilitySpec<unknown, unknown>> = [
   systemStatusSpec,
+  appOpenSpec,
   mediaControlSpec,
 ];
 

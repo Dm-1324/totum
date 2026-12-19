@@ -1,10 +1,10 @@
 import { PRODUCTION_CAPABILITY_SPECS } from "@totum/shared";
 import { describe, expect, it } from "vitest";
 import { openDb } from "./db.js";
-import { productionCapabilities } from "./registry.js";
+import { inertOs, productionCapabilities } from "./registry.js";
 
 describe("productionCapabilities", () => {
-  const capabilities = productionCapabilities(openDb(":memory:"));
+  const capabilities = productionCapabilities(openDb(":memory:"), inertOs);
 
   it("contains no test capabilities", () => {
     expect(capabilities.map((c) => c.id).filter((id) => id.startsWith("test."))).toEqual([]);

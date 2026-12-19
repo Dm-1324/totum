@@ -8,6 +8,7 @@ import {
   CHAT_SEND,
   GRANTS_LIST,
   GRANTS_REVOKE,
+  hostAppDataArg,
   hostDbArg,
   type Log,
   PERMISSION_ANSWER,
@@ -111,6 +112,7 @@ const host = new Supervisor({
   spawn: () =>
     forkUtility(join(import.meta.dirname, "host.js"), "Totum host", [
       hostDbArg(join(app.getPath("userData"), "totum.db")),
+      hostAppDataArg(app.getPath("appData")),
     ]),
   log,
   onMessage: (message) => hostClient.receive(message),
