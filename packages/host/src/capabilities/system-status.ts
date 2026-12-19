@@ -36,7 +36,12 @@ export function systemStatus(probe: SystemProbe): Capability<SystemStatusInput, 
     describe: () => "Read this PC's battery, CPU load, memory use, free disk space and uptime",
     async run(): Promise<Result<SystemStatusOutput>> {
       try {
-        const [battery, cpu, disk] = await Promise.all([probe.battery(), probe.cpuLoadPercent(), probe.disk()]);
+        // The battery query runs PowerShell and can fail on its own; the rest still answers (battery null).
+        const [battery, cpu, disk] = await Promise.all([
+          probe.battery().catch(() => undefined),
+          probe.cpuLoadPercent(),
+          probe.disk(),
+        ]);
         const memory = probe.memory();
         return {
           ok: true,

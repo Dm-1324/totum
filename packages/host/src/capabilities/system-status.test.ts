@@ -54,6 +54,11 @@ describe("system.status", () => {
     expect(await run(probe(null))).toMatchObject({ ok: true, output: { batteryPercent: null, charging: null } });
   });
 
+  it("still answers with battery null when only the battery query fails", async () => {
+    const noBattery = { ...probe(), battery: () => Promise.reject(new Error("CIM failed")) };
+    expect(await run(noBattery)).toMatchObject({ ok: true, output: { batteryPercent: null, charging: null, cpuLoadPercent: 23 } });
+  });
+
   it("fails with a hint when a reading fails", async () => {
     const broken = { ...probe(), disk: () => Promise.reject(new Error("statfs failed")) };
     expect(await run(broken)).toMatchObject({ ok: false, code: "status_unavailable", hint: expect.any(String) });

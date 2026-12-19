@@ -1,22 +1,17 @@
 import { z } from "zod";
 import type { CapabilitySpec } from "../capability.js";
 
+// One required time field: small local models mix up "minutes" and "clock time"
+// fields when both exist (M3 live run). A clock time is turned into minutes by
+// the model, which has the local time in its system prompt.
 export const ReminderSetInput = z
   .object({
     /** What to remind about. Default "Timer". */
     text: z.string().trim().min(1).max(200).optional(),
-    /** Minutes from now (a timer). Give this or `at`. */
-    inMinutes: z.number().int().min(1).max(10_080).optional(),
-    /** A local time today (or tomorrow if passed), 24-hour "HH:MM". */
-    at: z
-      .string()
-      .regex(/^([01]?\d|2[0-3]):[0-5]\d$/)
-      .optional(),
+    /** Minutes from now. */
+    inMinutes: z.number().int().min(1).max(10_080),
   })
-  .strict()
-  .refine((input) => (input.inMinutes === undefined) !== (input.at === undefined), {
-    message: "Give exactly one of inMinutes or at.",
-  });
+  .strict();
 export type ReminderSetInput = z.infer<typeof ReminderSetInput>;
 
 export const ReminderSetOutput = z
@@ -35,8 +30,8 @@ export const reminderSetSpec: CapabilitySpec<ReminderSetInput, ReminderSetOutput
   id: "reminder.set",
   tier: 1,
   description:
-    "Sets a timer or reminder; Windows shows a notification when it is due. For a timer give only inMinutes. " +
-    'Give only at (24-hour HH:MM) for a clock time, e.g. "remind me at 17:30". Never both. Example input: {"text":"Timer","inMinutes":2}',
+    "Sets a timer or reminder; Windows shows a notification when it is due. inMinutes = minutes from now " +
+    '(for a clock time, count the minutes from the local time). Use for "2 minute ka timer lagao". Example input: {"text":"Timer","inMinutes":2}',
   input: ReminderSetInput,
   output: ReminderSetOutput,
 };

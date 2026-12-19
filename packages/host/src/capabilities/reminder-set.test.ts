@@ -77,13 +77,13 @@ describe("reminder.set", () => {
   it("describes exactly what will be set", () => {
     const capability = reminderSet(new Reminders(openDb(":memory:"), () => {}));
     expect(capability.describe({ inMinutes: 2 })).toBe('Remind you in 2 minutes: "Timer"');
-    expect(capability.describe({ text: "call mom", at: "17:30" })).toBe('Remind you at 17:30: "call mom"');
+    expect(capability.describe({ text: "call mom", inMinutes: 1 })).toBe('Remind you in 1 minute: "call mom"');
   });
 
   it.each([
-    ["neither time", { text: "x" }],
-    ["both times", { inMinutes: 2, at: "17:30" }],
-    ["a bad time", { at: "25:00" }],
+    ["no time", { text: "x" }],
+    ["a clock time field", { inMinutes: 2, at: "17:30" }],
+    ["minutes as text", { inMinutes: "2 minutes" }],
     ["zero minutes", { inMinutes: 0 }],
     ["fractional minutes", { inMinutes: 1.5 }],
     ["over a week", { inMinutes: 20_000 }],
@@ -116,10 +116,8 @@ describe("Reminders across a restart", () => {
 });
 
 describe("dueTime", () => {
-  it("handles minutes and HH:MM today or tomorrow", () => {
+  it("is minutes from now", () => {
     expect(dueTime({ inMinutes: 2 }, START)).toEqual(new Date(2026, 11, 20, 21, 32));
-    expect(dueTime({ at: "22:00" }, START)).toEqual(new Date(2026, 11, 20, 22, 0));
-    expect(dueTime({ at: "7:15" }, START)).toEqual(new Date(2026, 11, 21, 7, 15));
-    expect(dueTime({ at: "21:30" }, START)).toEqual(new Date(2026, 11, 21, 21, 30));
+    expect(dueTime({ inMinutes: 24 * 60 }, START)).toEqual(new Date(2026, 11, 21, 21, 30));
   });
 });

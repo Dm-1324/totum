@@ -83,14 +83,9 @@ export class Reminders {
   }
 }
 
-/** When a reminder is due: minutes from now, or the next HH:MM (today, else tomorrow). */
+/** When a reminder is due. */
 export function dueTime(input: ReminderSetInput, now: Date): Date {
-  if (input.inMinutes !== undefined) return new Date(now.getTime() + input.inMinutes * 60_000);
-  const [hours, minutes] = (input.at ?? "0:00").split(":").map(Number) as [number, number];
-  const due = new Date(now);
-  due.setHours(hours, minutes, 0, 0);
-  if (due.getTime() <= now.getTime()) due.setDate(due.getDate() + 1);
-  return due;
+  return new Date(now.getTime() + input.inMinutes * 60_000);
 }
 
 const localTime = (date: Date) => date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -102,7 +97,7 @@ export function reminderSet(reminders: Reminders, now: () => Date = () => new Da
     ...reminderSetSpec,
     scopeOf: () => REMINDER_SCOPE,
     describe: (input) => {
-      const when = input.inMinutes !== undefined ? `in ${input.inMinutes} minute${input.inMinutes === 1 ? "" : "s"}` : `at ${input.at}`;
+      const when = `in ${input.inMinutes} minute${input.inMinutes === 1 ? "" : "s"}`;
       return `Remind you ${when}: ${JSON.stringify(textOf(input))}`;
     },
     async run(input): Promise<Result<ReminderSetOutput>> {
