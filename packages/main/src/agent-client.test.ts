@@ -131,6 +131,16 @@ describe("AgentClient: a request never hangs", () => {
     expect(client.pendingCount).toBe(0);
   });
 
+  it("asks for the agent to be replaced when a request times out, so a stale run can't continue", async () => {
+    const onTimeout = vi.fn();
+    const client = new AgentClient({ post: () => true, log: vi.fn<Log>(), onTimeout });
+    client.markUp();
+    const result = track(client.send("hello"));
+    await vi.advanceTimersByTimeAsync(DEFAULT_TIMEOUT_MS);
+    expect(result.error).toBeInstanceOf(AgentRequestError);
+    expect(onTimeout).toHaveBeenCalledOnce();
+  });
+
   it("fails every pending request at once when the agent goes down", async () => {
     const { client } = setup();
     const a = track(client.send("one"));

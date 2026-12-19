@@ -47,6 +47,8 @@ const agentClient = new AgentClient({
   log,
   onCapabilityRequest: (message) => relayCapabilityRequest(message, { agent: agentClient, host: hostClient, taint, log }),
   onCapabilityRefused: (message) => relayCapabilityRefused(message, { agent: agentClient, host: hostClient }),
+  // A timed-out task may still be running in the agent: replace it so it can't act later.
+  onTimeout: () => void agent.restart("The agent took too long and is restarting."),
   onModelRequest: (message) =>
     relayModelRequest(message, { agent: agentClient, host: hostClient, budget: modelBudget, log }),
 });

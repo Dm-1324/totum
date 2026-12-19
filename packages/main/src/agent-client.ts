@@ -34,6 +34,11 @@ export interface AgentClientOptions {
   onCapabilityRequest?: (message: AgentCapabilityRequest) => void;
   /** The agent refused to send a malformed call; main has it audited. */
   onCapabilityRefused?: (message: AgentCapabilityRefused) => void;
+  /**
+   * A request timed out. The agent may still be running that task; main restarts
+   * it so a stale run can't act under the next message's task id.
+   */
+  onTimeout?: () => void;
   /** The agent asked the model something; main relays it to host (router.ts). */
   onModelRequest?: (message: AgentModelRequest) => void;
 }
@@ -66,6 +71,7 @@ export class AgentClient {
   readonly #onCapabilityRequest: AgentClientOptions["onCapabilityRequest"];
   readonly #onCapabilityRefused: AgentClientOptions["onCapabilityRefused"];
   readonly #onModelRequest: AgentClientOptions["onModelRequest"];
+  readonly #onTimeout: AgentClientOptions["onTimeout"];
   #downReason: string | undefined = "The agent is starting. Try again in a moment.";
   #holds = 0;
 
@@ -77,6 +83,7 @@ export class AgentClient {
     this.#onCapabilityRequest = options.onCapabilityRequest;
     this.#onCapabilityRefused = options.onCapabilityRefused;
     this.#onModelRequest = options.onModelRequest;
+    this.#onTimeout = options.onTimeout;
   }
 
   /**
@@ -163,6 +170,7 @@ export class AgentClient {
       this.#log("warn", "main: agent request timed out", { id, timeoutMs: this.#timeoutMs });
       const seconds = Math.round(this.#timeoutMs / 1000);
       pending.reject(new AgentRequestError("agent_timeout", `The agent didn't answer within ${seconds} seconds.`));
+      this.#onTimeout?.();
     }, this.#timeoutMs);
   }
 
