@@ -19,9 +19,10 @@ The handoff note between Claude Code sessions. Read it first; update it last
 ## Next
 
 Milestone 3 (agent loop) per `docs/build-plan.md`; start with `/milestone 3`.
+2026-12-15 sprint: M3 plus four real capabilities from `docs/ultron-features.md`
+(`system.status`, `app.open`, `media.control`, `reminder.set`), so Totum does real work.
 The manual `pnpm dev` check (`docs/plans/m2-manual-check.md`: Enter on the tier-2 dialog
 must reject; wait >10 s, chat must not time out) was not run by Claude: do it once.
-Push to the private `Dm-1324/totum` repo (not on GitHub yet).
 
 ## Done
 
