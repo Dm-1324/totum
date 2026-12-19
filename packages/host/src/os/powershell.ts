@@ -3,12 +3,26 @@
 // interpolated into them (numbers and enum values only, checked by the
 // capability's zod schema first).
 import { execFile } from "node:child_process";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
-const windowsDir = () => process.env["SystemRoot"] ?? process.env["windir"] ?? "C:\Windows";
-export const system32 = () => join(windowsDir(), "System32");
-export const powerShellExe = () => join(system32(), "WindowsPowerShell", "v1.0", "powershell.exe");
-export const explorerExe = () => join(windowsDir(), "explorer.exe");
+/** The Windows folder, or undefined if the environment doesn't name an absolute one (then nothing runs). */
+export function windowsDir(env: Record<string, string | undefined> = process.env): string | undefined {
+  const dir = env["SystemRoot"] ?? env["windir"];
+  return dir && isAbsolute(dir) && /^[A-Za-z]:\\/.test(dir) ? dir : undefined;
+}
+
+export const system32 = (dir: string) => join(dir, "System32");
+export const powerShellExe = (dir: string) => join(system32(dir), "WindowsPowerShell", "v1.0", "powershell.exe");
+export const explorerExe = (dir: string) => join(dir, "explorer.exe");
+
+/** Host's environment minus the model settings: a spawned program never sees the provider key. */
+export function childEnv(env: Record<string, string | undefined> = process.env): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (value !== undefined && !key.toUpperCase().startsWith("TOTUM_MODEL")) out[key] = value;
+  }
+  return out;
+}
 
 export interface ExecResult {
   ok: boolean;
@@ -16,17 +30,22 @@ export interface ExecResult {
   stderr: string;
 }
 
-export function runProgram(file: string, args: readonly string[], timeoutMs = 10_000): Promise<ExecResult> {
+const noWindows: ExecResult = { ok: false, stdout: "", stderr: "SystemRoot is not set to an absolute path" };
+
+/** Runs `program(windowsDir)` with `args`. Fails without running when the Windows folder is unknown. */
+export function runProgram(program: (dir: string) => string, args: readonly string[], timeoutMs = 10_000): Promise<ExecResult> {
+  const dir = windowsDir();
+  if (!dir) return Promise.resolve(noWindows);
   return new Promise((resolve) => {
     execFile(
-      file,
+      program(dir),
       args,
-      { cwd: system32(), timeout: timeoutMs, windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
+      { cwd: system32(dir), env: childEnv(), timeout: timeoutMs, windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
       (error, stdout, stderr) => resolve({ ok: error === null, stdout: String(stdout), stderr: String(stderr) }),
     );
   });
 }
 
 export function runPowerShell(script: string, timeoutMs = 10_000): Promise<ExecResult> {
-  return runProgram(powerShellExe(), ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script], timeoutMs);
+  return runProgram(powerShellExe, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script], timeoutMs);
 }

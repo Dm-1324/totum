@@ -233,7 +233,7 @@ export function windowsAppSource(appData: string | undefined): AppSource {
     async launch(entry) {
       // explorer.exe opens a shortcut or a packaged app; its exit code is 1 even on success, so it isn't checked.
       const target = entry.kind === "lnk" ? entry.path : `shell:AppsFolder\\${entry.appId}`;
-      await runProgram(explorerExe(), [target]);
+      await runProgram(explorerExe, [target]);
       return true;
     },
   };
