@@ -6,7 +6,8 @@ import { createTestCapabilities } from "./capabilities/test-capabilities.js";
 import { openDb } from "./db.js";
 import { PermissionEngine } from "./engine.js";
 import { GrantStore } from "./grants.js";
-import { HostHandler, readyMessage } from "./handler.js";
+import { type HostModel, HostHandler, readyMessage } from "./handler.js";
+import { modelConfigFromEnv, OpenAiCompatibleProvider, unconfiguredProvider } from "./model/openai-compatible.js";
 import { nodeFsProbe } from "./node-fs-probe.js";
 import { productionCapabilities } from "./registry.js";
 
@@ -42,6 +43,22 @@ const audit = new AuditLog(db);
 const engine = new PermissionEngine({ capabilities, grants, audit, log, fs: nodeFsProbe });
 log("info", "host: capabilities ready", { ids: engine.ids() });
 
-const handler = new HostHandler({ engine, grants, audit, log, post: (message) => port.postMessage(message) });
+// The model provider (ADR 0008): config from env, read here only.
+const modelConfig = modelConfigFromEnv(process.env);
+let model: HostModel;
+if (modelConfig) {
+  const provider = new OpenAiCompatibleProvider(modelConfig);
+  model = { provider, label: provider.label };
+  log("info", "host: model configured", provider.label);
+  // Load it now so the user's first request doesn't wait for a cold start.
+  void provider.warmUp().then((result) =>
+    log(result.ok ? "info" : "warn", "host: model warm-up", result.ok ? { ok: true } : { code: result.code }),
+  );
+} else {
+  model = { provider: unconfiguredProvider, label: { host: "none", model: "none" } };
+  log("warn", "host: no model configured (TOTUM_MODEL_BASE_URL, TOTUM_MODEL)");
+}
+
+const handler = new HostHandler({ engine, grants, audit, log, model, post: (message) => port.postMessage(message) });
 port.on("message", ({ data }) => handler.handle(data));
 port.postMessage(readyMessage());

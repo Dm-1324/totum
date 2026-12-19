@@ -11,11 +11,15 @@ import {
   type Log,
   MainToHost,
   MAX_TEXT_LENGTH,
+  type ModelProvider,
+  type ModelRequest,
+  type ModelResult,
   type PermissionAsk,
   type PermissionDecision,
   type Result,
 } from "@totum/shared";
 import type { AuditLog } from "./audit.js";
+import { unconfiguredProvider } from "./model/openai-compatible.js";
 import type { PermissionEngine } from "./engine.js";
 import type { GrantStore } from "./grants.js";
 
@@ -29,8 +33,22 @@ export const ASK_BACKSTOP_MS = 6 * 60_000;
 /** Most audit entries the UI gets at once. */
 export const AUDIT_PAGE = 200;
 
+/** The model host calls for the agent, and how the audit log names it. */
+export interface HostModel {
+  provider: ModelProvider;
+  /** Provider host (e.g. localhost:11434) and model name; never the key. */
+  label: { host: string; model: string };
+}
+
+/** Audit capability name for a model call (not a capability: no grant, no tier). */
+export const MODEL_AUDIT_NAME = "model.complete";
+
+const NO_MODEL: HostModel = { provider: unconfiguredProvider, label: { host: "none", model: "none" } };
+
 export interface HostHandlerDeps {
   engine: PermissionEngine;
+  /** Default: no model configured (every call says how to set one up). */
+  model?: HostModel;
   grants: GrantStore;
   audit: AuditLog;
   post: (message: HostToMain) => void;
@@ -89,6 +107,11 @@ export class HostHandler {
           })
           .then((result) => post({ type: "capability.result", id: message.id, result: toWire(result) }));
         return;
+      case "model.request":
+        void this.#complete(message.taskId, message.request).then((result) =>
+          post({ type: "model.result", id: message.id, result }),
+        );
+        return;
       case "audit.refusal":
         this.#deps.audit.record(
           {
@@ -119,6 +142,38 @@ export class HostHandler {
         );
         return;
     }
+  }
+
+  /** One model call, audited with its token counts; the messages themselves are never stored. */
+  async #complete(taskId: string, request: ModelRequest): Promise<ModelResult> {
+    const { audit, log } = this.#deps;
+    const model = this.#deps.model ?? NO_MODEL;
+    const result = await model.provider.complete(request).catch((error: unknown): ModelResult => {
+      log("error", "host: model provider threw", { error: String(error) });
+      return { ok: false, code: "model_error", message: "The model call failed unexpectedly." };
+    });
+    audit.record(
+      {
+        taskId,
+        capability: MODEL_AUDIT_NAME,
+        tier: null,
+        scope: { kind: "account", account: model.label.host },
+        input: {
+          model: model.label.model,
+          messages: request.messages.length,
+          tools: request.tools.length,
+          ...(result.ok
+            ? {
+                toolCalls: result.reply.toolCalls.length,
+                promptTokens: result.reply.usage.promptTokens,
+                completionTokens: result.reply.usage.completionTokens,
+              }
+            : {}),
+        },
+      },
+      { outcome: result.ok ? "ok" : result.code, approver: "none", untrusted: false },
+    );
+    return result;
   }
 
   /** The engine's way to ask the user: one permission.ask per question, answered by id. */

@@ -1,4 +1,4 @@
-import { HostToMain, type HostToMain as HostToMainT } from "@totum/shared";
+import { HostToMain, type HostToMain as HostToMainT, type ModelResult } from "@totum/shared";
 import { describe, expect, it, vi } from "vitest";
 import { NOTES_APP } from "./capabilities/test-capabilities.js";
 import { makeEngine, settle } from "./engine.fixture.js";
@@ -6,12 +6,15 @@ import { HostHandler, readyMessage, toWire } from "./handler.js";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
+let modelResult: ModelResult = { ok: true, reply: { text: "hi", toolCalls: [], usage: { promptTokens: 12, completionTokens: 3 } } };
+
 function setup(options: { askBackstopMs?: number } = {}) {
   const f = makeEngine();
   const posted: HostToMainT[] = [];
   let next = 100;
   const handler = new HostHandler({
     engine: f.engine,
+    model: { provider: { complete: async () => modelResult }, label: { host: "localhost:11434", model: "llama3.2:3b" } },
     grants: f.grants,
     audit: f.audit,
     log: (level, message) => f.logs.push({ level, message }),
@@ -155,5 +158,47 @@ describe("toWire", () => {
     });
     const long = toWire({ ok: false, code: "x", message: "m".repeat(20_000), hint: "h".repeat(20_000) });
     expect(HostToMain.safeParse({ type: "capability.result", id: id(1), result: long }).success).toBe(true);
+  });
+});
+
+describe("host handler: model calls", () => {
+  const modelRequest = (n: number) => ({
+    type: "model.request",
+    id: id(n),
+    taskId: "task-9",
+    request: { messages: [{ role: "user", content: "battery kitna hai" }], tools: [] },
+  });
+
+  it("answers a model.request by id and audits tokens, never the messages", async () => {
+    modelResult = { ok: true, reply: { text: "80%", toolCalls: [], usage: { promptTokens: 12, completionTokens: 3 } } };
+    const { handler, posted, audit } = setup();
+    handler.handle(modelRequest(1));
+    await settle();
+    expect(posted).toEqual([{ type: "model.result", id: id(1), result: modelResult }]);
+    const [entry] = audit.list(10);
+    expect(entry).toMatchObject({
+      taskId: "task-9",
+      capability: "model.complete",
+      outcome: "ok",
+      scope: { kind: "account", account: "localhost:11434" },
+    });
+    expect(JSON.parse(entry!.input)).toEqual({ model: "llama3.2:3b", messages: 1, tools: 0, toolCalls: 0, promptTokens: 12, completionTokens: 3 });
+    expect(entry!.input).not.toContain("battery");
+  });
+
+  it("audits a failed model call with its code", async () => {
+    modelResult = { ok: false, code: "model_unreachable", message: "Couldn't reach the model." };
+    const { handler, posted, audit } = setup();
+    handler.handle(modelRequest(2));
+    await settle();
+    expect(posted[0]).toMatchObject({ type: "model.result", result: { ok: false, code: "model_unreachable" } });
+    expect(audit.list(10)[0]).toMatchObject({ capability: "model.complete", outcome: "model_unreachable" });
+  });
+
+  it("rejects a model.request without a task id", () => {
+    const { handler, posted } = setup();
+    const { taskId: _taskId, ...noTask } = modelRequest(3);
+    handler.handle(noTask);
+    expect(posted).toEqual([]);
   });
 });
