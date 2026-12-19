@@ -1,4 +1,7 @@
-// media.control (tier 1): presses media keys. Undo presses the inverse key.
+// media.control (tier 1): presses media keys. Volume steps can be undone (the
+// inverse key; approximate if the volume hit 0% or 100%). Mute, play/pause and
+// track skips get no undo: a toggle can't tell whether the user changed it
+// since, and "previous" usually restarts the track instead of going back.
 import {
   type Capability,
   type MediaAction,
@@ -52,13 +55,16 @@ export function mediaControl(send: KeySender): Capability<MediaControlInput, Med
       if (!(await send(input.action, presses))) {
         return { ok: false, code: "key_failed", message: "Windows didn't accept the media key.", hint: "Tell the user it didn't work.", untrusted: false };
       }
-      return { ok: true, untrusted: false, output: { action: input.action, presses }, undo: { action: input.action, presses } };
+      const output = { action: input.action, presses };
+      return isVolume(input.action)
+        ? { ok: true, untrusted: false, output, undo: { action: input.action, presses } }
+        : { ok: true, untrusted: false, output };
     },
     async undo({ token }): Promise<Result<null>> {
       const record = typeof token === "object" && token !== null && !Array.isArray(token) ? token : {};
       const action = MediaActionSchema.safeParse(record["action"]);
       const presses = record["presses"];
-      if (!action.success || typeof presses !== "number" || !Number.isInteger(presses) || presses < 1 || presses > 25) {
+      if (!action.success || !isVolume(action.data) || typeof presses !== "number" || !Number.isInteger(presses) || presses < 1 || presses > 25) {
         return { ok: false, code: "undo_failed", message: "This entry's undo record is unreadable.", untrusted: false };
       }
       if (!(await send(INVERSE[action.data], presses))) {

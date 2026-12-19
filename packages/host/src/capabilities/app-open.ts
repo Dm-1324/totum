@@ -4,8 +4,9 @@
 // never a path (ADR 0008). Undo refuses honestly: closing by process name
 // could close the user's other windows and lose work.
 //
-// App names come from the machine's own Start menu. Putting a name there needs
-// local write access (already full control), so names are treated as trusted.
+// Grants and dialogs name the exact target (shortcut path or packaged app id),
+// not just a display name. Display names can come from third parties (a Store
+// app picks its own), so they reach the model only marked untrusted.
 import { readdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { type AppOpenInput, type AppOpenOutput, appOpenSpec, type Capability, type Result, type Scope } from "@totum/shared";
@@ -62,15 +63,20 @@ export class AppIndex {
       this.source.shortcuts().catch(() => []),
       this.source.packaged().catch(() => []),
     ]);
+    // Only identical display names are merged (shortcuts first: a .lnk wins over a
+    // packaged app of the same name). Names that differ, even only in symbols
+    // ("Notepad" and "Notepad++"), stay separate entries.
     const byName = new Map<string, AppEntry>();
-    // Shortcuts first: a .lnk wins over a packaged app of the same name.
     for (const s of shortcuts) {
-      const key = normalizeName(s.name);
-      if (key && !/\buninstall\b/.test(key) && !byName.has(key)) byName.set(key, { name: s.name, kind: "lnk", path: s.path });
+      const key = s.name.trim().toLowerCase();
+      const words = normalizeName(s.name);
+      if (words && !/\buninstall\b/.test(words) && !byName.has(key)) byName.set(key, { name: s.name, kind: "lnk", path: s.path });
     }
     for (const p of packaged) {
-      const key = normalizeName(p.name);
-      if (key && PACKAGED_ID.test(p.appId) && !byName.has(key)) byName.set(key, { name: p.name, kind: "packaged", appId: p.appId });
+      const key = p.name.trim().toLowerCase();
+      if (normalizeName(p.name) && PACKAGED_ID.test(p.appId) && !byName.has(key)) {
+        byName.set(key, { name: p.name, kind: "packaged", appId: p.appId });
+      }
     }
     this.#entries = [...byName.values()];
     this.#builtAt = this.now();
@@ -80,10 +86,12 @@ export class AppIndex {
   match(query: string): AppEntry[] {
     const q = normalizeName(query);
     if (!q) return [];
+    const exact = query.trim().toLowerCase();
     let best = 0;
     let found: AppEntry[] = [];
     for (const entry of this.#entries) {
-      const score = scoreName(normalizeName(entry.name), q);
+      // The name exactly as written beats one that only matches without its symbols.
+      const score = entry.name.trim().toLowerCase() === exact ? 110 : scoreName(normalizeName(entry.name), q);
       if (score > best) {
         best = score;
         found = [entry];
@@ -123,6 +131,9 @@ function wordsMatch(name: readonly string[], query: readonly string[], i = 0, j 
 
 const quote = (text: string) => JSON.stringify(text);
 
+/** What actually launches: the shortcut file or the packaged app id. */
+export const targetOf = (entry: AppEntry) => (entry.kind === "lnk" ? entry.path : entry.appId);
+
 export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenInput, AppOpenOutput> {
   /** The one entry a call opens, if the name picks exactly one. */
   const resolve = (input: AppOpenInput) => {
@@ -132,14 +143,18 @@ export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenI
 
   return {
     ...appOpenSpec,
-    // The grant is for the app that will open; before the index is built, for the name asked.
-    // The grant is for the app that will open. The engine re-checks scope and
-    // description right before run, and run resolves against the same index
-    // without awaiting first, so what launches is what the user was asked about.
-    scopeOf: (input): Scope => ({ kind: "app", app: resolve(input)?.name ?? input.name }),
+    // The grant is for the exact target that will launch. The engine re-checks
+    // scope and description right before run, and run resolves against the same
+    // index without awaiting first, so what launches is what the user was asked about.
+    scopeOf: (input): Scope => {
+      const entry = resolve(input);
+      return { kind: "app", app: entry ? targetOf(entry) : input.name };
+    },
     describe: (input) => {
       const entry = resolve(input);
-      return entry ? `Open ${quote(entry.name)} from your Start menu` : `Open the app called ${quote(input.name)} from your Start menu`;
+      if (!entry) return `Open the app called ${quote(input.name)} from your Start menu`;
+      const what = entry.kind === "lnk" ? `shortcut ${entry.path}` : `installed app ${entry.appId}`;
+      return `Open ${quote(entry.name)} from your Start menu (${what})`;
     },
     async run(input): Promise<Result<AppOpenOutput>> {
       // Resolve first, synchronously: no index rebuild between the engine's check and the launch.
@@ -172,15 +187,17 @@ export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenI
           code: "app_ambiguous",
           message: `Several apps match ${quote(input.name)}: ${names.join(", ")}.`,
           hint: "Ask the user which one, then call again with that exact name.",
-          untrusted: false,
+          // The names come from the Start menu, which third-party apps write to.
+          untrusted: true,
         };
       }
       const entry = found[0]!;
       if (!(await source.launch(entry))) {
-        return { ok: false, code: "launch_failed", message: `Windows couldn't open ${entry.name}.`, hint: "Tell the user it didn't open.", untrusted: false };
+        return { ok: false, code: "launch_failed", message: `Windows couldn't open ${quote(input.name)}.`, hint: "Tell the user it didn't open.", untrusted: false };
       }
+      // Echoes the model's own words, so no Start-menu text reaches it unlabelled.
       // No undo token: the log shows this step as not undoable.
-      return { ok: true, untrusted: false, output: { opened: entry.name } };
+      return { ok: true, untrusted: false, output: { opened: input.name } };
     },
     undo: async (): Promise<Result<null>> => ({
       ok: false,

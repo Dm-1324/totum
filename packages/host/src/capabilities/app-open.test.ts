@@ -38,8 +38,8 @@ requiredCapabilityTests({
   id: "app.open",
   tier: 1,
   input: { name: "notepad" },
-  // The grant names the app that will open.
-  scope: { kind: "app", app: "Notepad" },
+  // The grant names the exact target that will open.
+  scope: { kind: "app", app: NOTEPAD_ID },
   make: () => [erase(appOpen(prebuilt, shared.source))],
   undoable: false, // undo refuses honestly (ADR 0008)
   effects: () => shared.launched.length,
@@ -56,7 +56,7 @@ async function setup(source = fakeSource()) {
 describe("app.open", () => {
   it("opens Windows 11 Notepad, a packaged app with no .lnk, by its app id", async () => {
     const s = await setup();
-    expect(await s.open("notepad")).toMatchObject({ ok: true, output: { opened: "Notepad" }, untrusted: false });
+    expect(await s.open("notepad")).toMatchObject({ ok: true, output: { opened: "notepad" }, untrusted: false });
     expect(s.launched).toEqual([{ name: "Notepad", kind: "packaged", appId: NOTEPAD_ID }]);
   });
 
@@ -70,11 +70,20 @@ describe("app.open", () => {
     const s = await setup();
     const user = scriptedUser([allowSession]);
     await s.f.engine.call(call("app.open", { name: "vs code" }), user.ask);
-    expect(user.asks[0]).toMatchObject({ kind: "grant", scope: { kind: "app", app: "Visual Studio Code" } });
+    const vsCode = s.index.entries.find((e) => e.name === "Visual Studio Code");
+    expect(user.asks[0]).toMatchObject({ kind: "grant", scope: { kind: "app", app: vsCode && "path" in vsCode ? vsCode.path : "?" } });
     const capability = appOpen(s.index, s.source);
-    expect(capability.describe({ name: "Notepad" })).toBe('Open "Notepad" from your Start menu');
+    expect(capability.describe({ name: "Notepad" })).toBe(`Open "Notepad" from your Start menu (installed app ${NOTEPAD_ID})`);
     expect(s.index.match("vscode")).toEqual([]); // initials need the space: "vs code"
     expect(s.index.match("visual studio").map((e) => e.name)).toEqual(["Visual Studio Code"]);
+  });
+
+  it("keeps names that differ only in symbols apart, and prefers the exact one", async () => {
+    const s = await setup(fakeSource([{ name: "Notepad++", path: "C:\npp.lnk" }], [{ name: "Notepad", appId: NOTEPAD_ID }]));
+    expect(s.index.entries.map((e) => e.name).sort()).toEqual(["Notepad", "Notepad++"]);
+    await s.open("notepad");
+    await s.open("Notepad++");
+    expect(s.launched.map((e) => e.name)).toEqual(["Notepad", "Notepad++"]);
   });
 
   it("prefers an exact name over a longer one", async () => {
@@ -95,6 +104,7 @@ describe("app.open", () => {
       code: "app_ambiguous",
       message: expect.stringContaining("Word 2016, Word Viewer"),
       hint: expect.stringMatching(/which one/),
+      untrusted: true, // Start-menu names are outside text
     });
     expect(s.launched).toEqual([]);
   });
@@ -103,7 +113,7 @@ describe("app.open", () => {
     const s = await setup();
     expect(await s.open("C:\\Windows\\System32\\cmd.exe")).toMatchObject({ ok: false, code: "app_not_found" });
     expect(await s.open("evil")).toMatchObject({ ok: false, code: "app_not_found" }); // its id isn't a packaged id
-    expect(await s.open("uninstall visual studio code")).toMatchObject({ ok: true, output: { opened: "Visual Studio Code" } });
+    expect(await s.open("uninstall visual studio code")).toMatchObject({ ok: true, output: { opened: "uninstall visual studio code" } });
     expect(s.launched.map((e) => e.name)).toEqual(["Visual Studio Code"]);
   });
 
@@ -136,7 +146,7 @@ describe("app.open", () => {
     const user = scriptedUser(); // answers by hand
     const result = f.engine.call(call("app.open", { name: "word" }), user.ask);
     await settle();
-    expect(user.pending[0]!.ask).toMatchObject({ kind: "grant", scope: { kind: "app", app: "Word 2016" } });
+    expect(user.pending[0]!.ask).toMatchObject({ kind: "grant", scope: { kind: "app", app: shortcuts[0]!.path } });
     // While the question is open, the Start menu changes and the index is rebuilt.
     shortcuts = [{ name: "Word 2016", path: "C:\a.lnk" }, { name: "Word Viewer", path: "C:\b.lnk" }];
     now = INDEX_TTL_MS;

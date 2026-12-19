@@ -38,13 +38,19 @@ describe("media.control", () => {
     ]);
   });
 
+  it.each(["mute", "play_pause", "next", "previous"] as const)("%s can't be undone honestly, so the log shows it as not undoable", async (action) => {
+    const { f, press } = setup();
+    await press({ action });
+    pressed.length = 0;
+    const [entry] = f.audit.list();
+    expect(entry!.undoable).toBe(false);
+    expect(await f.engine.undo(entry!.id)).toMatchObject({ ok: false, code: "not_undoable" });
+    expect(pressed).toEqual([]);
+  });
+
   it.each([
     ["volume_up", 3, "volume_down"],
     ["volume_down", 4, "volume_up"],
-    ["mute", 1, "mute"],
-    ["play_pause", 1, "play_pause"],
-    ["next", 1, "previous"],
-    ["previous", 1, "next"],
   ] as const)("undo of %s presses the inverse key", async (action, steps, inverse) => {
     const { f, press } = setup();
     await press({ action, steps });
