@@ -114,6 +114,17 @@ body {
   overflow-wrap: anywhere;
 }
 
+.entry-working .entry-text {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.chat-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 16px 0;
+}
+
 .entry-error .entry-text {
   color: var(--error);
   background: var(--error-bg);

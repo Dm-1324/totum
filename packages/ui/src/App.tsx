@@ -48,11 +48,12 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   );
 }
 
-/** The conversation: a transcript and an input. */
+/** The conversation: a transcript and the command bar. Each message starts a task. */
 function Chat({ api, hidden }: { api: TotumApi; hidden: boolean }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const nextId = useRef(0);
 
   const add = (from: From, text: string) => {
@@ -79,8 +80,28 @@ function Chat({ api, hidden }: { api: TotumApi; hidden: boolean }) {
     }
   }
 
+  /** A new conversation: Totum forgets everything said and read so far. */
+  async function onReset() {
+    if (sending || resetting) return;
+    setResetting(true);
+    try {
+      const reply = await api.resetConversation();
+      if (reply.ok) setEntries([]);
+      else add("error", reply.message);
+    } catch {
+      add("error", "Couldn't start a new conversation. Try again.");
+    } finally {
+      setResetting(false);
+    }
+  }
+
   return (
     <main className="chat" hidden={hidden}>
+      <div className="chat-bar">
+        <button type="button" onClick={onReset} disabled={sending || resetting || entries.length === 0}>
+          {resetting ? "Starting…" : "New conversation"}
+        </button>
+      </div>
       <ol className="transcript" role="log" aria-label="Conversation" aria-live="polite">
         {entries.map((entry) => (
           <li key={entry.id} className={`entry entry-${entry.from}`}>
@@ -88,11 +109,17 @@ function Chat({ api, hidden }: { api: TotumApi; hidden: boolean }) {
             <p className="entry-text">{entry.text}</p>
           </li>
         ))}
+        {sending && (
+          <li className="entry entry-working" aria-label="Totum is working">
+            <span className="entry-from">{LABELS.agent}</span>
+            <p className="entry-text">Working…</p>
+          </li>
+        )}
       </ol>
       <form className="composer" onSubmit={onSubmit}>
         <input
           aria-label="Message"
-          placeholder="Ask Totum…"
+          placeholder="Ask Totum… (English, Hindi or Hinglish)"
           value={draft}
           maxLength={MAX_TEXT_LENGTH}
           onChange={(event) => setDraft(event.target.value)}

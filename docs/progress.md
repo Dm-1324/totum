@@ -18,6 +18,12 @@ The handoff note between Claude Code sessions. Read it first; update it last
 
 ## Next
 
+**M3 in progress (2026-12-20, plan `docs/plans/m3.md`).** Slices 1-5 done: ADR 0008 model
+provider in host (env `TOTUM_MODEL_BASE_URL`/`TOTUM_MODEL`/`TOTUM_MODEL_KEY`), model calls
+agent -> main -> host, agent loop, UI working state + New conversation (restarts the agent,
+clearing taint). Next: slice 6 (`system.status`, `media.control`), 7 (`app.open`), 8
+(`reminder.set` + live done-when run).
+
 Milestone 3 (agent loop) per `docs/build-plan.md`; start with `/milestone 3`.
 2026-12-15 sprint: M3 plus four real capabilities from `docs/ultron-features.md`
 (`system.status`, `app.open`, `media.control`, `reminder.set`), so Totum does real work.
@@ -45,13 +51,13 @@ must reject; wait >10 s, chat must not time out) was not run by Claude: do it on
   - `test.danger` approval text can understate what runs (note count changes while open); fix the pattern before M4 capabilities copy it.
   - Undo tokens skip redaction: document "no secrets in tokens" in the contract.
   - Rejected approvals have no same-action memory (only the 3-per-task cap).
-- Taint (`AgentTaint`, `packages/main/src/router.ts`) lasts until the agent restarts, so
-  after any untrusted read every call asks approval. M3: narrow it to a conversation reset.
+- Taint (`AgentTaint`) lasts until the conversation is reset (New conversation restarts
+  the agent). Done in M3.
 - Folder scopes: drive-letter paths only (UNC refused: NTLM leak); links resolved before
   grant checks. M4 file capabilities must act on the canonical path (TOCTOU), see `grants.ts`.
 - Approval dialog has no Edit yet (ui rules list Approve / Edit / Reject); planned for M5.
-- Milestone 3: trim URLs from agent console logs (`agent-window.ts`); allow only the model
-  API host in the agent CSP and session filter (`agent-request.ts`).
+- Trim URLs from agent console logs (`agent-window.ts`). The agent CSP stays
+  `connect-src 'none'` (ADR 0008: host calls the model).
 - Dev: agent code changes need an app restart (no watch for `agent*.vite.config.ts`).
 - `agent-sandbox.test.ts` launches Electron (~10 s) and needs a desktop session.
 - If a future milestone reloads chat history into a restarted agent, the taint must be

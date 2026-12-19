@@ -76,6 +76,45 @@ describe("App", () => {
   });
 });
 
+describe("App: tasks and conversations", () => {
+  it("shows Totum working while a task runs, then the reply", async () => {
+    let finish: (reply: ChatSendReply) => void = () => {};
+    const { log, type, submit } = setup(() => new Promise((resolve) => (finish = resolve)));
+    type("battery kitna hai, notepad khol do, aur 2 minute ka timer lagao");
+    submit();
+    expect(within(log).getByLabelText("Totum is working")).toBeTruthy();
+    await act(async () => finish({ ok: true, text: "Battery 80% hai." }));
+    expect(within(log).queryByLabelText("Totum is working")).toBeNull();
+    expect(within(log).getByText("Battery 80% hai.")).toBeTruthy();
+  });
+
+  it("New conversation asks main to reset and clears the transcript", async () => {
+    const resetConversation = vi.fn(async () => ({ ok: true as const }));
+    const api: TotumApi = fakeApi({ sendMessage: vi.fn(() => ok("hi")), resetConversation });
+    render(<App api={api} asks={watchPermissionAsks(api)} />);
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "New conversation" });
+    expect(button.disabled).toBe(true); // nothing to forget yet
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "hello" } });
+    fireEvent.submit(screen.getByLabelText("Message").closest("form")!);
+    await waitFor(() => expect(screen.getByText("hi")).toBeTruthy());
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.queryByText("hi")).toBeNull());
+    expect(resetConversation).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the transcript and shows the error if the reset fails", async () => {
+    const resetConversation = vi.fn(async () => ({ ok: false as const, code: "untrusted_sender" as const, message: "Refused." }));
+    const api: TotumApi = fakeApi({ sendMessage: vi.fn(() => ok("hi")), resetConversation });
+    render(<App api={api} asks={watchPermissionAsks(api)} />);
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "hello" } });
+    fireEvent.submit(screen.getByLabelText("Message").closest("form")!);
+    await waitFor(() => expect(screen.getByText("hi")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "New conversation" }));
+    await waitFor(() => expect(screen.getByText("Refused.")).toBeTruthy());
+    expect(screen.getByText("hi")).toBeTruthy();
+  });
+});
+
 describe("App renders agent text as plain text", () => {
   const hostile = [
     '<img src=x onerror="window.pwned=1">',
