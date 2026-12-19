@@ -5,6 +5,7 @@ import type { TotumApi } from "@totum/shared";
 export function fakeApi(overrides: Partial<TotumApi> = {}): TotumApi {
   return {
     sendMessage: async () => ({ ok: true, text: "" }),
+    resetConversation: async () => ({ ok: true }),
     onPermissionAsk: () => () => {},
     onPermissionClosed: () => () => {},
     answerPermission: async () => ({ ok: true }),

@@ -10,6 +10,8 @@ export const hostDbArg = (path: string): string => HOST_DB_ARG + path;
 
 /** ui -> main request/reply channel; see chat.ts. */
 export const CHAT_SEND = "chat.send";
+/** ui -> main: start a new conversation (restarts the agent with an empty memory). */
+export const CHAT_RESET = "chat.reset";
 
 /** main -> ui events and ui -> main request/reply channels for permissions, the log and grants; see ui.ts. */
 export const PERMISSION_ASK = "permission.ask";

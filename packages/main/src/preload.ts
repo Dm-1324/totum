@@ -5,7 +5,9 @@ import {
   AUDIT_UNDO,
   type AuditListReply,
   type AuditUndoReply,
+  CHAT_RESET,
   CHAT_SEND,
+  type ChatResetReply,
   type ChatSendReply,
   GRANTS_LIST,
   GRANTS_REVOKE,
@@ -30,6 +32,7 @@ function subscribe(channel: string, listener: (payload: unknown) => void): () =>
 
 const api: TotumApi = {
   sendMessage: (text) => ipcRenderer.invoke(CHAT_SEND, { text }) as Promise<ChatSendReply>,
+  resetConversation: () => ipcRenderer.invoke(CHAT_RESET, {}) as Promise<ChatResetReply>,
   onPermissionAsk: (listener) => subscribe(PERMISSION_ASK, listener),
   onPermissionClosed: (listener) => subscribe(PERMISSION_CLOSED, listener),
   answerPermission: (id, decision) =>

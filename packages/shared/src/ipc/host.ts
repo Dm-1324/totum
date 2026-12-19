@@ -8,6 +8,7 @@ import {
   PermissionAnswerMessage,
   PermissionAskMessage,
 } from "./capability.js";
+import { HostModelRequest, HostModelResult, ReminderDue } from "./model.js";
 
 // Route: main <-> host over the utility process port.
 
@@ -20,6 +21,8 @@ export const HostToMain = z.discriminatedUnion("type", [
   HostCapabilityResult,
   PermissionAskMessage,
   HostQueryReplyMessage,
+  HostModelResult,
+  ReminderDue,
 ]);
 export type HostToMain = z.infer<typeof HostToMain>;
 
@@ -29,5 +32,6 @@ export const MainToHost = z.discriminatedUnion("type", [
   HostAuditRefusal,
   PermissionAnswerMessage,
   HostQueryMessage,
+  HostModelRequest,
 ]);
 export type MainToHost = z.infer<typeof MainToHost>;

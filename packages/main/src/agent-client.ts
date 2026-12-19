@@ -1,6 +1,7 @@
 import {
   type AgentCapabilityRefused,
   type AgentCapabilityRequest,
+  type AgentModelRequest,
   AgentToMain,
   type CapabilityResult,
   describeIssues,
@@ -32,6 +33,8 @@ export interface AgentClientOptions {
   onCapabilityRequest?: (message: AgentCapabilityRequest) => void;
   /** The agent refused to send a malformed call; main has it audited. */
   onCapabilityRefused?: (message: AgentCapabilityRefused) => void;
+  /** The agent asked the model something; main relays it to host (router.ts). */
+  onModelRequest?: (message: AgentModelRequest) => void;
 }
 
 interface Pending {
@@ -60,6 +63,7 @@ export class AgentClient {
   readonly #newId: () => string;
   readonly #onCapabilityRequest: AgentClientOptions["onCapabilityRequest"];
   readonly #onCapabilityRefused: AgentClientOptions["onCapabilityRefused"];
+  readonly #onModelRequest: AgentClientOptions["onModelRequest"];
   #downReason: string | undefined = "The agent is starting. Try again in a moment.";
   #holds = 0;
 
@@ -70,6 +74,7 @@ export class AgentClient {
     this.#newId = options.newId ?? (() => crypto.randomUUID());
     this.#onCapabilityRequest = options.onCapabilityRequest;
     this.#onCapabilityRefused = options.onCapabilityRefused;
+    this.#onModelRequest = options.onModelRequest;
   }
 
   /**
@@ -172,6 +177,11 @@ export class AgentClient {
 
     if (parsed.data.type === "capability.refused") {
       this.#onCapabilityRefused?.(parsed.data);
+      return;
+    }
+    if (parsed.data.type === "model.request") {
+      if (this.#onModelRequest) this.#onModelRequest(parsed.data);
+      else this.#log("warn", "main: dropped model.request; nothing relays them", { id: parsed.data.id });
       return;
     }
 

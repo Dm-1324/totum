@@ -17,8 +17,8 @@ Only `packages/host` may touch the OS: files, shell, apps, clipboard, network
 to providers, SQLite, credentials. `packages/agent` and `packages/ui` request
 capabilities over IPC and never import `fs`, `child_process`, `net`, `http(s)`,
 `os`, `electron` (ui uses the preload bridge only) or anything from `@totum/host`.
-The one exception: the agent's model adapter (`packages/agent/src/model/`) may
-call the model API with `fetch` or the provider SDK.
+The agent's model adapter (`packages/agent/src/model/`) has no network: it sends
+model requests agent -> main -> host over the bridge, and host calls the provider (ADR 0008).
 A hook, `pnpm lint` and the boundary-reviewer agent all enforce this.
 Never work around it; if a task seems to need it, stop and ask.
 

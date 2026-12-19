@@ -1,5 +1,5 @@
 import type { Scope } from "./capability.js";
-import type { ChatSendReply } from "./ipc/chat.js";
+import type { ChatResetReply, ChatSendReply } from "./ipc/chat.js";
 import type {
   AuditListReply,
   AuditUndoReply,
@@ -16,6 +16,8 @@ import type { PermissionDecision } from "./permission.js";
  */
 export interface TotumApi {
   sendMessage(text: string): Promise<ChatSendReply>;
+  /** Starts a new conversation: the agent forgets everything said and read so far. */
+  resetConversation(): Promise<ChatResetReply>;
   /** Calls `listener` for each permission question from host. Returns an unsubscribe function. */
   onPermissionAsk(listener: (payload: unknown) => void): () => void;
   /** Calls `listener` when a question is over without this window answering it. */

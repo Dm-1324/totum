@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AgentCapabilityRefused, AgentCapabilityRequest, AgentCapabilityResult } from "./capability.js";
 import { MessageId, MessageText } from "./common.js";
+import { AgentModelRequest, AgentModelResult } from "./model.js";
 
 // Route: main <-> agent over the utility process port. One-way events;
 // a reply carries the id of the message it answers.
@@ -16,9 +17,9 @@ export const AgentReply = z
 export type AgentReply = z.infer<typeof AgentReply>;
 
 /** Everything main may send the agent. */
-export const MainToAgent = z.discriminatedUnion("type", [AgentMessage, AgentCapabilityResult]);
+export const MainToAgent = z.discriminatedUnion("type", [AgentMessage, AgentCapabilityResult, AgentModelResult]);
 export type MainToAgent = z.infer<typeof MainToAgent>;
 
 /** Everything the agent may send main. */
-export const AgentToMain = z.discriminatedUnion("type", [AgentReply, AgentCapabilityRequest, AgentCapabilityRefused]);
+export const AgentToMain = z.discriminatedUnion("type", [AgentReply, AgentCapabilityRequest, AgentCapabilityRefused, AgentModelRequest]);
 export type AgentToMain = z.infer<typeof AgentToMain>;
