@@ -35,8 +35,8 @@ export const reminderSetSpec: CapabilitySpec<ReminderSetInput, ReminderSetOutput
   id: "reminder.set",
   tier: 1,
   description:
-    "Sets a timer or reminder; Windows shows a notification when it is due. Give inMinutes (timer) or at (24-hour HH:MM). " +
-    'Use for "2 minute ka timer lagao", "remind me at 17:30 to call mom". Example input: {"text":"Timer","inMinutes":2}',
+    "Sets a timer or reminder; Windows shows a notification when it is due. For a timer give only inMinutes. " +
+    'Give only at (24-hour HH:MM) for a clock time, e.g. "remind me at 17:30". Never both. Example input: {"text":"Timer","inMinutes":2}',
   input: ReminderSetInput,
   output: ReminderSetOutput,
 };

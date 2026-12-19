@@ -20,7 +20,13 @@ export function coerceArgs(input: Record<string, unknown>, tool: ModelToolDef): 
   const properties = tool.parameters["properties"];
   if (typeof properties !== "object" || properties === null) return input;
   const out: Record<string, unknown> = { ...input };
+  const required = Array.isArray(tool.parameters["required"]) ? (tool.parameters["required"] as unknown[]) : [];
   for (const [key, value] of Object.entries(input)) {
+    // An optional field left empty ("" or null) means the model didn't mean to set it.
+    if ((value === "" || value === null) && !required.includes(key)) {
+      delete out[key];
+      continue;
+    }
     const type = (properties as Record<string, { type?: unknown }>)[key]?.type;
     if ((type === "integer" || type === "number") && typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value.trim())) {
       out[key] = Number(value.trim());

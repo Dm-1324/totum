@@ -141,6 +141,22 @@ describe("Conversation: malformed and duplicate tool calls", () => {
     expect(made[0]!.input).toEqual({ inMinutes: 2, text: "10" });
   });
 
+  it("drops optional fields the model left empty, keeping required ones", async () => {
+    const tool: ModelToolDef = {
+      name: "reminder_set",
+      description: "r",
+      parameters: { type: "object", properties: { name: { type: "string" }, at: { type: "string" }, inMinutes: { type: "integer" } }, required: ["name"] },
+    };
+    const made: AgentCall[] = [];
+    const conversation = new Conversation({
+      tools: [tool],
+      model: { complete: async () => (made.length ? text("ok") : calls(call("reminder_set", { name: "", at: "", inMinutes: 2, x: null }))) },
+      capabilities: { request: async (c) => (made.push(c), ok(null)) },
+    });
+    await conversation.run("timer");
+    expect(made[0]!.input).toEqual({ name: "", inMinutes: 2 });
+  });
+
   it("sees argument key order as the same call", async () => {
     const { conversation, made } = setup([
       calls(call("reminder_set", { text: "a", inMinutes: 2 })),
