@@ -31,6 +31,14 @@ const MIGRATIONS: readonly string[] = [
      undo_token text,
      undone integer not null default 0
    );`,
+  // Milestone 3: reminder.set. `due` is ISO 8601 (UTC); status pending | fired | cancelled.
+  `create table reminders (
+     id integer primary key autoincrement,
+     text text not null,
+     due text not null,
+     created text not null,
+     status text not null default 'pending'
+   );`,
 ];
 
 /** Opens (or creates) the database at `path` and brings its schema up to date. `:memory:` for tests. */

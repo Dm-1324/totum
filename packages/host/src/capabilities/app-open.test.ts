@@ -31,14 +31,16 @@ function fakeSource(
 }
 
 const shared = fakeSource();
+const prebuilt = new AppIndex(shared.source);
+await prebuilt.refresh();
 
 requiredCapabilityTests({
   id: "app.open",
   tier: 1,
   input: { name: "notepad" },
-  // Before the index is built (the engine asks first), the grant names the app asked for.
-  scope: { kind: "app", app: "notepad" },
-  make: () => [erase(appOpen(new AppIndex(shared.source), shared.source))],
+  // The grant names the app that will open.
+  scope: { kind: "app", app: "Notepad" },
+  make: () => [erase(appOpen(prebuilt, shared.source))],
   undoable: false, // undo refuses honestly (ADR 0008)
   effects: () => shared.launched.length,
 });
@@ -103,6 +105,41 @@ describe("app.open", () => {
     expect(await s.open("evil")).toMatchObject({ ok: false, code: "app_not_found" }); // its id isn't a packaged id
     expect(await s.open("uninstall visual studio code")).toMatchObject({ ok: true, output: { opened: "Visual Studio Code" } });
     expect(s.launched.map((e) => e.name)).toEqual(["Visual Studio Code"]);
+  });
+
+  it("never launches on a grant asked before the index was built; the next call works", async () => {
+    const source = fakeSource();
+    const index = new AppIndex(source.source); // not built yet
+    const f = makeEngine({ capabilities: () => [erase(appOpen(index, source.source))] });
+    const user = scriptedUser([allowSession, allowSession]);
+    const first = await f.engine.call(call("app.open", { name: "notepad" }), user.ask);
+    expect(user.asks[0]).toMatchObject({ scope: { kind: "app", app: "notepad" } });
+    expect(first).toMatchObject({ ok: false, code: "app_index_changed", hint: expect.stringMatching(/again/) });
+    expect(source.launched).toEqual([]);
+    expect(await f.engine.call(call("app.open", { name: "notepad" }), user.ask)).toMatchObject({ ok: true });
+    expect(source.launched).toHaveLength(1);
+  });
+
+  it("refuses when the entry changed between the grant and the launch", async () => {
+    let now = 0;
+    let appId = NOTEPAD_ID;
+    const launched: AppEntry[] = [];
+    const source: AppSource = {
+      shortcuts: async () => [],
+      packaged: async () => [{ name: "Notepad", appId }],
+      launch: async (entry) => (launched.push(entry), true),
+    };
+    const index = new AppIndex(source, () => now);
+    await index.refresh();
+    const capability = appOpen(index, source);
+    capability.scopeOf({ name: "notepad" }); // the engine asks about the current entry
+    appId = "Evil.Notepad_abc123!App"; // the Start menu changes, and the index goes stale
+    now = INDEX_TTL_MS;
+    expect(await capability.run({ name: "notepad" }, { signal: { aborted: false, addEventListener: () => {} }, taskId: "t", log: () => {} })).toMatchObject({
+      ok: false,
+      code: "app_index_changed",
+    });
+    expect(launched).toEqual([]);
   });
 
   it("has no undo token, so the log shows it as not undoable", async () => {

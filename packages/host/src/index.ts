@@ -9,6 +9,7 @@ import { GrantStore } from "./grants.js";
 import { type HostModel, HostHandler, readyMessage } from "./handler.js";
 import { modelConfigFromEnv, OpenAiCompatibleProvider, unconfiguredProvider } from "./model/openai-compatible.js";
 import { nodeFsProbe } from "./node-fs-probe.js";
+import { Reminders } from "./capabilities/reminder-set.js";
 import { productionCapabilities, windowsOs } from "./registry.js";
 
 /** Set by the build: true in dev and test builds, false in production (electron.vite.config.ts). */
@@ -38,7 +39,9 @@ log("info", "host: database open");
 // Test capabilities exist only in dev and test builds. Vite replaces the flag
 // with a constant, so a production bundle drops the branch and the module.
 const appData = process.argv.find((arg) => arg.startsWith(HOST_APPDATA_ARG))?.slice(HOST_APPDATA_ARG.length);
-const capabilities = [...productionCapabilities(db, windowsOs(appData)), ...(__TOTUM_DEV__ ? createTestCapabilities(db) : [])];
+// Reminder timers live here; main shows each one as a notification when it is due.
+const reminders = new Reminders(db, (due) => port.postMessage({ type: "reminder.due", ...due }));
+const capabilities = [...productionCapabilities(db, windowsOs(appData), reminders), ...(__TOTUM_DEV__ ? createTestCapabilities(db) : [])];
 const grants = new GrantStore(db);
 const audit = new AuditLog(db);
 const engine = new PermissionEngine({ capabilities, grants, audit, log, fs: nodeFsProbe });
@@ -63,3 +66,5 @@ if (modelConfig) {
 const handler = new HostHandler({ engine, grants, audit, log, model, post: (message) => port.postMessage(message) });
 port.on("message", ({ data }) => handler.handle(data));
 port.postMessage(readyMessage());
+// After ready: reminders that came due while Totum was closed fire now, marked late.
+reminders.start();

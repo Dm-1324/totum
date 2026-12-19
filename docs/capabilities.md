@@ -24,7 +24,7 @@ bundles (checked by `production-build.test.ts`).
 | `system.status` (battery, CPU, RAM, disk, uptime) | 0 | app `windows-system` | OS numbers, trusted | done |
 | `media.control` (volume, mute, play/pause, next/prev) | 1 | app `windows-media` | media virtual keys; undo = inverse key | done |
 | `app.open` (installed apps by name) | 1 | app `<matched name>` | host index: Start-menu `.lnk` + packaged apps; undo refuses (ADR 0008) | done |
-| `reminder.set` (timer or reminder) | 1 | app `totum-reminders` | SQLite; main shows a notification; undo = cancel | planned |
+| `reminder.set` (timer or reminder) | 1 | app `totum-reminders` | SQLite; main shows a notification; undo = cancel | done |
 
 ## Stage 1: must have
 
