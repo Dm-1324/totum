@@ -1,13 +1,20 @@
 import type { CapabilitySpec } from "../capability.js";
+import { mediaControlSpec } from "./media.js";
+import { systemStatusSpec } from "./system.js";
 import { testDangerSpec, testEchoSpec, testNoteSpec, testSendSpec } from "./test.js";
 
+export * from "./media.js";
+export * from "./system.js";
 export * from "./test.js";
 
 /**
  * The capabilities every build ships, as the model sees them. Host's
  * `productionCapabilities` implements exactly these ids (registry.test.ts).
  */
-export const PRODUCTION_CAPABILITY_SPECS: ReadonlyArray<CapabilitySpec<unknown, unknown>> = [];
+export const PRODUCTION_CAPABILITY_SPECS: ReadonlyArray<CapabilitySpec<unknown, unknown>> = [
+  systemStatusSpec,
+  mediaControlSpec,
+];
 
 /**
  * Test capability specs (milestone 2). Only dev and test builds may use them:

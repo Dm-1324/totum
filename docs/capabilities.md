@@ -17,6 +17,15 @@ bundles (checked by `production-build.test.ts`).
 | `test.danger` (clears notes) | 2 | done |
 | `test.send` (local outbox) | 3 | done |
 
+## Milestone 3 (real capabilities, `docs/ultron-features.md`)
+
+| Capability | Tier | Scope | Notes | Status |
+| --- | --- | --- | --- | --- |
+| `system.status` (battery, CPU, RAM, disk, uptime) | 0 | app `windows-system` | OS numbers, trusted | done |
+| `media.control` (volume, mute, play/pause, next/prev) | 1 | app `windows-media` | media virtual keys; undo = inverse key | done |
+| `app.open` (installed apps by name) | 1 | app `<matched name>` | host index: Start-menu `.lnk` + packaged apps; undo refuses (ADR 0008) | planned |
+| `reminder.set` (timer or reminder) | 1 | app `totum-reminders` | SQLite; main shows a notification; undo = cancel | planned |
+
 ## Stage 1: must have
 
 | Capability | Tier | Milestone | Status |
@@ -29,7 +38,6 @@ bundles (checked by `production-build.test.ts`).
 | `clipboard.read` | 0 | 4 | planned |
 | `clipboard.write` | 1 | 4 | planned |
 | `files.write` (automatic backup) | 1 | 5 | planned |
-| `app.open` | 1 | 5 | planned |
 | `shell.execute` (PowerShell, scoped folder) | 2 | 5 | planned |
 | `email.draft` (Gmail, Outlook) | 1 | 7 | planned |
 | `contacts.lookup` (both accounts) | 0 | 7 | planned |
