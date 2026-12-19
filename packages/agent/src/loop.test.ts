@@ -63,6 +63,14 @@ describe("Conversation: the three-step task", () => {
     expect(requests[0]!.tools).toEqual(tools);
   });
 
+  it("adds a plain 'Not done' line from the real results, whatever the model claims", async () => {
+    const { conversation } = setup(
+      [calls(call("system_status"), call("app_open", { name: "notepad" })), text("Battery 100% hai, Notepad khul gaya.")],
+      { "system.status": { ok: false, code: "not_granted", message: "The user didn't allow it.", untrusted: false } },
+    );
+    expect(await conversation.run("battery, notepad")).toBe("Battery 100% hai, Notepad khul gaya.\n\nNot done: system.status (not_granted).");
+  });
+
   it("sends failures back with code, message and hint", async () => {
     const { conversation, requests } = setup([calls(call("app_open", { name: "zzz" })), text("I couldn't find that app.")], {
       "app.open": { ok: false, code: "app_not_found", message: "No app called zzz.", hint: "Ask the user for the exact name.", untrusted: false },

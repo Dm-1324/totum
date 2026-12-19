@@ -68,6 +68,8 @@ export class Conversation {
   async run(userText: string): Promise<string> {
     const task: ModelMessage[] = [{ role: "user", content: userText }];
     const done: string[] = [];
+    /** Steps that failed, from the real results: shown under the model's words so it can't claim them. */
+    const failed: string[] = [];
     const executed = new Set<string>();
     let retried = false;
 
@@ -84,7 +86,10 @@ export class Conversation {
         return finish(summary(result.message, done));
       }
       const { text, toolCalls } = result.reply;
-      if (toolCalls.length === 0) return finish(text || summary("Done.", done));
+      if (toolCalls.length === 0) {
+        const reply = text || summary("Done.", done);
+        return finish(failed.length === 0 ? reply : `${reply}\n\nNot done: ${failed.join(", ")}.`);
+      }
 
       const checked = this.#check(toolCalls, executed);
       if (typeof checked === "string") {
@@ -102,6 +107,7 @@ export class Conversation {
         const message: ToolMessage = { role: "tool", toolCallId: call.id, content: toolResultText(outcome) };
         task.push(message);
         done.push(`${capability}: ${outcome.ok ? "done" : outcome.code}`);
+        if (!outcome.ok) failed.push(`${capability} (${outcome.code})`);
         if (!outcome.ok && outcome.code === "approval_reject_limit") {
           return finish(summary("I stopped this task: too many steps were rejected or left unanswered.", done));
         }
