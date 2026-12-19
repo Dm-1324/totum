@@ -1,4 +1,4 @@
-import { ChatSendRequest, describeIssues, type ChatSendReply, type Log } from "@totum/shared";
+import { ChatResetRequest, type ChatResetReply, ChatSendRequest, describeIssues, type ChatSendReply, type Log } from "@totum/shared";
 import { AgentRequestError, type AgentClient } from "./agent-client.js";
 import { isTrustedSender, type SenderInfo, type TrustedRenderer } from "./sender.js";
 
@@ -50,4 +50,29 @@ export async function handleChatSend(sender: SenderInfo, raw: unknown, deps: Cha
     log("error", "main: unexpected error in chat.send", { error: String(error) });
     return { ok: false, code: "agent_unavailable", message: "Something went wrong talking to the agent." };
   }
+}
+
+export interface ChatResetDeps {
+  /** Restarts the agent with an empty memory; resolves once it is back (supervisor.restart). */
+  restartAgent: () => Promise<boolean>;
+  log: Log;
+  trusted: () => TrustedRenderer | undefined;
+}
+
+/**
+ * Handles chat.reset: a new conversation. The agent process is replaced, so it
+ * keeps nothing it read; its fresh start clears the untrusted taint (index.ts onUp).
+ */
+export async function handleChatReset(sender: SenderInfo, raw: unknown, deps: ChatResetDeps): Promise<ChatResetReply> {
+  if (!isTrustedSender(sender, deps.trusted())) {
+    deps.log("warn", "main: rejected chat.reset from untrusted sender", { webContentsId: sender.webContentsId });
+    return { ok: false, code: "untrusted_sender", message: "Request refused: it didn't come from the Totum window." };
+  }
+  if (!ChatResetRequest.safeParse(raw).success) {
+    return { ok: false, code: "invalid_request", message: "That request was malformed." };
+  }
+  const up = await deps.restartAgent();
+  if (!up) deps.log("warn", "main: agent not back after a conversation reset");
+  // Either way the old memory is gone; if the agent is slow, the next message says it's starting.
+  return { ok: true };
 }

@@ -1,6 +1,6 @@
 import type { Log, MainToHost, PermissionAsk } from "@totum/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CALL_TIMEOUT_MS, HostClient, QUERY_TIMEOUT_MS } from "./host-client.js";
+import { CALL_TIMEOUT_MS, HostClient, MODEL_TIMEOUT_MS, QUERY_TIMEOUT_MS } from "./host-client.js";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const call = { taskId: "t1", capability: "test.echo", input: { text: "hi" }, shapedByUntrusted: false };
@@ -121,5 +121,37 @@ describe("HostClient: asks and answers", () => {
     client.receive("nonsense");
     expect(asks).toEqual([]);
     expect(log).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("HostClient: model calls and reminders", () => {
+  const request = { messages: [{ role: "user" as const, content: "hi" }], tools: [] };
+
+  it("posts model.request with the task id and resolves with the matching model.result", async () => {
+    const { client, posted } = setup();
+    const result = client.model("t1", request);
+    expect(posted).toEqual([{ type: "model.request", id: id(1), taskId: "t1", request }]);
+    const reply = { text: "hi", toolCalls: [], usage: { promptTokens: 1, completionTokens: 1 } };
+    client.receive({ type: "model.result", id: id(1), result: { ok: true, reply } });
+    await expect(result).resolves.toEqual({ ok: true, reply });
+    expect(client.pendingCount).toBe(0);
+  });
+
+  it("times out a model call and fails it when host goes down", async () => {
+    const { client } = setup();
+    const slow = client.model("t1", request);
+    vi.advanceTimersByTime(MODEL_TIMEOUT_MS);
+    await expect(slow).resolves.toMatchObject({ ok: false, code: "host_unavailable" });
+    const cut = client.model("t1", request);
+    client.markDown("Host crashed.");
+    await expect(cut).resolves.toEqual({ ok: false, code: "host_unavailable", message: "Host crashed." });
+  });
+
+  it("hands a valid reminder.due to onReminder", () => {
+    const reminders: unknown[] = [];
+    const client = new HostClient({ post: () => true, log: vi.fn<Log>(), onAsk: () => {}, onReminder: (r) => reminders.push(r) });
+    client.receive({ type: "reminder.due", reminderId: 3, text: "Timer", late: false });
+    client.receive({ type: "reminder.due", reminderId: -1, text: "Timer", late: false });
+    expect(reminders).toEqual([{ type: "reminder.due", reminderId: 3, text: "Timer", late: false }]);
   });
 });

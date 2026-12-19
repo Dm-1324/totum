@@ -11,6 +11,9 @@ import {
   HostToMain,
   type Log,
   type MainToHost,
+  type ModelRequest,
+  type ModelResult,
+  type ReminderDue,
   type PermissionAsk,
   type PermissionDecision,
 } from "@totum/shared";
@@ -21,16 +24,21 @@ export interface HostClientOptions {
   log: Log;
   /** Host asks the user something. */
   onAsk: (id: string, ask: PermissionAsk) => void;
+  /** A reminder is due; main shows a notification. */
+  onReminder?: (reminder: ReminderDue) => void;
   /** Host went down; its open asks are void. */
   onDown?: () => void;
   newId?: () => string;
   /** A call may wait minutes on the user, so this only catches a stuck host. */
   callTimeoutMs?: number;
   queryTimeoutMs?: number;
+  modelTimeoutMs?: number;
 }
 
 export const CALL_TIMEOUT_MS = 10 * 60_000;
 export const QUERY_TIMEOUT_MS = 5_000;
+/** Above the provider's own 90 s timeout, so host normally answers first. */
+export const MODEL_TIMEOUT_MS = 120_000;
 
 export type QueryOutcome = { ok: true; reply: HostQueryReply } | { ok: false; message: string };
 
@@ -49,8 +57,11 @@ const unavailable = (message: string): CapabilityResult => ({
   hint: "Wait a moment and try again; tell the user if it keeps failing.",
 });
 
+const modelUnavailable = (message: string): ModelResult => ({ ok: false, code: "host_unavailable", message });
+
 export class HostClient {
   readonly #calls = new Map<string, Waiting<CapabilityResult>>();
+  readonly #models = new Map<string, Waiting<ModelResult>>();
   readonly #queries = new Map<string, Waiting<QueryOutcome>>();
   readonly #o: HostClientOptions;
   readonly #newId: () => string;
@@ -62,7 +73,7 @@ export class HostClient {
   }
 
   get pendingCount(): number {
-    return this.#calls.size + this.#queries.size;
+    return this.#calls.size + this.#queries.size + this.#models.size;
   }
 
   markUp(): void {
@@ -74,6 +85,7 @@ export class HostClient {
     this.#downReason = reason;
     for (const [id, waiting] of [...this.#calls]) this.#finish(this.#calls, id, waiting.fail(reason));
     for (const [id, waiting] of [...this.#queries]) this.#finish(this.#queries, id, waiting.fail(reason));
+    for (const [id, waiting] of [...this.#models]) this.#finish(this.#models, id, waiting.fail(reason));
     this.#o.onDown?.();
   }
 
@@ -83,6 +95,15 @@ export class HostClient {
     const id = this.#newId();
     return this.#wait(this.#calls, id, this.#o.callTimeoutMs ?? CALL_TIMEOUT_MS, unavailable, undefined, () =>
       this.#o.post({ type: "capability.request", id, origin: "agent", call }),
+    );
+  }
+
+  /** Asks host's model provider, for the task `taskId`. Never rejects. */
+  model(taskId: string, request: ModelRequest): Promise<ModelResult> {
+    if (this.#downReason !== undefined) return Promise.resolve(modelUnavailable(this.#downReason));
+    const id = this.#newId();
+    return this.#wait(this.#models, id, this.#o.modelTimeoutMs ?? MODEL_TIMEOUT_MS, modelUnavailable, undefined, () =>
+      this.#o.post({ type: "model.request", id, taskId, request }),
     );
   }
 
@@ -127,6 +148,15 @@ export class HostClient {
         this.#finish(this.#calls, message.id, message.result);
         return;
       }
+      case "model.result": {
+        if (!this.#models.has(message.id)) return log("warn", "main: dropped model result with unknown or settled id", { id: message.id });
+        this.#finish(this.#models, message.id, message.result);
+        return;
+      }
+      case "reminder.due":
+        if (this.#o.onReminder) this.#o.onReminder(message);
+        else log("warn", "main: dropped reminder.due; nothing shows reminders", { reminderId: message.reminderId });
+        return;
       case "host.reply": {
         const waiting = this.#queries.get(message.id);
         if (!waiting) return log("warn", "main: dropped host reply with unknown or settled id", { id: message.id });

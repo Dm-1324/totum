@@ -43,6 +43,9 @@ export class Supervisor {
   #restartTimer: ReturnType<typeof setTimeout> | undefined;
   #exitWaiters: Array<() => void> = [];
   #stopping: Promise<void> | undefined;
+  /** Set by restart(): the next exit is ours, so relaunch at once without counting a crash. */
+  #replacing = false;
+  #upWaiters: Array<(up: boolean) => void> = [];
 
   constructor(options: SupervisorOptions) {
     this.#o = {
@@ -74,6 +77,32 @@ export class Supervisor {
       this.#o.log("error", `main: posting to ${this.#o.name} failed`, { error: String(error) });
       return false;
     }
+  }
+
+  /**
+   * Replaces a running child with a fresh one (a new conversation: the agent
+   * forgets everything). Not counted as a crash. Resolves true once the new
+   * child is up, false if it wasn't running or didn't come back in time.
+   */
+  restart(reason: string, timeoutMs = 15_000): Promise<boolean> {
+    const child = this.#child;
+    if (this.#state !== "running" || !child) return Promise.resolve(false);
+    this.#replacing = true;
+    this.#state = "restarting";
+    this.#o.onDown?.(reason, true);
+    const up = new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => {
+        this.#upWaiters = this.#upWaiters.filter((w) => w !== waiter);
+        resolve(false);
+      }, timeoutMs);
+      const waiter = (ok: boolean) => {
+        clearTimeout(timer);
+        resolve(ok);
+      };
+      this.#upWaiters.push(waiter);
+    });
+    child.kill();
+    return up;
   }
 
   /** Kills the child and waits for it to exit. Never restarts afterwards. */
@@ -124,6 +153,7 @@ export class Supervisor {
       this.#state = "running";
       this.#o.log("info", `main: ${this.#o.name} started`, { pid: child.pid });
       this.#o.onUp?.();
+      for (const resolve of this.#upWaiters.splice(0)) resolve(true);
     });
     child.onMessage((message) => {
       if (this.#child === child) this.#o.onMessage(message);
@@ -132,7 +162,15 @@ export class Supervisor {
       if (this.#child !== child) return;
       this.#child = undefined;
       for (const resolve of this.#exitWaiters.splice(0)) resolve();
-      if (this.#state === "stopping") return; // stop() finishes up
+      if (this.#state === "stopping") {
+        for (const resolve of this.#upWaiters.splice(0)) resolve(false);
+        return; // stop() finishes up
+      }
+      if (this.#replacing) {
+        this.#replacing = false;
+        this.#launch();
+        return;
+      }
       this.#handleExit(code);
     });
   }

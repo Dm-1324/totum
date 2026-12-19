@@ -3,6 +3,7 @@
 import {
   type AgentCapabilityRefused,
   type AgentCapabilityRequest,
+  type AgentModelRequest,
   AuditListRequest,
   AuditUndoRequest,
   type AuditListReply,
@@ -33,10 +34,10 @@ import { isTrustedSender, type SenderInfo, type TrustedRenderer } from "./sender
  *
  * The taint belongs to the agent's memory, not to one task: content read while
  * answering one message can steer the next. So once tainted, every call goes
- * to host as `shapedByUntrusted` (approval even with a grant) until the agent
- * process restarts with an empty context. One flag, nothing to evict, so it
- * can't drift back to clean. Milestone 3 can narrow it to "until the
- * conversation is reset" once conversations exist.
+ * to host as `shapedByUntrusted` (approval even with a grant) until the
+ * conversation is reset. A reset restarts the agent process (chat.reset), so
+ * the memory and the taint go together. One flag, nothing to evict, so it
+ * can't drift back to clean.
  */
 export class AgentTaint {
   #tainted = false;
@@ -88,6 +89,70 @@ export function relayCapabilityRequest(
     if (result.untrusted) taint.mark();
     if (!agent.postResult(message.id, result)) {
       log("warn", "main: agent gone before its capability result arrived", { id: message.id });
+    }
+  });
+}
+
+/** Most model calls one task may make (the agent's own cap is 10 steps plus one retry). */
+export const MAX_MODEL_CALLS_PER_TASK = 12;
+const TRACKED_TASKS = 100;
+
+/** Counts model calls per task, so a runaway agent loop can't call the model forever. */
+export class ModelBudget {
+  readonly #counts = new Map<string, number>();
+
+  /** True if `taskId` may make one more call (and counts it). */
+  take(taskId: string): boolean {
+    const used = this.#counts.get(taskId) ?? 0;
+    if (used >= MAX_MODEL_CALLS_PER_TASK) return false;
+    this.#counts.delete(taskId); // re-insert: newest last
+    this.#counts.set(taskId, used + 1);
+    if (this.#counts.size > TRACKED_TASKS) this.#counts.delete(this.#counts.keys().next().value!);
+    return true;
+  }
+}
+
+/**
+ * agent -> host. Like a capability call: only while answering a user message,
+ * stamped with its task id. The agent's request timeout is held while the
+ * model works (a cold start takes ~30 s).
+ */
+export function relayModelRequest(
+  message: AgentModelRequest,
+  deps: {
+    agent: Pick<AgentClient, "taskId" | "postModelResult" | "hold">;
+    host: Pick<HostClient, "model" | "auditRefusal">;
+    budget: ModelBudget;
+    log: Log;
+  },
+): void {
+  const { agent, host, budget, log } = deps;
+  const taskId = agent.taskId();
+  if (taskId === undefined) {
+    log("warn", "main: refused a model request outside a user request", { id: message.id });
+    host.auditRefusal({ taskId: "none", capability: "model.complete", outcome: "no_task", issues: [] });
+    agent.postModelResult(message.id, {
+      ok: false,
+      code: "no_task",
+      message: "The model can only be asked while answering a request from the user.",
+    });
+    return;
+  }
+  if (!budget.take(taskId)) {
+    log("warn", "main: refused a model request over the per-task limit", { id: message.id });
+    host.auditRefusal({ taskId, capability: "model.complete", outcome: "model_call_limit", issues: [] });
+    agent.postModelResult(message.id, {
+      ok: false,
+      code: "model_call_limit",
+      message: `This task asked the model more than ${MAX_MODEL_CALLS_PER_TASK} times, so Totum stopped it.`,
+    });
+    return;
+  }
+  const release = agent.hold();
+  void host.model(taskId, message.request).then((result) => {
+    release();
+    if (!agent.postModelResult(message.id, result)) {
+      log("warn", "main: agent gone before its model result arrived", { id: message.id });
     }
   });
 }

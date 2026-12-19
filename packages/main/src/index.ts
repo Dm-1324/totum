@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import {
   AUDIT_LIST,
   AUDIT_UNDO,
+  CHAT_RESET,
   CHAT_SEND,
   GRANTS_LIST,
   GRANTS_REVOKE,
@@ -13,10 +14,10 @@ import {
   PERMISSION_ASK,
   PERMISSION_CLOSED,
 } from "@totum/shared";
-import { app, BrowserWindow, ipcMain, session, type IpcMainInvokeEvent } from "electron";
+import { app, BrowserWindow, ipcMain, Notification, session, type IpcMainInvokeEvent } from "electron";
 import { AgentClient } from "./agent-client.js";
 import { createAgentChild } from "./agent-window.js";
-import { handleChatSend } from "./chat.js";
+import { handleChatReset, handleChatSend } from "./chat.js";
 import { HostClient } from "./host-client.js";
 import { PermissionBroker } from "./permissions.js";
 import {
@@ -27,7 +28,9 @@ import {
   handlePermissionAnswer,
   relayCapabilityRefused,
   relayCapabilityRequest,
+  relayModelRequest,
   AgentTaint,
+  ModelBudget,
   type UiDeps,
 } from "./router.js";
 import type { SenderInfo, TrustedRenderer } from "./sender.js";
@@ -37,12 +40,15 @@ import { forkUtility } from "./utility.js";
 const log: Log = (level, message, data) => console[level](message, data ?? "");
 
 const taint = new AgentTaint();
+const modelBudget = new ModelBudget();
 
 const agentClient = new AgentClient({
   post: (message) => agent.post(message),
   log,
   onCapabilityRequest: (message) => relayCapabilityRequest(message, { agent: agentClient, host: hostClient, taint, log }),
   onCapabilityRefused: (message) => relayCapabilityRefused(message, { agent: agentClient, host: hostClient }),
+  onModelRequest: (message) =>
+    relayModelRequest(message, { agent: agentClient, host: hostClient, budget: modelBudget, log }),
 });
 
 /** Our window and page; the only renderer main will answer or show questions in. */
@@ -69,6 +75,12 @@ const hostClient = new HostClient({
   post: (message) => host.post(message),
   log,
   onAsk: (id, ask) => broker.open(id, ask),
+  // Host keeps reminders and their timers; main only shows them.
+  onReminder: (reminder) => {
+    if (!Notification.isSupported()) return log("warn", "main: notifications unsupported; reminder not shown");
+    const title = reminder.late ? "Totum reminder (missed while closed)" : "Totum reminder";
+    new Notification({ title, body: reminder.text }).show();
+  },
   onDown: () => broker.dropAll(),
 });
 
@@ -152,6 +164,14 @@ ipcMain.handle(CHAT_SEND, (event, raw: unknown) =>
   handleChatSend(senderInfo(event), raw, { agent: agentClient, log, trusted: () => trusted }),
 );
 
+ipcMain.handle(CHAT_RESET, (event, raw: unknown) =>
+  handleChatReset(senderInfo(event), raw, {
+    restartAgent: () => agent.restart("New conversation: the agent is restarting."),
+    log,
+    trusted: () => trusted,
+  }),
+);
+
 const uiDeps: UiDeps = { trusted: () => trusted, broker, host: hostClient, log };
 ipcMain.handle(PERMISSION_ANSWER, (event, raw: unknown) => handlePermissionAnswer(senderInfo(event), raw, uiDeps));
 ipcMain.handle(AUDIT_LIST, (event, raw: unknown) => handleAuditList(senderInfo(event), raw, uiDeps));
@@ -160,6 +180,8 @@ ipcMain.handle(GRANTS_LIST, (event, raw: unknown) => handleGrantsList(senderInfo
 ipcMain.handle(GRANTS_REVOKE, (event, raw: unknown) => handleGrantsRevoke(senderInfo(event), raw, uiDeps));
 
 void app.whenReady().then(() => {
+  // Windows shows notifications (reminders) only for an app with an id; in dev, the Electron binary's path.
+  app.setAppUserModelId(app.isPackaged ? "com.totum.app" : process.execPath);
   // The UI window gets no permissions (camera, mic, notifications, ...).
   // Grant one only when a milestone needs it, and only to the trusted window.
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));

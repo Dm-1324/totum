@@ -23,7 +23,7 @@ export const AgentCapabilityRequest = z
 export type AgentCapabilityRequest = z.infer<typeof AgentCapabilityRequest>;
 
 /** Why a call was refused before host could see it. Host records one audit row per refusal. */
-export const RefusalCode = z.enum(["no_task", "invalid_request"]);
+export const RefusalCode = z.enum(["no_task", "invalid_request", "model_call_limit"]);
 export type RefusalCode = z.infer<typeof RefusalCode>;
 
 // Route: agent -> main. A call the agent refused to send (it didn't match AgentCall).

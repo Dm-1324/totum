@@ -8,6 +8,7 @@ import {
   type ChatErrorCode,
   type Log,
   type MainToAgent,
+  type ModelResult,
 } from "@totum/shared";
 
 export type AgentErrorCode = Extract<ChatErrorCode, "agent_timeout" | "agent_unavailable">;
@@ -112,6 +113,11 @@ export class AgentClient {
   /** Answers the agent's capability.request. False when the agent isn't running. */
   postResult(id: string, result: CapabilityResult): boolean {
     return this.#post({ type: "capability.result", id, result });
+  }
+
+  /** Answers the agent's model.request. False when the agent isn't running. */
+  postModelResult(id: string, result: ModelResult): boolean {
+    return this.#post({ type: "model.result", id, result });
   }
 
   get pendingCount(): number {

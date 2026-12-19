@@ -180,3 +180,46 @@ describe("Supervisor: stop leaves no process behind", () => {
     expect(sup.state).toBe("stopped");
   });
 });
+
+describe("Supervisor: restart (new conversation)", () => {
+  it("replaces the child at once, reports it down then up, and doesn't count a crash", async () => {
+    const { sup, children, latest, onUp, onDown } = setup({ maxRestarts: 1 });
+    sup.start();
+    latest().emitSpawn();
+    const first = latest();
+    const up = sup.restart("New conversation.");
+    expect(onDown).toHaveBeenLastCalledWith("New conversation.", true);
+    await Promise.resolve(); // the fake exits on the next microtask
+    expect(first.killed).toBe(true);
+    expect(children).toHaveLength(2);
+    latest().emitSpawn();
+    expect(await up).toBe(true);
+    expect(onUp).toHaveBeenCalledTimes(2);
+    expect(sup.state).toBe("running");
+
+    // Restarts are not crashes: one real crash is still allowed after two restarts.
+    const again = sup.restart("New conversation.");
+    await Promise.resolve();
+    latest().emitSpawn();
+    expect(await again).toBe(true);
+    latest().emitExit(3);
+    expect(sup.state).toBe("restarting");
+  });
+
+  it("refuses when the child isn't running", async () => {
+    const { sup } = setup();
+    expect(await sup.restart("x")).toBe(false);
+    sup.start();
+    expect(await sup.restart("x")).toBe(false);
+  });
+
+  it("resolves false if the new child doesn't come up in time", async () => {
+    const { sup, latest } = setup();
+    sup.start();
+    latest().emitSpawn();
+    const up = sup.restart("x", 1_000);
+    await Promise.resolve();
+    vi.advanceTimersByTime(1_000);
+    expect(await up).toBe(false);
+  });
+});
