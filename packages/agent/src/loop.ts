@@ -3,7 +3,7 @@
 // result goes back to the model as data.
 import type { AgentCall, CapabilityResult, ModelMessage, ModelRequest, ModelResult, ModelToolCall, ModelToolDef } from "@totum/shared";
 import { systemPrompt } from "./prompt.js";
-import { capabilityFor } from "./tools.js";
+import { capabilityFor, coerceArgs } from "./tools.js";
 
 /** Model calls per task (a retry counts). Main refuses beyond 12. */
 export const MAX_STEPS = 10;
@@ -126,7 +126,8 @@ export class Conversation {
       if (typeof input !== "object" || input === null || Array.isArray(input)) {
         return `the arguments for ${call.name} must be a JSON object.`;
       }
-      const record = input as Record<string, unknown>;
+      const tool = this.#deps.tools.find((t) => t.name === call.name)!;
+      const record = coerceArgs(input as Record<string, unknown>, tool);
       const key = callKey(call.name, record);
       if (seen.has(key)) return `${call.name} was called twice with the same arguments.`;
       if (executed.has(key)) return `${call.name} already ran with these arguments; its result is above. Answer the user now.`;

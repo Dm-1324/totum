@@ -260,6 +260,27 @@ export class PermissionEngine {
       return finish(fail("stopped", "The task was stopped before this ran.", "Don't continue the task."), approver);
     }
 
+    // What was granted or approved must still be what runs: the world may have
+    // changed while the user was answering (e.g. app.open's index was rebuilt).
+    // No await between this check and run().
+    let stillSame = false;
+    try {
+      const now = canonicalScope(capability.scopeOf(input), this.options.fs);
+      stillSame = now !== undefined && scopeKey(now) === scopeKey(scope) && capability.describe(input) === action;
+    } catch {
+      stillSame = false;
+    }
+    if (!stillSame) {
+      return finish(
+        fail(
+          "changed_since_asked",
+          `What this ${capability.id} step would touch changed while it waited, so it didn't run.`,
+          "Call it again; the user will be asked about the current target.",
+        ),
+        approver,
+      );
+    }
+
     const ctx = { signal, taskId: call.taskId, log };
     let result: Result<unknown>;
     try {

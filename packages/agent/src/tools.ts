@@ -10,3 +10,21 @@ export function toolDefs(specs: ReadonlyArray<CapabilitySpec<unknown, unknown>>)
 export function capabilityFor(toolName: string, offered: ReadonlyArray<ModelToolDef>): string | undefined {
   return offered.some((tool) => tool.name === toolName) ? fromToolName(toolName) : undefined;
 }
+
+/**
+ * Small models often write numbers as strings ({"inMinutes":"2"}). Where the
+ * tool's schema says a top-level field is a number or integer, a string that is
+ * exactly a number becomes that number. Host still validates everything.
+ */
+export function coerceArgs(input: Record<string, unknown>, tool: ModelToolDef): Record<string, unknown> {
+  const properties = tool.parameters["properties"];
+  if (typeof properties !== "object" || properties === null) return input;
+  const out: Record<string, unknown> = { ...input };
+  for (const [key, value] of Object.entries(input)) {
+    const type = (properties as Record<string, { type?: unknown }>)[key]?.type;
+    if ((type === "integer" || type === "number") && typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value.trim())) {
+      out[key] = Number(value.trim());
+    }
+  }
+  return out;
+}

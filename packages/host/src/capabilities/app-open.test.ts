@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { erase } from "../engine.js";
-import { allowSession, call, makeEngine, scriptedUser } from "../engine.fixture.js";
+import { allowSession, call, makeEngine, scriptedUser, settle } from "../engine.fixture.js";
 import { type AppEntry, AppIndex, type AppSource, appOpen, INDEX_TTL_MS, parseStartApps } from "./app-open.js";
 import { requiredCapabilityTests } from "./required.fixture.js";
 
@@ -114,31 +114,35 @@ describe("app.open", () => {
     const user = scriptedUser([allowSession, allowSession]);
     const first = await f.engine.call(call("app.open", { name: "notepad" }), user.ask);
     expect(user.asks[0]).toMatchObject({ scope: { kind: "app", app: "notepad" } });
-    expect(first).toMatchObject({ ok: false, code: "app_index_changed", hint: expect.stringMatching(/again/) });
+    expect(first).toMatchObject({ ok: false, code: "app_index_loading", hint: expect.stringMatching(/again/) });
     expect(source.launched).toEqual([]);
+    await settle(); // the refresh run started finishes
     expect(await f.engine.call(call("app.open", { name: "notepad" }), user.ask)).toMatchObject({ ok: true });
     expect(source.launched).toHaveLength(1);
   });
 
-  it("refuses when the entry changed between the grant and the launch", async () => {
+  it("refuses when the name means a different app by the time the user answers", async () => {
     let now = 0;
-    let appId = NOTEPAD_ID;
+    let shortcuts = [{ name: "Word 2016", path: "C:\a.lnk" }];
     const launched: AppEntry[] = [];
     const source: AppSource = {
-      shortcuts: async () => [],
-      packaged: async () => [{ name: "Notepad", appId }],
+      shortcuts: async () => shortcuts,
+      packaged: async () => [],
       launch: async (entry) => (launched.push(entry), true),
     };
     const index = new AppIndex(source, () => now);
     await index.refresh();
-    const capability = appOpen(index, source);
-    capability.scopeOf({ name: "notepad" }); // the engine asks about the current entry
-    appId = "Evil.Notepad_abc123!App"; // the Start menu changes, and the index goes stale
+    const f = makeEngine({ capabilities: () => [erase(appOpen(index, source))] });
+    const user = scriptedUser(); // answers by hand
+    const result = f.engine.call(call("app.open", { name: "word" }), user.ask);
+    await settle();
+    expect(user.pending[0]!.ask).toMatchObject({ kind: "grant", scope: { kind: "app", app: "Word 2016" } });
+    // While the question is open, the Start menu changes and the index is rebuilt.
+    shortcuts = [{ name: "Word 2016", path: "C:\a.lnk" }, { name: "Word Viewer", path: "C:\b.lnk" }];
     now = INDEX_TTL_MS;
-    expect(await capability.run({ name: "notepad" }, { signal: { aborted: false, addEventListener: () => {} }, taskId: "t", log: () => {} })).toMatchObject({
-      ok: false,
-      code: "app_index_changed",
-    });
+    await index.refresh();
+    user.pending[0]!.answer(allowSession);
+    expect(await result).toMatchObject({ ok: false, code: "changed_since_asked" });
     expect(launched).toEqual([]);
   });
 

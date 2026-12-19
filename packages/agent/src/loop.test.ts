@@ -117,6 +117,22 @@ describe("Conversation: malformed and duplicate tool calls", () => {
     expect(reply).toMatch(/couldn't work out the right steps.*system\.status: done/);
   });
 
+  it("turns numbers the model wrote as strings into numbers where the schema says so", async () => {
+    const reminder: ModelToolDef = {
+      name: "reminder_set",
+      description: "r",
+      parameters: { type: "object", properties: { text: { type: "string" }, inMinutes: { type: "integer" } } },
+    };
+    const made: AgentCall[] = [];
+    const conversation = new Conversation({
+      tools: [reminder],
+      model: { complete: async () => (made.length ? text("ok") : calls(call("reminder_set", { inMinutes: "2", text: "10" }))) },
+      capabilities: { request: async (c) => (made.push(c), ok(null)) },
+    });
+    await conversation.run("2 minute ka timer");
+    expect(made[0]!.input).toEqual({ inMinutes: 2, text: "10" });
+  });
+
   it("sees argument key order as the same call", async () => {
     const { conversation, made } = setup([
       calls(call("reminder_set", { text: "a", inMinutes: 2 })),

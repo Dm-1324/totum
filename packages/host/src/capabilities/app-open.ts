@@ -40,6 +40,11 @@ export class AppIndex {
     private readonly now: () => number = Date.now,
   ) {}
 
+  /** True once the index has been built at least once. */
+  get built(): boolean {
+    return this.#builtAt !== -Infinity;
+  }
+
   /** Entries as last built (possibly empty before the first build). */
   get entries(): readonly AppEntry[] {
     return this.#entries;
@@ -118,13 +123,8 @@ function wordsMatch(name: readonly string[], query: readonly string[], i = 0, j 
 
 const quote = (text: string) => JSON.stringify(text);
 
-const sameEntry = (a: AppEntry, b: AppEntry) =>
-  a.kind === b.kind && a.name === b.name && (a.kind === "lnk" ? a.path === (b as typeof a).path : a.appId === (b as typeof a).appId);
-
 export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenInput, AppOpenOutput> {
   /** The one entry a call opens, if the name picks exactly one. */
-  /** Per asked-for name: the entry its grant or approval was for (undefined: unresolved at the time). */
-  const authorized = new Map<string, AppEntry | undefined>();
   const resolve = (input: AppOpenInput) => {
     const found = index.match(input.name);
     return found.length === 1 ? found[0] : undefined;
@@ -133,20 +133,29 @@ export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenI
   return {
     ...appOpenSpec,
     // The grant is for the app that will open; before the index is built, for the name asked.
-    // The grant is for the app that will open. What it resolved to is remembered,
-    // and run launches only that entry (the index may change in between).
-    scopeOf: (input): Scope => {
-      const entry = resolve(input);
-      authorized.set(normalizeName(input.name), entry);
-      return { kind: "app", app: entry?.name ?? input.name };
-    },
+    // The grant is for the app that will open. The engine re-checks scope and
+    // description right before run, and run resolves against the same index
+    // without awaiting first, so what launches is what the user was asked about.
+    scopeOf: (input): Scope => ({ kind: "app", app: resolve(input)?.name ?? input.name }),
     describe: (input) => {
       const entry = resolve(input);
       return entry ? `Open ${quote(entry.name)} from your Start menu` : `Open the app called ${quote(input.name)} from your Start menu`;
     },
     async run(input): Promise<Result<AppOpenOutput>> {
-      await index.refresh();
+      // Resolve first, synchronously: no index rebuild between the engine's check and the launch.
       const found = index.match(input.name);
+      const built = index.built;
+      // Keep the index fresh for later calls (rebuilds only when stale).
+      void index.refresh();
+      if (!built) {
+        return {
+          ok: false,
+          code: "app_index_loading",
+          message: "Totum is still reading the Start menu.",
+          hint: "Call app_open again with the same name in a moment.",
+          untrusted: false,
+        };
+      }
       if (found.length === 0) {
         return {
           ok: false,
@@ -167,17 +176,6 @@ export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenI
         };
       }
       const entry = found[0]!;
-      const allowed = authorized.get(normalizeName(input.name));
-      if (!allowed || !sameEntry(allowed, entry)) {
-        // Asked while the index was still loading, or the Start menu changed since: never launch unasked.
-        return {
-          ok: false,
-          code: "app_index_changed",
-          message: `Totum was still reading the Start menu when it asked about ${quote(input.name)}.`,
-          hint: "Call app_open again with the same name.",
-          untrusted: false,
-        };
-      }
       if (!(await source.launch(entry))) {
         return { ok: false, code: "launch_failed", message: `Windows couldn't open ${entry.name}.`, hint: "Tell the user it didn't open.", untrusted: false };
       }

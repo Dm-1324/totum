@@ -398,3 +398,40 @@ describe("PermissionEngine: stop", () => {
     expect(db.prepare("select count(*) as n from test_notes").get()?.["n"]).toBe(1);
   });
 });
+
+describe("PermissionEngine: what was asked is what runs", () => {
+  function shifting() {
+    let app = "first";
+    let runs = 0;
+    const capability: Capability<TestEchoInput, TestEchoOutput> = {
+      id: "test.shift",
+      tier: 0,
+      description: "Test only: its scope can change while the user is asked.",
+      input: TestEchoInput,
+      output: TestEchoOutput,
+      scopeOf: () => ({ kind: "app", app }),
+      describe: (input) => `Echo ${input.text} via ${app}`,
+      run: async (input) => (runs++, { ok: true, output: { text: input.text }, untrusted: false }),
+    };
+    const f = makeEngine({ capabilities: () => [erase(capability)] });
+    return { f, move: (to: string) => (app = to), runs: () => runs };
+  }
+
+  it("refuses to run when the scope changed while the user was answering", async () => {
+    const s = shifting();
+    const user = scriptedUser();
+    const result = s.f.engine.call(call("test.shift", { text: "hi" }), user.ask);
+    await settle();
+    s.move("second");
+    user.pending[0]!.answer(allowSession);
+    expect(await result).toMatchObject({ ok: false, code: "changed_since_asked", hint: expect.any(String) });
+    expect(s.runs()).toBe(0);
+    expect(s.f.audit.list()[0]).toMatchObject({ outcome: "changed_since_asked", scope: { kind: "app", app: "first" } });
+  });
+
+  it("runs when nothing changed", async () => {
+    const s = shifting();
+    expect(await s.f.engine.call(call("test.shift", { text: "hi" }), scriptedUser([allowSession]).ask)).toMatchObject({ ok: true });
+    expect(s.runs()).toBe(1);
+  });
+});
