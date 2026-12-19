@@ -2,9 +2,10 @@
 // Runs in a hidden, sandboxed renderer (ADR 0004): no Node, no electron, no
 // network beyond what the page CSP and session filter allow. Main talks to it
 // over one MessagePort, handed in by the agent preload.
-import { AGENT_PORT_CHANNEL, type Log } from "@totum/shared";
+import { AGENT_PORT_CHANNEL, type Log, PRODUCTION_CAPABILITY_SPECS } from "@totum/shared";
 import { runDevCall } from "./dev-call.js";
 import { createAgent } from "./handler.js";
+import { toolDefs } from "./tools.js";
 
 /** Vite `define`: true in dev builds, false in production (agent.vite.config.ts). */
 declare const __TOTUM_DEV__: boolean;
@@ -23,6 +24,8 @@ window.addEventListener("message", (event) => {
   const agent = createAgent({
     post: (message) => received.postMessage(message),
     log,
+    // Test capabilities stay off the model's list (context budget); dev builds reach them with /call.
+    tools: toolDefs(PRODUCTION_CAPABILITY_SPECS),
     command: __TOTUM_DEV__ ? runDevCall : undefined,
   });
   received.onmessage = (message) => agent.receive(message.data);

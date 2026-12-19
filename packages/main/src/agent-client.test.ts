@@ -127,7 +127,7 @@ describe("AgentClient: a request never hangs", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(result.error).toBeInstanceOf(AgentRequestError);
     expect((result.error as AgentRequestError).code).toBe("agent_timeout");
-    expect((result.error as AgentRequestError).message).toBe("The agent didn't answer within 10 seconds.");
+    expect((result.error as AgentRequestError).message).toBe("The agent didn't answer within 30 seconds.");
     expect(client.pendingCount).toBe(0);
   });
 

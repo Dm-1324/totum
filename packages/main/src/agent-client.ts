@@ -45,7 +45,8 @@ interface Pending {
   timer: ReturnType<typeof setTimeout> | undefined;
 }
 
-export const DEFAULT_TIMEOUT_MS = 10_000;
+/** Model calls and approvals hold this; it covers the agent itself and capability runs between them. */
+export const DEFAULT_TIMEOUT_MS = 30_000;
 
 /** How many answered ids to remember, so a late or repeated reply is logged as such. */
 const SETTLED_MEMORY = 256;

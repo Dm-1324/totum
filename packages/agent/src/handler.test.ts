@@ -1,9 +1,14 @@
 import { AgentCapabilityRequest, AgentReply, type AgentToMain, type Log, MAX_TEXT_LENGTH } from "@totum/shared";
 import { describe, expect, it, vi } from "vitest";
 import { runDevCall } from "./dev-call.js";
-import { type AgentOptions, createAgent, echo } from "./handler.js";
+import { type AgentOptions, createAgent } from "./handler.js";
 
 const id = "3f1c2a9e-7b4d-4e2a-9c1f-5a6b7c8d9e0f";
+const modelText = (text: string) => ({
+  type: "model.result" as const,
+  id: requestId,
+  result: { ok: true as const, reply: { text, toolCalls: [], usage: { promptTokens: 1, completionTokens: 1 } } },
+});
 const requestId = "00000000-0000-4000-8000-0000000000aa";
 
 function setup(options: Partial<AgentOptions> = {}) {
@@ -13,6 +18,7 @@ function setup(options: Partial<AgentOptions> = {}) {
     post: (message) => posted.push(message),
     log,
     newId: () => requestId,
+    tools: [],
     ...options,
   });
   const say = (text: string) => agent.receive({ type: "agent.message", id, text });
@@ -24,10 +30,14 @@ function setup(options: Partial<AgentOptions> = {}) {
 const dev = () => setup({ command: runDevCall });
 
 describe("createAgent", () => {
-  it("answers a valid message with a reply carrying the same id", () => {
-    const { posted, log, say } = setup();
+  it("asks the model and answers with its reply, carrying the message id", async () => {
+    const { agent, posted, log, say, settle } = setup();
     say("hello");
-    expect(posted).toEqual([{ type: "agent.reply", id, text: "agent: hello" }]);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatchObject({ type: "model.request", id: requestId });
+    agent.receive(modelText("Hi."));
+    await settle();
+    expect(posted[1]).toEqual({ type: "agent.reply", id, text: "Hi." });
     expect(log).not.toHaveBeenCalled();
   });
 
@@ -44,10 +54,12 @@ describe("createAgent", () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
   });
 
-  it("produces a valid reply even for text at the cap", () => {
-    const { posted, say } = setup();
+  it("produces a valid reply even for a model reply at the cap", async () => {
+    const { agent, posted, say, settle } = setup();
     say("a".repeat(MAX_TEXT_LENGTH));
-    expect(AgentReply.safeParse(posted[0]).success).toBe(true);
+    agent.receive(modelText("b".repeat(MAX_TEXT_LENGTH)));
+    await settle();
+    expect(AgentReply.safeParse(posted[1]).success).toBe(true);
   });
 
   it("drops a capability result nobody asked for", () => {
@@ -147,24 +159,20 @@ describe("/call in a dev build", () => {
     expect(reply.text.endsWith("(cut to fit a chat message)")).toBe(true);
   });
 
-  it("leaves other messages to the echo", () => {
+  it("leaves other messages to the model", () => {
     const { posted, say } = dev();
     say("/callme maybe");
-    expect(posted).toEqual([{ type: "agent.reply", id, text: "agent: /callme maybe" }]);
+    expect(posted).toEqual([expect.objectContaining({ type: "model.request" })]);
   });
 });
 
 describe("/call with __TOTUM_DEV__ off", () => {
-  it("is echoed as text and sends nothing", async () => {
+  it("is plain text for the model and calls nothing itself", async () => {
     const { posted, say, settle } = setup();
     say("/call test.danger {}");
     await settle();
-    expect(posted).toEqual([{ type: "agent.reply", id, text: "agent: /call test.danger {}" }]);
+    expect(posted).toEqual([expect.objectContaining({ type: "model.request" })]);
   });
 });
 
-describe("echo", () => {
-  it("caps the reply at MAX_TEXT_LENGTH", () => {
-    expect(echo("a".repeat(MAX_TEXT_LENGTH))).toHaveLength(MAX_TEXT_LENGTH);
-  });
-});
+

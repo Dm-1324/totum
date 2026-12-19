@@ -106,7 +106,17 @@ async function run() {
 
   // 1. The real agent.
   let current: AgentChild | undefined;
-  const client: AgentClient = new AgentClient({ post: (m) => agent.post(m), log, timeoutMs: 5_000 });
+  // A stand-in model: echoes the user's last message, as host would relay a real one.
+  const client: AgentClient = new AgentClient({
+    post: (m) => agent.post(m),
+    log,
+    timeoutMs: 5_000,
+    onModelRequest: (m) => {
+      const last = m.request.messages.at(-1);
+      const text = `model: ${last?.role === "user" ? last.content : "?"}`;
+      client.postModelResult(m.id, { ok: true, reply: { text, toolCalls: [], usage: { promptTokens: 1, completionTokens: 1 } } });
+    },
+  });
   const agent = new Supervisor({
     name: "agent",
     spawn: () => (current = createAgentChild({ pagePath, preloadPath, log })),

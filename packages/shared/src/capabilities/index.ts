@@ -4,6 +4,12 @@ import { testDangerSpec, testEchoSpec, testNoteSpec, testSendSpec } from "./test
 export * from "./test.js";
 
 /**
+ * The capabilities every build ships, as the model sees them. Host's
+ * `productionCapabilities` implements exactly these ids (registry.test.ts).
+ */
+export const PRODUCTION_CAPABILITY_SPECS: ReadonlyArray<CapabilitySpec<unknown, unknown>> = [];
+
+/**
  * Test capability specs (milestone 2). Only dev and test builds may use them:
  * reference this list solely behind `__TOTUM_DEV__` at a process entry point,
  * so production bundles tree-shake it away (checked by production-build.test.ts).

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <!--
       The agent page loads exactly one script (its own bundle) and nothing else.
-      connect-src 'none' until milestone 3 allows only the model API host;
+      connect-src 'none' for good: model calls go through main to host (ADR 0008);
       worker-src 'none' so no code runs outside this page's sandboxed context.
       The agent session's webRequest filter enforces the same as a second layer.
     -->

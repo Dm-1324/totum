@@ -2,7 +2,7 @@
 // host sends them to whatever provider the env names and hands back the reply.
 // Pure schemas and types: no network here.
 import { z } from "zod";
-import { ErrorCode } from "./capability.js";
+import { type CapabilitySpec, ErrorCode } from "./capability.js";
 import { MAX_TEXT_LENGTH } from "./ipc/constants.js";
 import { MessageText } from "./ipc/common.js";
 
@@ -90,3 +90,12 @@ export interface ModelProvider {
 export const toToolName = (capabilityId: string): string => capabilityId.replaceAll(".", "_");
 /** `app_open` -> `app.open`. */
 export const fromToolName = (toolName: string): string => toolName.replaceAll("_", ".");
+
+/** A capability spec as a model tool: its id as a tool name, its input schema as JSON Schema. */
+export function toolDefFor(spec: CapabilitySpec<unknown, unknown>): ModelToolDef {
+  const { $schema: _drop, ...parameters } = z.toJSONSchema(spec.input, { io: "input", unrepresentable: "any" }) as Record<
+    string,
+    unknown
+  >;
+  return { name: toToolName(spec.id), description: spec.description, parameters };
+}

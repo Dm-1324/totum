@@ -107,7 +107,7 @@ describe("agent sandbox (real agent window)", () => {
     const added = result.agentProbe.globals.filter((g) => !result.baselineProbe.globals.includes(g));
     expect(added).toEqual([]);
     expect(result.baselineProbe.globals.length).toBeGreaterThan(100); // a real global list, not empty
-    expect(result.roundTrip).toBe("agent: hello");
+    expect(result.roundTrip).toBe("model: hello");
   });
 
   it("the agent session blocks requests even without the page CSP", () => {
@@ -132,7 +132,7 @@ describe("agent window under the supervisor", () => {
     expect(result.logs.some((l) => l.startsWith("error main: agent renderer gone"))).toBe(true);
     expect(result.logs.some((l) => l.includes("main: agent exited unexpectedly"))).toBe(true);
     expect(result.crash.firstPidAlive).toBe(false);
-    expect(result.crash.afterCrashReply).toBe("agent: again");
+    expect(result.crash.afterCrashReply).toBe("model: again");
   });
 
   it("stop() destroys the window and its renderer process", () => {

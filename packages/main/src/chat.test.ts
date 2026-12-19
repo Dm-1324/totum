@@ -90,7 +90,7 @@ describe("chat.send never hangs the UI", () => {
     expect(reply.value).toEqual({
       ok: false,
       code: "agent_timeout",
-      message: "The agent didn't answer within 10 seconds.",
+      message: "The agent didn't answer within 30 seconds.",
     });
   });
 
