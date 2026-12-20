@@ -173,10 +173,13 @@ export function riskOf(name: string, appId: string | undefined, hints: LnkHints 
 }
 
 /** Programs that make a shortcut a shell, terminal or registry editor, wherever they appear in it. */
+// .lnk strings are length-prefixed with no terminator, so the bytes around a name can be
+// anything: no word boundaries or terminators are required. Over-matching only means
+// tier 2 (fail closed).
 const SHELL_PROGRAMS =
-  /\b(cmd|powershell|powershell_ise|pwsh|wt|wsl|bash|regedit|regedt32|mshta|wscript|cscript|msiexec|rundll32|regsvr32|conhost|forfiles|schtasks|unins[a-z0-9_-]*)\.exe\b/i;
+  /(cmd|powershell|powershell_ise|pwsh|wt|wsl|bash|regedit|regedt32|mshta|wscript|cscript|msiexec|rundll32|regsvr32|conhost|forfiles|schtasks|unins[a-z0-9_-]*)\.exe/i;
 /** A script or installer file named as a path (after a slash), e.g. a shortcut to setup.msi or run.ps1. */
-const SCRIPT_FILES = /[\\/][^\\/"\x00]*\.(bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|msi|msp|reg|scr)(?=["\s\x00]|$)/im;
+const SCRIPT_FILES = /[\\/][^\\/"\x00]*\.(bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|msi|msp|reg|scr)/i;
 /** ShellLinkHeader: 0x4C bytes, LinkFlags at 0x14; RunAsUser = 0x2000 (MS-SHLLINK 2.1.1). */
 const LNK_HEADER_SIZE = 0x4c;
 const RUN_AS_USER = 0x2000;

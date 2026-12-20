@@ -332,6 +332,27 @@ describe("readLnkHints", () => {
     expect(readLnkHints(lnk(0, target)).shellTarget).toBe(true);
   });
 
+  it("finds them in StringData layout: length-prefixed, no terminator, next field right after", () => {
+    // MS-SHLLINK StringData: uint16 character count, then UTF-16 text, then the next string.
+    const field = (text: string) => {
+      const count = Buffer.alloc(2);
+      count.writeUInt16LE(text.length);
+      return Buffer.concat([count, Buffer.from(text, "utf16le")]);
+    };
+    const shortcut = (...strings: string[]) => {
+      const header = Buffer.from(lnk(0));
+      // ExtraData block after the strings: a size and signature that aren't text.
+      return new Uint8Array(Buffer.concat([header, ...strings.map(field), Buffer.from([0x60, 0, 0, 0, 0x02, 0, 0, 0xa0])]));
+    };
+    // Arguments ending in a script, followed by ICON_LOCATION.
+    expect(readLnkHints(shortcut("C:/Tools", "/c C:/Tools/reset.bat", "C:/Tools/icon.ico")).shellTarget).toBe(true);
+    // A program whose 'A'-sized (0x41) count sits right before its name.
+    expect(readLnkHints(shortcut("x".repeat(0x30), "cmd.exe" + " ".repeat(0x41 - 7))).shellTarget).toBe(true);
+    // A script as the last string, followed directly by the ExtraData block.
+    expect(readLnkHints(shortcut("C:/Tools/run.ps1")).shellTarget).toBe(true);
+    expect(readLnkHints(shortcut("C:/Program Files/App", "--profile 1", "C:/Program Files/App/app.ico")).shellTarget).toBe(false);
+  });
+
   it("doesn't flag ordinary apps whose names contain a script extension", () => {
     expect(readLnkHints(lnk(0, "Node.js C:/Program Files/nodejs/node.exe")).shellTarget).toBe(false);
   });

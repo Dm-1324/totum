@@ -8,7 +8,7 @@ The handoff note between Claude Code sessions. Read it first; update it last
 - Milestones 1-3 closed. **M3 closed 2026-12-20** (plan `docs/plans/m3.md`, ADR 0008):
   in `pnpm dev` on local Ollama `llama3.2:3b`, "battery kitna hai, notepad khol do, aur 2 minute
   ka timer lagao" ran `system.status`, `app.open`, `reminder.set` in 3 of 3 runs (5-16 s each),
-  and every reminder fired. Last full run: 658 tests green (shared 126, host 239, agent 51,
+  and every reminder fired. Last full run: 659 tests green (shared 126, host 240, agent 51,
   ui 65, main 177); typecheck and lint clean. Boundary review: all issues fixed (2 passes,
   ADR 0009: honest tier-1 undo, `tierOf`, app.open asks every time for risky entries).
 - Model: host's OpenAI-compatible provider (plain fetch), env `TOTUM_MODEL_BASE_URL`,
