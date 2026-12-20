@@ -8,7 +8,7 @@ The handoff note between Claude Code sessions. Read it first; update it last
 - Milestones 1-2 closed. **M3 done-when met 2026-12-20** (plan `docs/plans/m3.md`, ADR 0008):
   in `pnpm dev` on local Ollama `llama3.2:3b`, "battery kitna hai, notepad khol do, aur 2 minute
   ka timer lagao" ran `system.status`, `app.open`, `reminder.set` in 3 of 3 runs (5-16 s each),
-  and every reminder fired. Last full run: 619 tests green (shared 126, host 200, agent 51,
+  and every reminder fired. Last full run: 639 tests green (shared 126, host 220, agent 51,
   ui 65, main 177); typecheck and lint clean. Boundary review: see Next.
 - Model: host's OpenAI-compatible provider (plain fetch), env `TOTUM_MODEL_BASE_URL`,
   `TOTUM_MODEL`, `TOTUM_MODEL_KEY`. Calls go agent -> main -> host; main stamps the task id,
@@ -24,17 +24,10 @@ The handoff note between Claude Code sessions. Read it first; update it last
 
 ## Next
 
-1. **M3 boundary review: FAIL, 6 issues; 5 and 6 fixed** (fallback Windows path now fails
-   closed; spawned programs don't inherit `TOTUM_MODEL_*`). Still open:
-   - (1) Decision for the user: app.open is tier 1 with an undo that refuses, which breaks
-     host.md. Either move it to tier 2, or amend host.md and the tier guide in an ADR.
-   - (2) app.open: grant scope and dialog should name the target (.lnk path / packaged id), not
-     the display name; index dedupes "Notepad" and "Notepad++" by normalized name.
-   - (3) app.open: Start-menu names reach the model as `untrusted: false` (ambiguous list,
-     `output.opened`). Plan: mark the list untrusted; `opened` echoes the model's own words.
-   - (4) media.control undo: mute/play_pause/next/prev can't be undone honestly (no token);
-     volume undo should check the level (Core Audio) or be documented.
-   Then re-run boundary-reviewer, `/handoff`, close M3.
+1. M3 boundary review: first pass FAIL (6 issues), all addressed in `169db95`, `a3d3de1`,
+   `7457ca3` (ADR 0009: tier 1 = low harm, honest undo; `tierOf` raises risky calls; app.open
+   asks every time for installers, shells, regedit, admin shortcuts; grants name the target).
+   Re-review pending; on PASS, `/handoff` and close M3.
 2. Milestone 4 (island) per `docs/build-plan.md`.
 3. The manual M2 check (`docs/plans/m2-manual-check.md`) was never run by Claude: do it once.
 
