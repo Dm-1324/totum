@@ -150,7 +150,7 @@ const quote = (text: string) => JSON.stringify(text);
 // Risky entries are tier 2: approval every time (ADR 0009). Matched on the
 // normalized display name (words), the packaged app id, and the .lnk itself.
 const RISKY_NAMES: ReadonlyArray<[RegExp, string]> = [
-  [/\b(uninstall|uninstaller|install|installer|setup)\b/, "installer or uninstaller"],
+  [/\b(uninstall|uninstaller|install|installer|setup|remove|repair)\b/, "installer or uninstaller"],
   [/\b(cmd|command prompt|powershell|pwsh|terminal|wsl|bash|shell|ubuntu|debian|kali|opensuse)\b/, "terminal or shell"],
   [/\b(regedit|regedt32|registry editor)\b/, "registry editor"],
   [/\b(admin|administrator|elevated)\b/, "runs as administrator"],
@@ -173,7 +173,10 @@ export function riskOf(name: string, appId: string | undefined, hints: LnkHints 
 }
 
 /** Programs that make a shortcut a shell, terminal or registry editor, wherever they appear in it. */
-const SHELL_PROGRAMS = /\b(cmd|powershell|pwsh|wt|wsl|bash|regedit|regedt32|mshta|wscript|cscript)\.exe\b/i;
+const SHELL_PROGRAMS =
+  /\b(cmd|powershell|powershell_ise|pwsh|wt|wsl|bash|regedit|regedt32|mshta|wscript|cscript|msiexec|rundll32|regsvr32|conhost|forfiles|schtasks|unins[a-z0-9_-]*)\.exe\b/i;
+/** A script or installer file named as a path (after a slash), e.g. a shortcut to setup.msi or run.ps1. */
+const SCRIPT_FILES = /[\\/][^\\/"\x00]*\.(bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|msi|msp|reg|scr)(?=["\s\x00]|$)/im;
 /** ShellLinkHeader: 0x4C bytes, LinkFlags at 0x14; RunAsUser = 0x2000 (MS-SHLLINK 2.1.1). */
 const LNK_HEADER_SIZE = 0x4c;
 const RUN_AS_USER = 0x2000;
@@ -187,7 +190,8 @@ export function readLnkHints(bytes: Uint8Array): LnkHints {
   // Target paths and arguments are stored as ANSI or UTF-16 text; check both.
   const buffer = Buffer.from(bytes);
   const text = [buffer.toString("latin1"), buffer.toString("utf16le"), buffer.subarray(1).toString("utf16le")].join("\n");
-  return { runsAsAdmin: (flags & RUN_AS_USER) !== 0, shellTarget: SHELL_PROGRAMS.test(text) };
+  // A list, not a parse of the target (ADR 0009); a full .lnk parser is on the milestone 9 list.
+  return { runsAsAdmin: (flags & RUN_AS_USER) !== 0, shellTarget: SHELL_PROGRAMS.test(text) || SCRIPT_FILES.test(text) };
 }
 
 /** What actually launches: the shortcut file or the packaged app id. */
@@ -207,7 +211,8 @@ export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenI
     // index without awaiting first, so what launches is what the user was asked about.
     scopeOf: (input): Scope => {
       const entry = resolve(input);
-      return { kind: "app", app: entry ? targetOf(entry) : input.name };
+      // Unresolved: a key no real target can have, so a grant on model text never covers a program.
+      return { kind: "app", app: entry ? targetOf(entry) : `name:${input.name}` };
     },
     // Installers, terminals, the registry editor and admin shortcuts ask every time (ADR 0009).
     tierOf: (input) => (resolve(input)?.risk ? 2 : 1),

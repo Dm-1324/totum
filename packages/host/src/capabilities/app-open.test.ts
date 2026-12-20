@@ -132,7 +132,8 @@ describe("app.open", () => {
     const f = makeEngine({ capabilities: () => [erase(appOpen(index, source.source))] });
     const user = scriptedUser([allowSession, allowSession]);
     const first = await f.engine.call(call("app.open", { name: "notepad" }), user.ask);
-    expect(user.asks[0]).toMatchObject({ scope: { kind: "app", app: "notepad" } });
+    // A name-only key: a grant on it can never cover a real shortcut path or app id.
+    expect(user.asks[0]).toMatchObject({ scope: { kind: "app", app: "name:notepad" } });
     expect(first).toMatchObject({ ok: false, code: "app_index_loading", hint: expect.stringMatching(/again/) });
     expect(source.launched).toEqual([]);
     await settle(); // the refresh run started finishes
@@ -308,6 +309,36 @@ describe("readLnkHints", () => {
     const ansi = Buffer.concat([Buffer.from(lnk(0)), Buffer.from("C:/Windows/regedit.exe", "latin1")]);
     expect(readLnkHints(new Uint8Array(ansi)).shellTarget).toBe(true);
     expect(readLnkHints(lnk(0, "C:/Program Files/App/app.exe")).shellTarget).toBe(false);
+  });
+
+  it.each([
+    "C:/Tools/reset.bat",
+    "C:/Tools/x.cmd",
+    'C:/Tools/run.ps1 "arg"',
+    "C:/Tools/x.vbs",
+    "C:/Tools/x.js",
+    "C:/Tools/x.hta",
+    "C:/Downloads/setup.msi",
+    "C:/Tools/fix.reg",
+    "C:/Windows/System32/msiexec.exe /x {1234}",
+    "C:/Windows/System32/rundll32.exe shell32.dll,Control_RunDLL",
+    "C:/Windows/System32/regsvr32.exe x.dll",
+    "C:/Windows/System32/conhost.exe cmd",
+    "C:/Windows/System32/schtasks.exe /run",
+    "C:/Windows/System32/forfiles.exe /c x",
+    "C:/Program Files/App/unins000.exe",
+    "C:/Windows/System32/WindowsPowerShell/v1.0/powershell_ise.exe",
+  ])("rates a shortcut to %s as risky", (target) => {
+    expect(readLnkHints(lnk(0, target)).shellTarget).toBe(true);
+  });
+
+  it("doesn't flag ordinary apps whose names contain a script extension", () => {
+    expect(readLnkHints(lnk(0, "Node.js C:/Program Files/nodejs/node.exe")).shellTarget).toBe(false);
+  });
+
+  it("rates Remove and Repair shortcuts as installers", () => {
+    expect(riskOf("Remove Foo", undefined, undefined)).toBe("installer or uninstaller");
+    expect(riskOf("Repair Office", undefined, undefined)).toBe("installer or uninstaller");
   });
 
   it("treats a file that isn't a shortcut as risky", () => {

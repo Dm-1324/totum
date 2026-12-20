@@ -26,9 +26,13 @@ elevated program.
 - `app.open` rates these entries tier 2 (approval every time, reason shown in the dialog):
   installers, uninstallers and setup; terminals and shells (cmd, PowerShell, Windows Terminal,
   WSL and its distros, Git Bash); the registry editor; anything that runs as administrator.
-  Host decides from the display name, the packaged app id, and the `.lnk` file itself (its
-  run-as-administrator header flag, and shell programs named in its target or arguments).
-  An unreadable or malformed shortcut counts as risky.
+  Host decides from the display name (also "remove", "repair"), the packaged app id, and the
+  `.lnk` file itself: its run-as-administrator header flag; shell and system programs named in
+  it (cmd, PowerShell, wt, WSL, bash, regedit, mshta, wscript, cscript, msiexec, rundll32,
+  regsvr32, conhost, forfiles, schtasks, unins*.exe); and script or installer files as targets
+  (.bat .cmd .ps1 .vbs .js .wsf .hta .msi .reg ...). An unreadable or malformed shortcut counts
+  as risky. A name that resolves to no entry is scoped `name:<text>`, which never equals a real
+  target. A full `.lnk` parser (target ID list, LinkInfo, string data) is on the milestone 9 list.
 - Engine refusals (`rejected`, `not_granted`) use fixed wording and never quote `describe()`
   or the scope, which can hold outside text such as an app's display name.
 

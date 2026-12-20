@@ -480,3 +480,23 @@ describe("PermissionEngine: per-call tier (tierOf, ADR 0009)", () => {
     expect(JSON.stringify(result)).not.toContain("IGNORE");
   });
 });
+
+describe("PermissionEngine: undo tokens follow the rated tier", () => {
+  it("drops the undo token of a call raised to tier 2", async () => {
+    const capability: Capability<TestEchoInput, TestEchoOutput> = {
+      id: "test.raised",
+      tier: 1,
+      description: "Test only: tier 1 that rates this call tier 2.",
+      input: TestEchoInput,
+      output: TestEchoOutput,
+      scopeOf: () => ({ kind: "app", app: "raised" }),
+      describe: (input) => `Echo ${input.text}`,
+      tierOf: () => 2,
+      run: async (input) => ({ ok: true, output: { text: input.text }, untrusted: false, undo: { x: 1 } }),
+      undo: async () => ({ ok: true, output: null, untrusted: false }),
+    };
+    const f = makeEngine({ capabilities: () => [erase(capability)] });
+    await f.engine.call(call("test.raised", { text: "hi" }), scriptedUser([allowSession, approve]).ask);
+    expect(f.audit.list()[0]).toMatchObject({ tier: 2, outcome: "ok", undoable: false });
+  });
+});

@@ -301,7 +301,7 @@ export class PermissionEngine {
       return finish(fail("run_failed", `${capability.id} returned something unexpected.`, "Tell the user."), approver);
     }
 
-    const undo = capability.tier === 1 ? result.undo : undefined;
+    const undo = tier === 1 ? result.undo : undefined;
     if (capability.verify) {
       let verified = false;
       try {
