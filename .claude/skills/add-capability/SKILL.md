@@ -35,7 +35,9 @@ fill it in. Requirements:
 - `run` sets `untrusted: true` on any output that came from outside
   (file contents, command output, web text, email).
 - `verify` checks the effect through the same route (file exists, exit code 0).
-- Tier 1 must implement `undo`. Writes back up the old content first.
+- Tier 1 must implement `undo` (honest: no undo token when Totum can't reverse it,
+  ADR 0009). Writes back up the old content first. Riskier inputs raise the tier with
+  `tierOf(input)`.
 - Errors return `{ ok: false, code, message, hint }`; the hint tells the model
   what to try next.
 - Register it with the host's capability registry. Never export `run` for direct use.

@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { erase } from "../engine.js";
-import { allowSession, call, makeEngine, scriptedUser, settle } from "../engine.fixture.js";
-import { type AppEntry, AppIndex, type AppSource, appOpen, INDEX_TTL_MS, parseStartApps } from "./app-open.js";
+import { allowAlways, allowSession, approve, call, deny, makeEngine, scriptedUser, settle } from "../engine.fixture.js";
+import {
+  type AppEntry,
+  AppIndex,
+  type AppSource,
+  appOpen,
+  INDEX_TTL_MS,
+  parseStartApps,
+  readLnkHints,
+  riskOf,
+  type Shortcut,
+} from "./app-open.js";
 import { requiredCapabilityTests } from "./required.fixture.js";
 
 const NOTEPAD_ID = "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App";
@@ -113,8 +123,7 @@ describe("app.open", () => {
     const s = await setup();
     expect(await s.open("C:\\Windows\\System32\\cmd.exe")).toMatchObject({ ok: false, code: "app_not_found" });
     expect(await s.open("evil")).toMatchObject({ ok: false, code: "app_not_found" }); // its id isn't a packaged id
-    expect(await s.open("uninstall visual studio code")).toMatchObject({ ok: true, output: { opened: "uninstall visual studio code" } });
-    expect(s.launched.map((e) => e.name)).toEqual(["Visual Studio Code"]);
+    expect(s.launched).toEqual([]);
   });
 
   it("never launches on a grant asked before the index was built; the next call works", async () => {
@@ -201,5 +210,107 @@ describe("parseStartApps", () => {
     expect(parseStartApps(`{"Name":"Notepad","AppID":"${NOTEPAD_ID}"}`)).toEqual([{ name: "Notepad", appId: NOTEPAD_ID }]);
     expect(parseStartApps(`[{"Name":"A","AppID":"a"},{"Name":5}]`)).toEqual([{ name: "A", appId: "a" }]);
     expect(parseStartApps("")).toEqual([]);
+  });
+});
+
+describe("app.open: risky entries ask every time (ADR 0009)", () => {
+  const risky: Shortcut[] = [
+    { name: "Uninstall Visual Studio Code", path: "C:/x/Uninstall Code.lnk" },
+    { name: "Python 3.12 Setup", path: "C:/x/setup.lnk" },
+    { name: "Command Prompt", path: "C:/x/Command Prompt.lnk" },
+    { name: "Windows PowerShell", path: "C:/x/Windows PowerShell.lnk" },
+    { name: "Git Bash", path: "C:/x/Git Bash.lnk" },
+    { name: "Registry Editor", path: "C:/x/Registry Editor.lnk" },
+    { name: "Tools", path: "C:/x/Tools.lnk", hints: { runsAsAdmin: true, shellTarget: false } },
+    { name: "Helper", path: "C:/x/Helper.lnk", hints: { runsAsAdmin: false, shellTarget: true } },
+  ];
+  const packaged = [
+    { name: "Terminal", appId: "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App" },
+    { name: "Ubuntu", appId: "CanonicalGroupLimited.Ubuntu_79rhkp1fndgsc!ubuntu" },
+    { name: "Notepad", appId: NOTEPAD_ID },
+  ];
+
+  async function world() {
+    const s = fakeSource(risky, packaged);
+    const index = new AppIndex(s.source);
+    await index.refresh();
+    const f = makeEngine({ capabilities: () => [erase(appOpen(index, s.source))] });
+    return { ...s, f, index };
+  }
+
+  it.each(["uninstall visual studio code", "python 3.12 setup", "command prompt", "windows powershell", "git bash", "registry editor", "tools", "helper", "terminal", "ubuntu"])(
+    "%s needs approval even with an always grant; rejecting launches nothing",
+    async (name) => {
+      const w = await world();
+      const user = scriptedUser([allowSession, deny]);
+      expect(await w.f.engine.call(call("app.open", { name }), user.ask)).toMatchObject({ ok: false, code: "rejected" });
+      expect(user.asks.map((a) => [a.kind, a.tier])).toEqual([
+        ["grant", 2],
+        ["approval", 2],
+      ]);
+      expect(user.asks[0]).toMatchObject({ lifetimes: ["session"] }); // never "always" for tier 2
+      expect(w.launched).toEqual([]);
+
+      const again = scriptedUser([approve]);
+      expect(await w.f.engine.call(call("app.open", { name }), again.ask)).toMatchObject({ ok: true });
+      expect(again.asks).toEqual([expect.objectContaining({ kind: "approval" })]);
+      expect(w.f.audit.list()[0]).toMatchObject({ tier: 2, outcome: "ok", approver: "user" });
+    },
+  );
+
+  it("says why in the approval text", async () => {
+    const w = await world();
+    const user = scriptedUser([allowSession, deny]);
+    await w.f.engine.call(call("app.open", { name: "command prompt" }), user.ask);
+    expect(user.asks[1]).toMatchObject({ kind: "approval", action: expect.stringMatching(/Asks every time: terminal or shell$/) });
+  });
+
+  it("keeps ordinary apps at tier 1: one grant, then no questions", async () => {
+    const w = await world();
+    const user = scriptedUser([allowAlways]);
+    await w.f.engine.call(call("app.open", { name: "notepad" }), user.ask);
+    await w.f.engine.call(call("app.open", { name: "notepad" }), user.ask);
+    expect(user.asks.map((a) => [a.kind, a.tier])).toEqual([["grant", 1]]);
+    expect(w.launched).toHaveLength(2);
+  });
+
+  it("rates names and ids", () => {
+    expect(riskOf("Visual Studio Code", undefined, undefined)).toBeUndefined();
+    expect(riskOf("Notepad", NOTEPAD_ID, undefined)).toBeUndefined();
+    expect(riskOf("Developer Command Prompt for VS 2022", undefined, undefined)).toBe("terminal or shell");
+    expect(riskOf("Paint (Admin)", undefined, undefined)).toBe("runs as administrator");
+    expect(riskOf("Arch", "Some.WSL.Distro_abc!App", undefined)).toBe("terminal or shell");
+    // False positives seen on a real PC: Mail/Calendar's id contains "windowslive"; "Audio Console".
+    expect(riskOf("Mail", "microsoft.windowscommunicationsapps_8wekyb3d8bbwe!microsoft.windowslive.mail", undefined)).toBeUndefined();
+    expect(riskOf("Realtek Audio Console", "RealtekSemiconductorCorp.RealtekAudioControl_dt26b99r8h8gj!App", undefined)).toBeUndefined();
+    expect(riskOf("Helper", undefined, { runsAsAdmin: false, shellTarget: true })).toBe("starts a shell, script host or the registry editor");
+  });
+});
+
+describe("readLnkHints", () => {
+  function lnk(flags: number, text = "") {
+    const body = Buffer.concat([Buffer.alloc(0x4c), Buffer.from(text, "utf16le")]);
+    body.writeUInt32LE(0x4c, 0);
+    body.writeUInt32LE(flags, 0x14);
+    return new Uint8Array(body);
+  }
+
+  it("reads the run-as-administrator flag", () => {
+    expect(readLnkHints(lnk(0x2000))).toEqual({ runsAsAdmin: true, shellTarget: false });
+    expect(readLnkHints(lnk(0x0001))).toEqual({ runsAsAdmin: false, shellTarget: false });
+  });
+
+  it("finds a shell named in the target or arguments, as UTF-16 or ANSI text", () => {
+    expect(readLnkHints(lnk(0, "C:/Windows/System32/cmd.exe /k evil")).shellTarget).toBe(true);
+    // UTF-16 text that starts at an odd byte offset.
+    const odd = Buffer.concat([Buffer.from(lnk(0)), Buffer.from([0x20]), Buffer.from(" powershell.exe -c x", "utf16le")]);
+    expect(readLnkHints(new Uint8Array(odd)).shellTarget).toBe(true);
+    const ansi = Buffer.concat([Buffer.from(lnk(0)), Buffer.from("C:/Windows/regedit.exe", "latin1")]);
+    expect(readLnkHints(new Uint8Array(ansi)).shellTarget).toBe(true);
+    expect(readLnkHints(lnk(0, "C:/Program Files/App/app.exe")).shellTarget).toBe(false);
+  });
+
+  it("treats a file that isn't a shortcut as risky", () => {
+    expect(readLnkHints(new Uint8Array(10))).toEqual({ runsAsAdmin: true, shellTarget: true });
   });
 });

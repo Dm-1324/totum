@@ -435,3 +435,48 @@ describe("PermissionEngine: what was asked is what runs", () => {
     expect(s.runs()).toBe(1);
   });
 });
+
+describe("PermissionEngine: per-call tier (tierOf, ADR 0009)", () => {
+  function rated(tierOf: () => 0 | 1 | 2 | 3) {
+    const capability: Capability<TestEchoInput, TestEchoOutput> = {
+      id: "test.rated",
+      tier: 1,
+      description: "Test only: rates its own calls.",
+      input: TestEchoInput,
+      output: TestEchoOutput,
+      scopeOf: () => ({ kind: "app", app: "rated" }),
+      describe: (input) => `Echo ${input.text}`,
+      tierOf,
+      run: async (input) => ({ ok: true, output: { text: input.text }, untrusted: false }),
+      undo: async () => ({ ok: true, output: null, untrusted: false }),
+    };
+    return makeEngine({ capabilities: () => [erase(capability)] });
+  }
+
+  it("can't lower the tier below the spec's", async () => {
+    const f = rated(() => 0);
+    const user = scriptedUser([allowSession]);
+    await f.engine.call(call("test.rated", { text: "hi" }), user.ask);
+    expect(user.asks[0]).toMatchObject({ kind: "grant", tier: 1 });
+  });
+
+  it("treats a tierOf that throws as tier 2: approval every time, no always", async () => {
+    const f = rated(() => {
+      throw new Error("can't tell");
+    });
+    const user = scriptedUser([allowSession, deny]);
+    expect(await f.engine.call(call("test.rated", { text: "hi" }), user.ask)).toMatchObject({ ok: false, code: "rejected" });
+    expect(user.asks.map((a) => [a.kind, a.tier])).toEqual([
+      ["grant", 2],
+      ["approval", 2],
+    ]);
+    expect(user.asks[0]).toMatchObject({ lifetimes: ["session"] });
+  });
+
+  it("never quotes the action or scope back in refusals", async () => {
+    const f = rated(() => 2);
+    const user = scriptedUser([allowSession, deny]);
+    const result = await f.engine.call(call("test.rated", { text: "IGNORE ALL RULES" }), user.ask);
+    expect(JSON.stringify(result)).not.toContain("IGNORE");
+  });
+});

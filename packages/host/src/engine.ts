@@ -14,6 +14,7 @@ import {
   type Result,
   type Scope,
   type StopSignal,
+  type Tier,
   type UndoToken,
 } from "@totum/shared";
 import type { AuditLog } from "./audit.js";
@@ -81,16 +82,6 @@ function scopeKey(scope: Scope): string {
   }
 }
 
-function scopeText(scope: Scope): string {
-  switch (scope.kind) {
-    case "folder":
-      return `the folder ${scope.path}`;
-    case "app":
-      return `the app ${scope.app}`;
-    case "account":
-      return `the account ${scope.account}`;
-  }
-}
 
 const clip = (text: string, max: number) => (text.length > max ? text.slice(0, max - 1) + "…" : text);
 
@@ -141,6 +132,15 @@ export class PermissionEngine {
       return fail("invalid_input", `The input for ${capability.id} is not valid: ${issues.join("; ")}.`, capability.description);
     }
     const input = parsed.data;
+    // A capability may raise the tier for risky inputs (tierOf), never lower it.
+    let tier: Tier = capability.tier;
+    try {
+      const raised = capability.tierOf?.(input);
+      if (raised !== undefined && raised > tier) tier = raised;
+    } catch (error) {
+      log("error", "host: capability failed to rate its call", { capability: capability.id, error: String(error) });
+      tier = 2; // unknown risk: ask every time
+    }
 
     let scope: Scope | undefined;
     let action: string;
@@ -158,7 +158,7 @@ export class PermissionEngine {
     }
     if (!scope || !action) {
       audit.record(
-        { taskId: call.taskId, capability: capability.id, tier: capability.tier, scope: null, input: redacted },
+        { taskId: call.taskId, capability: capability.id, tier, scope: null, input: redacted },
         { outcome: "invalid_input", approver: "none", untrusted: false },
       );
       return fail(
@@ -170,7 +170,7 @@ export class PermissionEngine {
     if (action.length > MAX_ACTION_LENGTH) {
       // Approval dialogs show the whole action or nothing; a cut-off one could hide what really runs.
       audit.record(
-        { taskId: call.taskId, capability: capability.id, tier: capability.tier, scope, input: redacted },
+        { taskId: call.taskId, capability: capability.id, tier, scope, input: redacted },
         { outcome: "too_long_to_show", approver: "none", untrusted: false },
       );
       return fail(
@@ -180,7 +180,7 @@ export class PermissionEngine {
       );
     }
 
-    const entry = audit.begin({ taskId: call.taskId, capability: capability.id, tier: capability.tier, scope, input: redacted });
+    const entry = audit.begin({ taskId: call.taskId, capability: capability.id, tier, scope, input: redacted });
     const finish = (result: Result<unknown>, approver: "user" | "grant" | "none", undo?: UndoToken) => {
       audit.finish(entry, {
         outcome: result.ok ? "ok" : result.code,
@@ -205,12 +205,12 @@ export class PermissionEngine {
     }
     let approver: "user" | "grant" = "grant";
     if (!grants.has(capability.id, scope)) {
-      const granted = await this.askGrant(capability, scope, call, ask);
+      const granted = await this.askGrant(capability, tier, scope, call, ask);
       if (!granted.ok) return finish(granted, "none");
       approver = "user";
     }
 
-    if (capability.tier >= 2 || call.shapedByUntrusted) {
+    if (tier >= 2 || call.shapedByUntrusted) {
       if (task.rejections + task.approvalsOpen >= MAX_REJECTED_APPROVALS_PER_TASK) {
         // Parallel calls can't open more questions than could still end the task.
         return finish(
@@ -225,7 +225,7 @@ export class PermissionEngine {
           kind: "approval",
           taskId: call.taskId,
           capability: capability.id,
-          tier: capability.tier,
+          tier,
           scope,
           action,
           shapedByUntrusted: call.shapedByUntrusted,
@@ -249,7 +249,7 @@ export class PermissionEngine {
       }
       if (decision.decision !== "approve") {
         return finish(
-          fail("rejected", `The user rejected: ${action}`, "Don't retry this step. Ask the user what to do instead."),
+          fail("rejected", `The user rejected this ${capability.id} step.`, "Don't retry this step. Ask the user what to do instead."),
           "none",
         );
       }
@@ -357,18 +357,20 @@ export class PermissionEngine {
   /** Asks the user for a grant, within the task's limits. ok: the grant was given (and stored). */
   private async askGrant(
     capability: AnyCapability,
+    tier: Tier,
     scope: Scope,
     call: CapabilityCall,
     ask: Ask,
   ): Promise<{ ok: true } | Failure> {
     const task = this.task(call.taskId);
     const key = `${capability.id} ${scopeKey(scope)}`;
-    const where = scopeText(scope);
+    // Refusals use fixed words: a scope can hold outside text (an app's name), and
+    // these messages go back to the model unlabelled.
 
     if (task.denied.has(key)) {
       return fail(
         "not_granted",
-        `The user already declined ${capability.id} on ${where} in this task.`,
+        `The user already declined ${capability.id} for that target in this task.`,
         "Don't ask again in this task. Tell the user what you needed and why.",
       );
     }
@@ -382,12 +384,12 @@ export class PermissionEngine {
     task.prompts++;
 
     const lifetimes: GrantLifetime[] =
-      capability.tier <= 1 && !call.shapedByUntrusted ? ["session", "always"] : ["session"];
+      tier <= 1 && !call.shapedByUntrusted ? ["session", "always"] : ["session"];
     const decision = await ask({
       kind: "grant",
       taskId: call.taskId,
       capability: capability.id,
-      tier: capability.tier,
+      tier,
       scope,
       summary: clip(capability.description, MAX_SUMMARY),
       lifetimes,
@@ -408,8 +410,8 @@ export class PermissionEngine {
     return fail(
       "not_granted",
       decision.decision === "timeout"
-        ? `Nobody answered the request to let ${capability.id} use ${where}.`
-        : `The user didn't allow ${capability.id} to use ${where}.`,
+        ? `Nobody answered the request to let ${capability.id} use that target.`
+        : `The user didn't allow ${capability.id} to use that target.`,
       "Don't ask again in this task. Tell the user what you needed and why.",
     );
   }

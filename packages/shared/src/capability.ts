@@ -138,6 +138,11 @@ export interface CapabilitySpec<I, O> {
 /** A capability as host implements it. Only the host's engine calls these. */
 export interface Capability<I, O> extends CapabilitySpec<I, O> {
   scopeOf(input: I): Scope;
+  /**
+   * The tier of this one call, when some inputs are riskier than others (ADR 0009),
+   * e.g. app.open on a terminal. Can only raise the spec's tier, never lower it.
+   */
+  tierOf?(input: I): Tier;
   /** Plain words for the approval dialog: the exact command, path, recipient or account. */
   describe(input: I): string;
   run(input: I, ctx: RunContext): Promise<Result<O>>;

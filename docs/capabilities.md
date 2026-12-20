@@ -22,9 +22,9 @@ bundles (checked by `production-build.test.ts`).
 | Capability | Tier | Scope | Notes | Status |
 | --- | --- | --- | --- | --- |
 | `system.status` (battery, CPU, RAM, disk, uptime) | 0 | app `windows-system` | OS numbers, trusted | done |
-| `media.control` (volume, mute, play/pause, next/prev) | 1 | app `windows-media` | media virtual keys; undo = inverse key | done |
-| `app.open` (installed apps by name) | 1 | app `<matched name>` | host index: Start-menu `.lnk` + packaged apps; undo refuses (ADR 0008) | done |
-| `reminder.set` (timer or reminder) | 1 | app `totum-reminders` | SQLite; main shows a notification; undo = cancel | done |
+| `media.control` (volume, mute, play/pause, next/prev) | 1 | app `windows-media` | media virtual keys; undo for volume only (ADR 0009) | done |
+| `app.open` (installed apps by name) | 1/2 | app `<target>` | scope = shortcut path or packaged id; tier 2 for installers, shells, regedit, admin (ADR 0009); no undo | done |
+| `reminder.set` (timer, minutes from now) | 1 | app `totum-reminders` | SQLite; main shows a notification; undo = cancel | done |
 
 ## Stage 1: must have
 

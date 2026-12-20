@@ -1,4 +1,4 @@
-// app.open (tier 1): opens an installed app by name. Host keeps its own index
+// app.open (tier 1; tier 2 for risky entries, ADR 0009): opens an installed app by name. Host keeps its own index
 // of what the Start menu lists (.lnk files plus packaged apps such as Windows 11
 // Notepad) and launches only an entry from it; the model supplies a name,
 // never a path (ADR 0008). Undo refuses honestly: closing by process name
@@ -7,18 +7,32 @@
 // Grants and dialogs name the exact target (shortcut path or packaged app id),
 // not just a display name. Display names can come from third parties (a Store
 // app picks its own), so they reach the model only marked untrusted.
-import { readdir } from "node:fs/promises";
+import { open, readdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { type AppOpenInput, type AppOpenOutput, appOpenSpec, type Capability, type Result, type Scope } from "@totum/shared";
 import { explorerExe, runPowerShell, runProgram } from "../os/powershell.js";
 
 export type AppEntry =
-  | { name: string; kind: "lnk"; path: string }
-  | { name: string; kind: "packaged"; appId: string };
+  | { name: string; kind: "lnk"; path: string; risk?: string | undefined }
+  | { name: string; kind: "packaged"; appId: string; risk?: string | undefined };
+
+/** What host read from a .lnk file itself (see `readLnkHints`). */
+export interface LnkHints {
+  /** The shortcut's "Run as administrator" flag. */
+  runsAsAdmin: boolean;
+  /** Its target or arguments name a shell, terminal or the registry editor. */
+  shellTarget: boolean;
+}
+
+export interface Shortcut {
+  name: string;
+  path: string;
+  hints?: LnkHints | undefined;
+}
 
 /** Where the index comes from and how an entry is launched. Injectable for tests. */
 export interface AppSource {
-  shortcuts(): Promise<Array<{ name: string; path: string }>>;
+  shortcuts(): Promise<Shortcut[]>;
   packaged(): Promise<Array<{ name: string; appId: string }>>;
   launch(entry: AppEntry): Promise<boolean>;
 }
@@ -70,12 +84,14 @@ export class AppIndex {
     for (const s of shortcuts) {
       const key = s.name.trim().toLowerCase();
       const words = normalizeName(s.name);
-      if (words && !/\buninstall\b/.test(words) && !byName.has(key)) byName.set(key, { name: s.name, kind: "lnk", path: s.path });
+      if (words && !byName.has(key)) {
+        byName.set(key, { name: s.name, kind: "lnk", path: s.path, risk: riskOf(s.name, undefined, s.hints) });
+      }
     }
     for (const p of packaged) {
       const key = p.name.trim().toLowerCase();
       if (normalizeName(p.name) && PACKAGED_ID.test(p.appId) && !byName.has(key)) {
-        byName.set(key, { name: p.name, kind: "packaged", appId: p.appId });
+        byName.set(key, { name: p.name, kind: "packaged", appId: p.appId, risk: riskOf(p.name, p.appId, undefined) });
       }
     }
     this.#entries = [...byName.values()];
@@ -131,6 +147,49 @@ function wordsMatch(name: readonly string[], query: readonly string[], i = 0, j 
 
 const quote = (text: string) => JSON.stringify(text);
 
+// Risky entries are tier 2: approval every time (ADR 0009). Matched on the
+// normalized display name (words), the packaged app id, and the .lnk itself.
+const RISKY_NAMES: ReadonlyArray<[RegExp, string]> = [
+  [/\b(uninstall|uninstaller|install|installer|setup)\b/, "installer or uninstaller"],
+  [/\b(cmd|command prompt|powershell|pwsh|terminal|wsl|bash|shell|ubuntu|debian|kali|opensuse)\b/, "terminal or shell"],
+  [/\b(regedit|regedt32|registry editor)\b/, "registry editor"],
+  [/\b(admin|administrator|elevated)\b/, "runs as administrator"],
+];
+const RISKY_APP_IDS: ReadonlyArray<[RegExp, string]> = [
+  [/^Microsoft\.(WindowsTerminal|PowerShell)/i, "terminal or shell"],
+  [/^(CanonicalGroupLimited|TheDebianProject|KaliLinux|46932SUSE)\./i, "terminal or shell"],
+  // WSL as a whole id segment only ("windowslive" in Mail's id must not match).
+  [/(^|[._!])(wsl|WindowsSubsystemForLinux)([._!]|$)/i, "terminal or shell"],
+];
+
+/** Why opening this entry needs approval every time, or undefined if it doesn't. */
+export function riskOf(name: string, appId: string | undefined, hints: LnkHints | undefined): string | undefined {
+  if (hints?.runsAsAdmin) return "runs as administrator";
+  if (hints?.shellTarget) return "starts a shell, script host or the registry editor";
+  const words = normalizeName(name);
+  for (const [pattern, reason] of RISKY_NAMES) if (pattern.test(words)) return reason;
+  if (appId) for (const [pattern, reason] of RISKY_APP_IDS) if (pattern.test(appId)) return reason;
+  return undefined;
+}
+
+/** Programs that make a shortcut a shell, terminal or registry editor, wherever they appear in it. */
+const SHELL_PROGRAMS = /\b(cmd|powershell|pwsh|wt|wsl|bash|regedit|regedt32|mshta|wscript|cscript)\.exe\b/i;
+/** ShellLinkHeader: 0x4C bytes, LinkFlags at 0x14; RunAsUser = 0x2000 (MS-SHLLINK 2.1.1). */
+const LNK_HEADER_SIZE = 0x4c;
+const RUN_AS_USER = 0x2000;
+
+/** Reads what a .lnk file says about itself. Unknown or malformed: treated as risky (fail closed). */
+export function readLnkHints(bytes: Uint8Array): LnkHints {
+  if (bytes.length < LNK_HEADER_SIZE || new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true) !== LNK_HEADER_SIZE) {
+    return { runsAsAdmin: true, shellTarget: true };
+  }
+  const flags = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0x14, true);
+  // Target paths and arguments are stored as ANSI or UTF-16 text; check both.
+  const buffer = Buffer.from(bytes);
+  const text = [buffer.toString("latin1"), buffer.toString("utf16le"), buffer.subarray(1).toString("utf16le")].join("\n");
+  return { runsAsAdmin: (flags & RUN_AS_USER) !== 0, shellTarget: SHELL_PROGRAMS.test(text) };
+}
+
 /** What actually launches: the shortcut file or the packaged app id. */
 export const targetOf = (entry: AppEntry) => (entry.kind === "lnk" ? entry.path : entry.appId);
 
@@ -150,11 +209,14 @@ export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenI
       const entry = resolve(input);
       return { kind: "app", app: entry ? targetOf(entry) : input.name };
     },
+    // Installers, terminals, the registry editor and admin shortcuts ask every time (ADR 0009).
+    tierOf: (input) => (resolve(input)?.risk ? 2 : 1),
     describe: (input) => {
       const entry = resolve(input);
       if (!entry) return `Open the app called ${quote(input.name)} from your Start menu`;
       const what = entry.kind === "lnk" ? `shortcut ${entry.path}` : `installed app ${entry.appId}`;
-      return `Open ${quote(entry.name)} from your Start menu (${what})`;
+      const risk = entry.risk ? `. Asks every time: ${entry.risk}` : "";
+      return `Open ${quote(entry.name)} from your Start menu (${what})${risk}`;
     },
     async run(input): Promise<Result<AppOpenOutput>> {
       // Resolve first, synchronously: no index rebuild between the engine's check and the launch.
@@ -231,14 +293,31 @@ export function parseStartApps(stdout: string): Array<{ name: string; appId: str
   });
 }
 
+/** Shortcuts are small; the first 64 KB hold the header, target and arguments. Unreadable: risky. */
+async function lnkHintsOf(path: string): Promise<LnkHints> {
+  try {
+    const file = await open(path, "r");
+    try {
+      const { buffer, bytesRead } = await file.read({ buffer: Buffer.alloc(64 * 1024), position: 0 });
+      return readLnkHints(buffer.subarray(0, bytesRead));
+    } finally {
+      await file.close();
+    }
+  } catch {
+    return { runsAsAdmin: true, shellTarget: true };
+  }
+}
+
 export function windowsAppSource(appData: string | undefined): AppSource {
   return {
     async shortcuts() {
-      const found: Array<{ name: string; path: string }> = [];
+      const found: Shortcut[] = [];
       for (const root of startMenuRoots(appData)) {
         const files = await readdir(root, { recursive: true }).catch(() => [] as string[]);
         for (const file of files) {
-          if (file.toLowerCase().endsWith(".lnk")) found.push({ name: basename(file).slice(0, -4), path: join(root, file) });
+          if (!file.toLowerCase().endsWith(".lnk")) continue;
+          const path = join(root, file);
+          found.push({ name: basename(file).slice(0, -4), path, hints: await lnkHintsOf(path) });
         }
       }
       return found;
