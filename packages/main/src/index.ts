@@ -1,6 +1,5 @@
 // @totum/main: Electron main process: windows, hotkey, push-to-talk, IPC routing, utility processes.
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import {
   AUDIT_LIST,
   AUDIT_UNDO,
@@ -16,15 +15,26 @@ import {
   hostAppDataArg,
   hostDbArg,
   type Log,
+  ISLAND_OPEN,
   PERMISSION_ANSWER,
   PERMISSION_ASK,
   PERMISSION_CLOSED,
 } from "@totum/shared";
-import { app, BrowserWindow, ipcMain, Notification, session, type IpcMainInvokeEvent } from "electron";
+import {
+  app,
+  globalShortcut,
+  ipcMain,
+  Notification,
+  screen,
+  session,
+  type IpcMainInvokeEvent,
+  type Tray,
+} from "electron";
 import { AgentClient } from "./agent-client.js";
 import { createAgentChild } from "./agent-window.js";
 import { handleChatReset, handleChatSend } from "./chat.js";
 import { HostClient } from "./host-client.js";
+import { IslandController } from "./island-window.js";
 import { PermissionBroker } from "./permissions.js";
 import {
   handleAskShown,
@@ -47,6 +57,9 @@ import {
 import type { SenderInfo, TrustedRenderer } from "./sender.js";
 import { Supervisor } from "./supervisor.js";
 import { forkUtility } from "./utility.js";
+import { createIslandWindow, createLogWindow, createTray, type UiWindow } from "./windows.js";
+
+const HOTKEY = "Control+Alt+Space";
 
 const log: Log = (level, message, data) => console[level](message, data ?? "");
 
@@ -61,7 +74,7 @@ const agentClient = new AgentClient({
       host: hostClient,
       taint,
       log,
-      step: (label) => mainWindow?.webContents.send(ISLAND_STEP, { label }),
+      step: (label) => void toIsland(ISLAND_STEP, { label }),
     }),
   onCapabilityRefused: (message) => relayCapabilityRefused(message, { agent: agentClient, host: hostClient }),
   // A timed-out task may still be running in the agent: replace it so it can't act later.
@@ -70,22 +83,26 @@ const agentClient = new AgentClient({
     relayModelRequest(message, { agent: agentClient, host: hostClient, budget: modelBudget, log }),
 });
 
-/** Our window and page; the only renderer main will answer or show questions in. */
-let trusted: TrustedRenderer | undefined;
-let mainWindow: BrowserWindow | undefined;
+/** The island: the only window main takes chat and permission answers from. */
+let island: UiWindow | undefined;
+let controller: IslandController | undefined;
+/** The Log and Grants window, when open. It may read and undo, never chat or approve. */
+let logView: UiWindow | undefined;
+let tray: Tray | undefined;
+
+const toIsland = (channel: string, payload: unknown): boolean => {
+  const window = island?.window;
+  if (!window || window.isDestroyed() || window.webContents.isLoading()) return false;
+  window.webContents.send(channel, payload);
+  return true;
+};
 
 const broker = new PermissionBroker({
   answer: (id, decision) => {
     if (!hostClient.answer(id, decision)) log("warn", "main: host gone before the user's answer arrived", { id });
   },
-  show: (payload) => {
-    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoading()) return false;
-    mainWindow.webContents.send(PERMISSION_ASK, payload);
-    return true;
-  },
-  closed: (id) => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(PERMISSION_CLOSED, { id });
-  },
+  show: (payload) => toIsland(PERMISSION_ASK, payload),
+  closed: (id) => void toIsland(PERMISSION_CLOSED, { id }),
   hold: () => agentClient.hold(),
   log,
 });
@@ -136,39 +153,43 @@ const host = new Supervisor({
   onDown: (reason) => hostClient.markDown(reason),
 });
 
-function createWindow(): void {
-  const win = new BrowserWindow({
-    width: 720,
-    height: 480,
-    webPreferences: {
-      preload: join(import.meta.dirname, "../preload/index.cjs"),
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  });
-
-  // electron-vite sets this in dev (never honoured when packaged); in a build the renderer is a local file.
-  const devUrl = app.isPackaged ? undefined : process.env["ELECTRON_RENDERER_URL"];
-  const url =
-    devUrl ?? pathToFileURL(join(import.meta.dirname, "../renderer/index.html")).href;
-  trusted = { webContentsId: win.webContents.id, url };
-  mainWindow = win;
+function showIsland(): void {
+  const created = createIslandWindow();
+  island = created;
+  const win = created.window;
   // A reload drops the page's dialogs; show the open questions again.
   win.webContents.on("did-finish-load", () => broker.reshow());
-
-  // The window only ever shows our page: no navigation, no pop-ups.
-  win.webContents.on("will-navigate", (event) => event.preventDefault());
-  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-
-  // The hidden agent window doesn't count: closing this window quits the app.
+  controller = new IslandController({
+    window: {
+      isDestroyed: () => win.isDestroyed(),
+      setBounds: (bounds) => win.setBounds(bounds),
+      setIgnoreMouseEvents: (ignore, options) => win.setIgnoreMouseEvents(ignore, options),
+      send: (channel, payload) => void toIsland(channel, payload),
+    },
+    cursor: () => screen.getCursorScreenPoint(),
+    displayNearest: (point) => screen.getDisplayNearestPoint(point),
+  });
+  controller.start();
+  // The hidden agent window doesn't count: closing the island quits the app.
   win.on("closed", () => {
-    mainWindow = undefined;
-    trusted = undefined;
+    controller?.stop();
+    island = undefined;
     app.quit();
   });
+}
 
-  void win.loadURL(url);
+/** The hotkey and the tray: bring the island forward with the message box ready. */
+function openIsland(): void {
+  if (!island || island.window.isDestroyed()) return;
+  island.window.show();
+  island.window.focus();
+  toIsland(ISLAND_OPEN, {});
+}
+
+function openLogWindow(): void {
+  if (logView && !logView.window.isDestroyed()) return logView.window.focus();
+  logView = createLogWindow();
+  logView.window.on("closed", () => (logView = undefined));
 }
 
 function senderInfo(event: IpcMainInvokeEvent): SenderInfo {
@@ -181,25 +202,25 @@ function senderInfo(event: IpcMainInvokeEvent): SenderInfo {
 }
 
 ipcMain.handle(CHAT_SEND, (event, raw: unknown) =>
-  handleChatSend(senderInfo(event), raw, { agent: agentClient, log, trusted: () => trusted }),
+  handleChatSend(senderInfo(event), raw, { agent: agentClient, log, trusted: () => island?.trusted }),
 );
 
 ipcMain.handle(CHAT_RESET, (event, raw: unknown) =>
   handleChatReset(senderInfo(event), raw, {
     restartAgent: () => agent.restart("New conversation: the agent is restarting."),
     log,
-    trusted: () => trusted,
+    trusted: () => island?.trusted,
   }),
 );
 
 const islandDeps: IslandDeps = {
-  trusted: () => trusted,
+  trusted: () => island?.trusted,
   broker,
   host: hostClient,
   agent: agentClient,
   restartAgent: (reason) => agent.restart(reason),
-  resize: () => {},
-  openLog: () => {},
+  resize: (size) => controller?.resize(size),
+  openLog: openLogWindow,
   log,
 };
 ipcMain.handle(ISLAND_SIZE, (event, raw: unknown) => handleIslandSize(senderInfo(event), raw, islandDeps));
@@ -207,12 +228,17 @@ ipcMain.handle(LOG_OPEN, (event, raw: unknown) => handleOpenLog(senderInfo(event
 ipcMain.handle(PERMISSION_SHOWN, (event, raw: unknown) => handleAskShown(senderInfo(event), raw, islandDeps));
 ipcMain.handle(TASK_STOP, (event, raw: unknown) => handleTaskStop(senderInfo(event), raw, islandDeps));
 
-const uiDeps: UiDeps = { trusted: () => trusted, broker, host: hostClient, log };
+const uiDeps: UiDeps = { trusted: () => island?.trusted, broker, host: hostClient, log };
 ipcMain.handle(PERMISSION_ANSWER, (event, raw: unknown) => handlePermissionAnswer(senderInfo(event), raw, uiDeps));
-ipcMain.handle(AUDIT_LIST, (event, raw: unknown) => handleAuditList(senderInfo(event), raw, uiDeps));
-ipcMain.handle(AUDIT_UNDO, (event, raw: unknown) => handleAuditUndo(senderInfo(event), raw, uiDeps));
-ipcMain.handle(GRANTS_LIST, (event, raw: unknown) => handleGrantsList(senderInfo(event), raw, uiDeps));
-ipcMain.handle(GRANTS_REVOKE, (event, raw: unknown) => handleGrantsRevoke(senderInfo(event), raw, uiDeps));
+/** The Log and Grants are readable from either window; the other requests only from the island. */
+const viewDeps = (event: IpcMainInvokeEvent): UiDeps => ({
+  ...uiDeps,
+  trusted: () => (event.sender.id === logView?.trusted.webContentsId ? logView.trusted : island?.trusted),
+});
+ipcMain.handle(AUDIT_LIST, (event, raw: unknown) => handleAuditList(senderInfo(event), raw, viewDeps(event)));
+ipcMain.handle(AUDIT_UNDO, (event, raw: unknown) => handleAuditUndo(senderInfo(event), raw, viewDeps(event)));
+ipcMain.handle(GRANTS_LIST, (event, raw: unknown) => handleGrantsList(senderInfo(event), raw, viewDeps(event)));
+ipcMain.handle(GRANTS_REVOKE, (event, raw: unknown) => handleGrantsRevoke(senderInfo(event), raw, viewDeps(event)));
 
 void app.whenReady().then(() => {
   // Windows shows notifications (reminders) only for an app with an id; in dev, the Electron binary's path.
@@ -224,7 +250,11 @@ void app.whenReady().then(() => {
 
   agent.start();
   host.start();
-  createWindow();
+  showIsland();
+  tray = createTray({ open: openIsland, log: openLogWindow });
+  if (!globalShortcut.register(HOTKEY, openIsland)) {
+    log("warn", "main: the hotkey is taken by another program; open Totum from the tray", { hotkey: HOTKEY });
+  }
 });
 
 app.on("window-all-closed", () => {
@@ -237,6 +267,9 @@ let stopped = false;
 app.on("will-quit", (event) => {
   if (stopped) return;
   event.preventDefault();
+  globalShortcut.unregisterAll();
+  controller?.stop();
+  tray?.destroy();
   void Promise.all([agent.stop(), host.stop()]).finally(() => {
     stopped = true;
     app.quit();
