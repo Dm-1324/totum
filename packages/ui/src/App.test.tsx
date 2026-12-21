@@ -202,3 +202,30 @@ describe("island questions", () => {
     expect(api.answerPermission).not.toHaveBeenCalled();
   });
 });
+
+describe("island recent list", () => {
+  it("lists this session's tasks in the user's words", async () => {
+    const { reply } = setup();
+    click("Open Totum");
+    await send("battery kitna hai");
+    await reply({ ok: true, text: "80%" });
+    click("Totum finished; click to open");
+    expect(screen.getByRole("list", { name: "Recent tasks" }).textContent).toContain("battery kitna hai");
+  });
+
+  it("sets a question aside on losing focus, and Review brings it back unanswered", async () => {
+    const { api, events } = setup();
+    act(() => events.ask(approvalAsk()));
+    act(() => void window.dispatchEvent(new Event("blur")));
+    expect(state()).toBe("rest");
+    expect(screen.getByTestId("totum-eyes").getAttribute("data-mood")).toBe("ask");
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(api.answerPermission).not.toHaveBeenCalled();
+    await act(async () => void click("Totum needs you; click to open"));
+    await act(async () => void click("Review"));
+    expect(state()).toBe("ask");
+    expect(api.askShown).toHaveBeenCalledTimes(2);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Reject" }));
+    expect(api.answerPermission).not.toHaveBeenCalled();
+  });
+});

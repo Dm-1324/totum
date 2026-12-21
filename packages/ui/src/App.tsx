@@ -1,9 +1,10 @@
-import { IslandLook, IslandStep, type PermissionDecision, type TotumApi } from "@totum/shared";
+import { type AuditEntry, capabilityLabel, IslandLook, IslandStep, type PermissionDecision, type TotumApi } from "@totum/shared";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { IslandApproval } from "./island/IslandApproval.js";
 import { IslandOpen, type OpenReply } from "./island/IslandOpen.js";
 import { IslandPill, PILL_SIZES } from "./island/IslandPill.js";
 import { islandState } from "./island/island-state.js";
+import { recentItems, type SessionTask } from "./island/recent.js";
 import type { PermissionAsks } from "./permission-asks.js";
 
 export const APPROVED_MS = 800;
@@ -38,8 +39,15 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   const openRef = useRef(open);
   openRef.current = open;
   const busyRef = useRef(false);
+  /** The question the user clicked away from; it waits as amber eyes. */
+  const [asideId, setAsideId] = useState<string | undefined>();
+  const [session, setSession] = useState<readonly SessionTask[]>([]);
+  const [entries, setEntries] = useState<readonly AuditEntry[]>([]);
+  const [startedAt] = useState(() => Date.now());
+  const nextTask = useRef(0);
 
-  const state = islandState({ asking: first !== undefined, approved, open, busy, step, done: done !== undefined });
+  const waiting = first !== undefined && first.id === asideId;
+  const state = islandState({ asking: first !== undefined && !waiting, approved, open, busy, step, done: done !== undefined });
 
   useEffect(() => {
     const offs = [
@@ -59,19 +67,24 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
     return () => offs.forEach((off) => off());
   }, [api]);
 
-  // Clicking away or Escape puts the open view back into the pill.
+  // Clicking away or Escape puts the open view back into the pill. Clicking
+  // away from a question sets it aside; it answers nothing.
   useEffect(() => {
     const collapse = () => setOpen(false);
+    const onBlur = () => {
+      setOpen(false);
+      setAsideId(asks.current()[0]?.id);
+    };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) collapse();
     };
-    window.addEventListener("blur", collapse);
+    window.addEventListener("blur", onBlur);
     window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("blur", collapse);
+      window.removeEventListener("blur", onBlur);
       window.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [asks]);
 
   useEffect(() => {
     if (!approved) return;
@@ -98,9 +111,25 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
     return () => observer.disconnect();
   }, [askId, state]);
 
+  // Every time it comes on screen, so main's too-soon guard counts from then.
+  const asking = state === "ask";
   useEffect(() => {
-    if (askId !== undefined) void api.askShown(askId);
-  }, [api, askId]);
+    if (asking && askId !== undefined) void api.askShown(askId);
+  }, [api, asking, askId]);
+
+  useEffect(() => {
+    if (state !== "open") return;
+    let stale = false;
+    void api.listAudit().then(
+      (answer) => {
+        if (!stale && answer.ok) setEntries(answer.entries);
+      },
+      () => {},
+    );
+    return () => {
+      stale = true;
+    };
+  }, [api, state]);
 
   const { width } = PILL_SIZES[state];
   const height = state === "ask" ? askHeight : PILL_SIZES[state].height;
@@ -124,11 +153,15 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
       setReply(undefined);
       setOpen(false);
       openRef.current = false;
+      const end = (next: OpenReply) => {
+        finish(next);
+        setSession((tasks) => [...tasks, { id: nextTask.current++, text, at: Date.now(), ok: !next.error }]);
+      };
       try {
         const answer = await api.sendMessage(text);
-        finish(answer.ok ? { text: answer.text, error: false } : { text: answer.message, error: true });
+        end(answer.ok ? { text: answer.text, error: false } : { text: answer.message, error: true });
       } catch {
-        finish({ text: UNREACHABLE, error: true });
+        end({ text: UNREACHABLE, error: true });
       } finally {
         busyRef.current = false;
         setBusy(false);
@@ -169,11 +202,16 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   );
 
   const current = first && answering?.id === first.id ? answering : undefined;
+  const recent = state === "open" ? recentItems(session, entries, startedAt, Date.now()) : [];
+  const items = waiting
+    ? [{ id: first.id, text: `${capabilityLabel(first.ask.capability).doing}: waiting for you`, needsYou: true }, ...recent]
+    : recent;
 
   return (
     <div className="totum-stage">
       <IslandPill
         state={state}
+        needsYou={waiting}
         height={height}
         stepText={step}
         resultText={done}
@@ -198,7 +236,11 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
         {state === "open" && (
           <IslandOpen
             embedded
-            items={[]}
+            items={items}
+            onReview={() => {
+              setAsideId(undefined);
+              setOpen(false);
+            }}
             reply={reply}
             busy={busy}
             focusSignal={focusSignal}

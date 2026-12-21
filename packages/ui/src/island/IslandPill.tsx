@@ -68,6 +68,8 @@ const DEFAULT_ARIA_LABELS: Record<CompactIslandState, string> = {
 
 export interface IslandPillProps {
   state: IslandState;
+  /** A question was set aside: amber eyes until it's answered. */
+  needsYou?: boolean | undefined;
   /** Height of the expanded `ask` view when its content needs more than the design's. */
   height?: number | undefined;
   /** Current step text shown in `act` state. */
@@ -121,6 +123,7 @@ function MicOffIcon() {
  */
 export function IslandPill({
   state,
+  needsYou = false,
   height,
   stepText,
   stepProgress,
@@ -160,10 +163,10 @@ export function IslandPill({
           type="button"
           className="totum-pill-row"
           onClick={onClick}
-          aria-label={ariaLabel ?? DEFAULT_ARIA_LABELS[state]}
+          aria-label={needsYou ? "Totum needs you; click to open" : (ariaLabel ?? DEFAULT_ARIA_LABELS[state])}
         >
           <Eyes
-            mood={state as EyeMood}
+            mood={needsYou ? "ask" : (state as EyeMood)}
             scale={1}
             bg="transparent"
             lookX={lookX}
