@@ -102,7 +102,7 @@ describe("island", () => {
     click("Open Totum");
     await send("x");
     await reply({ ok: false, code: "agent_timeout", message: "The agent didn't answer." });
-    expect(screen.getByText("The agent didn't answer.")).toBeTruthy();
+    expect(screen.getByText("Not done: The agent didn't answer.")).toBeTruthy();
   });
 
   it("offers Stop while a task runs and sends nothing twice", async () => {
@@ -264,5 +264,32 @@ describe("island hotkey", () => {
     setup();
     await act(async () => void click("Open Totum"));
     expect(screen.queryByText(/couldn't be set up/)).toBeNull();
+  });
+});
+
+describe("island eyes after a task", () => {
+  const mood = () => screen.getByTestId("totum-eyes").getAttribute("data-mood");
+
+  it("shows the happy arcs only for success", async () => {
+    const { reply } = setup();
+    click("Open Totum");
+    await send("notepad");
+    await reply({ ok: true, text: "Done." });
+    expect(mood()).toBe("done");
+  });
+
+  it.each<[string, ChatSendReply, string]>([
+    ["a refused step", { ok: true, text: "Nahi hua.\n\nNot done: test.danger (rejected).", failed: true }, "Not done: test.danger (rejected)."],
+    ["an error", { ok: false, code: "agent_timeout", message: "No answer." }, "Not done: No answer."],
+  ])("shows neutral eyes and Not done for %s", async (_name, answer, line) => {
+    const { reply } = setup();
+    click("Open Totum");
+    await send("x");
+    await reply(answer);
+    expect(mood()).toBe("rest");
+    expect(document.querySelector(".totum-pill-line")!.textContent).toBe(line);
+    click("Not done; click to open");
+    expect(mood()).toBe("rest");
+    expect(screen.queryByRole("img", { name: "Totum, smiling" })).toBeNull();
   });
 });

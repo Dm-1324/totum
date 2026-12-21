@@ -55,6 +55,7 @@ export class Conversation {
   readonly #turns: ModelMessage[] = [];
   /** Untrusted content reached this conversation: every later call is flagged. Main tracks the same. */
   #tainted = false;
+  #failed = false;
 
   constructor(deps: LoopDeps) {
     this.#deps = deps;
@@ -62,6 +63,11 @@ export class Conversation {
 
   get tainted(): boolean {
     return this.#tainted;
+  }
+
+  /** Whether the last run left something undone: a refused or failed step, or no answer. */
+  get lastFailed(): boolean {
+    return this.#failed;
   }
 
   /** Runs one task to its reply. Never rejects. */
@@ -73,7 +79,10 @@ export class Conversation {
     const executed = new Set<string>();
     let retried = false;
 
-    const finish = (reply: string): string => {
+    this.#failed = false;
+
+    const finish = (reply: string, undone = true): string => {
+      this.#failed = undone;
       const text = reply.trim() || "Done.";
       this.#turns.push({ role: "user", content: userText }, { role: "assistant", content: text, toolCalls: [] });
       return text;
@@ -89,7 +98,8 @@ export class Conversation {
       if (toolCalls.length === 0) {
         // An empty reply with nothing run is not "Done."
         const reply = text || (done.length > 0 ? summary("Done.", done) : "The model gave no answer, and nothing was done. Try again.");
-        return finish(failed.length === 0 ? reply : `${reply}\n\nNot done: ${failed.join(", ")}.`);
+        const nothing = !text && done.length === 0;
+        return finish(failed.length === 0 ? reply : `${reply}\n\nNot done: ${failed.join(", ")}.`, failed.length > 0 || nothing);
       }
 
       const checked = this.#check(toolCalls, executed);

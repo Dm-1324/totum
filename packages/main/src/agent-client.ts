@@ -48,8 +48,14 @@ export interface AgentClientOptions {
   onModelRequest?: (message: AgentModelRequest) => void;
 }
 
+export interface TaskReply {
+  text: string;
+  /** Some or all of what was asked didn't happen. */
+  failed: boolean;
+}
+
 interface Pending {
-  resolve: (text: string) => void;
+  resolve: (reply: TaskReply) => void;
   reject: (error: AgentRequestError) => void;
   /** Undefined while held (a permission ask is open). */
   timer: ReturnType<typeof setTimeout> | undefined;
@@ -159,12 +165,17 @@ export class AgentClient {
   }
 
   send(text: string): Promise<string> {
+    return this.sendTask(text).then((reply) => reply.text);
+  }
+
+  /** `send`, with whether the task got done. */
+  sendTask(text: string): Promise<TaskReply> {
     if (this.#downReason !== undefined) {
       return Promise.reject(new AgentRequestError("agent_unavailable", this.#downReason));
     }
 
     const id = this.#newId();
-    return new Promise<string>((resolve, reject) => {
+    return new Promise<TaskReply>((resolve, reject) => {
       const pending: Pending = { resolve, reject, timer: undefined };
       if (this.#holds === 0) pending.timer = this.#startTimer(id, pending);
       this.#pending.set(id, pending);
@@ -220,7 +231,7 @@ export class AgentClient {
       return;
     }
     this.#settle(reply.id);
-    pending.resolve(reply.text);
+    pending.resolve({ text: reply.text, failed: reply.failed === true });
   }
 
   #settle(id: string): void {

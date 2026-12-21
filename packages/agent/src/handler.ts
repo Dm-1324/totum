@@ -3,8 +3,14 @@ import { CapabilityClient } from "./capability-client.js";
 import { Conversation } from "./loop.js";
 import { ModelClient } from "./model/model-client.js";
 
+/** What a task ends with. */
+export interface Reply {
+  text: string;
+  failed: boolean;
+}
+
 /** A chat command that may use capabilities: its reply, or undefined if the text isn't one. */
-export type Command = (text: string, capabilities: CapabilityClient) => Promise<string> | undefined;
+export type Command = (text: string, capabilities: CapabilityClient) => Promise<Reply> | undefined;
 
 export interface AgentOptions {
   post: (message: AgentToMain) => void;
@@ -42,11 +48,14 @@ export function createAgent(options: AgentOptions) {
     const message = parsed.data;
     switch (message.type) {
       case "agent.message": {
-        const reply = (text: string) => post({ type: "agent.reply", id: message.id, text: cap(text) });
-        const running = options.command?.(message.text, capabilities) ?? conversation.run(message.text);
+        const reply = ({ text, failed }: Reply) =>
+          post({ type: "agent.reply", id: message.id, text: cap(text), ...(failed ? { failed } : {}) });
+        const running =
+          options.command?.(message.text, capabilities) ??
+          conversation.run(message.text).then((text) => ({ text, failed: conversation.lastFailed }));
         running.then(reply, (error: unknown) => {
           log("error", "agent: task failed", { error: String(error) });
-          reply("Something went wrong inside Totum's agent.");
+          reply({ text: "Something went wrong inside Totum's agent.", failed: true });
         });
         return;
       }

@@ -14,7 +14,7 @@ export type ChatErrorCode = z.infer<typeof ChatErrorCode>;
 
 /** A chat.send always resolves with one of these; it never throws to the UI. */
 export const ChatSendReply = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), text: MessageText }).strict(),
+  z.object({ ok: z.literal(true), text: MessageText, failed: z.boolean().optional() }).strict(),
   z.object({ ok: z.literal(false), code: ChatErrorCode, message: MessageText }).strict(),
 ]);
 export type ChatSendReply = z.infer<typeof ChatSendReply>;

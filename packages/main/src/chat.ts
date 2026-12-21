@@ -3,7 +3,7 @@ import { AgentRequestError, type AgentClient } from "./agent-client.js";
 import { isTrustedSender, type SenderInfo, type TrustedRenderer } from "./sender.js";
 
 export interface ChatSendDeps {
-  agent: Pick<AgentClient, "send">;
+  agent: Pick<AgentClient, "sendTask">;
   log: Log;
   /** Our window and page; undefined until the window exists. */
   trusted: () => TrustedRenderer | undefined;
@@ -42,7 +42,8 @@ export async function handleChatSend(sender: SenderInfo, raw: unknown, deps: Cha
   }
 
   try {
-    return { ok: true, text: await agent.send(parsed.data.text) };
+    const { text, failed } = await agent.sendTask(parsed.data.text);
+    return { ok: true, text, ...(failed ? { failed } : {}) };
   } catch (error) {
     if (error instanceof AgentRequestError) {
       return { ok: false, code: error.code, message: error.message };

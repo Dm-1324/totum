@@ -17,6 +17,8 @@ export interface RecentItem {
 export interface OpenReply {
   readonly text: string;
   readonly error: boolean;
+  /** Something asked for didn't happen. */
+  readonly failed: boolean;
 }
 
 export interface IslandOpenProps {
@@ -148,16 +150,16 @@ export function IslandOpen({
       data-reduced-motion={isReducedMotion ? "true" : "false"}
     >
       <div className="totum-open-left">
-        <div className="totum-open-face" role="img" aria-label="Totum, smiling">
+        <div className="totum-open-face" role="img" aria-label={reply?.failed ? "Totum" : "Totum, smiling"}>
           <Eyes
-            mood="hello"
+            mood={reply?.failed ? "rest" : "hello"}
             scale={1.6}
             bg="transparent"
             lookX={lookX}
             lookY={lookY}
             reducedMotion={isReducedMotion}
           />
-          <div className="totum-open-smile" aria-hidden="true" />
+          {!reply?.failed && <div className="totum-open-smile" aria-hidden="true" />}
         </div>
         <div className="totum-open-greeting-wrap">
           <div className="totum-open-greeting">{resolvedGreeting}</div>

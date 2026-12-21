@@ -12,7 +12,13 @@ export const AgentMessage = z
 export type AgentMessage = z.infer<typeof AgentMessage>;
 
 export const AgentReply = z
-  .object({ type: z.literal("agent.reply"), id: MessageId, text: MessageText })
+  .object({
+    type: z.literal("agent.reply"),
+    id: MessageId,
+    text: MessageText,
+    /** Some or all of what was asked didn't happen. */
+    failed: z.boolean().optional(),
+  })
   .strict();
 export type AgentReply = z.infer<typeof AgentReply>;
 

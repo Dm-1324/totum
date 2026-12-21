@@ -177,3 +177,13 @@ describe("chat.send only answers our window", () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
   });
 });
+
+describe("chat.send: failed tasks", () => {
+  it("passes on that the agent didn't get it done", async () => {
+    const { send, child } = wire();
+    const sent = send({ text: "delete it" });
+    const message = child().posted.at(-1) as { id: string };
+    child().emitMessage({ type: "agent.reply", id: message.id, text: "Not done: x (rejected).", failed: true });
+    await expect(sent).resolves.toEqual({ ok: true, text: "Not done: x (rejected).", failed: true });
+  });
+});

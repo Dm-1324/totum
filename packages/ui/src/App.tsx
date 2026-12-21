@@ -11,6 +11,12 @@ export const APPROVED_MS = 800;
 export const DONE_MS = 4_000;
 const UNREACHABLE = "Couldn't reach Totum. Try again, or restart Totum if this keeps happening.";
 
+/** The pill's one line: the reply, or for a task that didn't get done, what wasn't. */
+function resultLine({ text, failed }: OpenReply): string {
+  if (!failed) return text;
+  return text.split("\n").filter((line) => line.startsWith("Not done:")).pop() ?? `Not done: ${text}`;
+}
+
 interface Answering {
   id: string;
   sending: boolean;
@@ -29,7 +35,7 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   const [focusSignal, setFocusSignal] = useState(0);
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<string | undefined>();
-  const [done, setDone] = useState<string | undefined>();
+  const [done, setDone] = useState<OpenReply | undefined>();
   const [approved, setApproved] = useState(false);
   const [reply, setReply] = useState<OpenReply | undefined>();
   const [look, setLook] = useState({ x: 0, y: 0 });
@@ -159,7 +165,7 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   const finish = useCallback((next: OpenReply) => {
     setReply(next);
     // The open view already shows it.
-    if (!openRef.current) setDone(next.text);
+    if (!openRef.current) setDone(next);
   }, []);
 
   const send = useCallback(
@@ -174,13 +180,17 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
       openRef.current = false;
       const end = (next: OpenReply) => {
         finish(next);
-        setSession((tasks) => [...tasks, { id: nextTask.current++, text, at: Date.now(), ok: !next.error }]);
+        setSession((tasks) => [...tasks, { id: nextTask.current++, text, at: Date.now(), ok: !next.failed }]);
       };
       try {
         const answer = await api.sendMessage(text);
-        end(answer.ok ? { text: answer.text, error: false } : { text: answer.message, error: true });
+        end(
+          answer.ok
+            ? { text: answer.text, error: false, failed: answer.failed === true }
+            : { text: answer.message, error: true, failed: true },
+        );
       } catch {
-        end({ text: UNREACHABLE, error: true });
+        end({ text: UNREACHABLE, error: true, failed: true });
       } finally {
         busyRef.current = false;
         setBusy(false);
@@ -195,9 +205,9 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
     try {
       const answer = await api.resetConversation();
       if (answer.ok) setReply(undefined);
-      else setReply({ text: answer.message, error: true });
+      else setReply({ text: answer.message, error: true, failed: true });
     } catch {
-      setReply({ text: "Couldn't start a new conversation. Try again.", error: true });
+      setReply({ text: "Couldn't start a new conversation. Try again.", error: true, failed: true });
     }
   }, [api]);
 
@@ -234,7 +244,8 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
         needsYou={waiting}
         height={height}
         stepText={step}
-        resultText={done}
+        resultText={done && resultLine(done)}
+        failed={done?.failed}
         lookX={look.x}
         lookY={look.y}
         onClick={() => setOpen(true)}

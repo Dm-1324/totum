@@ -70,6 +70,8 @@ export interface IslandPillProps {
   state: IslandState;
   /** A question was set aside: amber eyes until it's answered. */
   needsYou?: boolean | undefined;
+  /** The `done` result is a failure or refusal: neutral eyes, not the happy arcs. */
+  failed?: boolean | undefined;
   /** Height of the expanded views (`ask`, `open`) when their content needs more than the design's. */
   height?: number | undefined;
   /** Current step text shown in `act` state. */
@@ -124,6 +126,7 @@ function MicOffIcon() {
 export function IslandPill({
   state,
   needsYou = false,
+  failed = false,
   height,
   stepText,
   stepProgress,
@@ -163,10 +166,14 @@ export function IslandPill({
           type="button"
           className="totum-pill-row"
           onClick={onClick}
-          aria-label={needsYou ? "Totum needs you; click to open" : (ariaLabel ?? DEFAULT_ARIA_LABELS[state])}
+          aria-label={
+            needsYou
+              ? "Totum needs you; click to open"
+              : (ariaLabel ?? (state === "done" && failed ? "Not done; click to open" : DEFAULT_ARIA_LABELS[state]))
+          }
         >
           <Eyes
-            mood={needsYou ? "ask" : (state as EyeMood)}
+            mood={needsYou ? "ask" : state === "done" && failed ? "rest" : (state as EyeMood)}
             scale={1}
             bg="transparent"
             lookX={lookX}

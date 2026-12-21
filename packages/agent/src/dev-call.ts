@@ -46,9 +46,14 @@ export function formatResult(capability: string, result: CapabilityResult): stri
  * Runs `/call` through the agent's one capability path. Returns the chat reply,
  * or undefined when the text isn't a /call command (the agent answers as usual).
  */
-export function runDevCall(text: string, client: Pick<CapabilityClient, "request">): Promise<string> | undefined {
+export function runDevCall(
+  text: string,
+  client: Pick<CapabilityClient, "request">,
+): Promise<{ text: string; failed: boolean }> | undefined {
   const parsed = parseDevCall(text);
   if (!parsed) return undefined;
-  if (!parsed.ok) return Promise.resolve(parsed.message);
-  return client.request(parsed.call).then((result) => formatResult(parsed.call.capability, result));
+  if (!parsed.ok) return Promise.resolve({ text: parsed.message, failed: true });
+  return client
+    .request(parsed.call)
+    .then((result) => ({ text: formatResult(parsed.call.capability, result), failed: !result.ok }));
 }

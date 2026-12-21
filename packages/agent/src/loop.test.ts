@@ -71,6 +71,20 @@ describe("Conversation: the three-step task", () => {
     expect(await conversation.run("battery, notepad")).toBe("Battery 100% hai, Notepad khul gaya.\n\nNot done: system.status (not_granted).");
   });
 
+  it("says whether the last task got done", async () => {
+    const refused: CapabilityResult = { ok: false, code: "rejected", message: "No.", untrusted: false };
+    const { conversation } = setup(
+      [calls(call("app_open", { name: "notepad" })), text("Ho gaya."), text("Hello."), { ok: false, code: "model_error", message: "Down." }, text("")],
+      { "app.open": refused },
+    );
+    const outcomes: boolean[] = [];
+    for (const message of ["open notepad", "hi", "again", "once more"]) {
+      await conversation.run(message);
+      outcomes.push(conversation.lastFailed);
+    }
+    expect(outcomes).toEqual([true, false, true, true]);
+  });
+
   it("never says Done for an empty reply when nothing ran", async () => {
     expect(await setup([text("")]).conversation.run("open notepad")).toMatch(/nothing was done/);
     const { conversation } = setup([calls(call("app_open", { name: "notepad" })), text("")]);
