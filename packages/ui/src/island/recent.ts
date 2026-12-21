@@ -4,7 +4,7 @@
 import { type AuditEntry, capabilityLabel } from "@totum/shared";
 import type { RecentItem } from "./IslandOpen.js";
 
-export const RECENT_LIMIT = 8;
+export const RECENT_LIMIT = 4;
 
 export interface SessionTask {
   id: number;

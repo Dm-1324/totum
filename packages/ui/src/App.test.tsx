@@ -229,3 +229,26 @@ describe("island recent list", () => {
     expect(api.answerPermission).not.toHaveBeenCalled();
   });
 });
+
+describe("island open view size", () => {
+  it("is as tall as its content, within the screen, with at most four recent rows", async () => {
+    let content = 420;
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => content);
+    vi.spyOn(window.screen, "availHeight", "get").mockReturnValue(700);
+    const { api, reply } = setup();
+    click("Open Totum");
+    expect(api.setIslandSize).toHaveBeenLastCalledWith({ width: 600, height: 420 });
+    expect(screen.getByTestId("totum-pill").style.height).toBe("420px");
+    for (const text of ["one", "two", "three", "four", "five"]) {
+      await send(text);
+      await reply({ ok: true, text: "ok" });
+      click("Totum finished; click to open");
+    }
+    expect(screen.getByRole("list", { name: "Recent tasks" }).children).toHaveLength(4);
+    content = 5_000;
+    click("Collapse Totum");
+    click("Totum finished; click to open");
+    expect(api.setIslandSize).toHaveBeenLastCalledWith({ width: 600, height: 646 });
+    vi.restoreAllMocks();
+  });
+});

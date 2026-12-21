@@ -70,7 +70,7 @@ export interface IslandPillProps {
   state: IslandState;
   /** A question was set aside: amber eyes until it's answered. */
   needsYou?: boolean | undefined;
-  /** Height of the expanded `ask` view when its content needs more than the design's. */
+  /** Height of the expanded views (`ask`, `open`) when their content needs more than the design's. */
   height?: number | undefined;
   /** Current step text shown in `act` state. */
   stepText?: string | undefined;
@@ -143,7 +143,7 @@ export function IslandPill({
   const pillStyle: CSSProperties = {
     width: `${size.width}px`,
     borderRadius: `${size.radius}px`,
-    height: `${(state === "ask" ? height : undefined) ?? size.height}px`,
+    height: `${(state === "ask" || state === "open" ? height : undefined) ?? size.height}px`,
   };
 
   const pillClass = ["totum-pill", compact ? "" : "totum-pill-expanded"].filter(Boolean).join(" ");

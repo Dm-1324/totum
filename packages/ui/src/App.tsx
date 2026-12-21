@@ -4,7 +4,7 @@ import { IslandApproval } from "./island/IslandApproval.js";
 import { IslandOpen, type OpenReply } from "./island/IslandOpen.js";
 import { IslandPill, PILL_SIZES } from "./island/IslandPill.js";
 import { islandState } from "./island/island-state.js";
-import { recentItems, type SessionTask } from "./island/recent.js";
+import { RECENT_LIMIT, recentItems, type SessionTask } from "./island/recent.js";
 import type { PermissionAsks } from "./permission-asks.js";
 
 export const APPROVED_MS = 800;
@@ -34,8 +34,8 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   const [reply, setReply] = useState<OpenReply | undefined>();
   const [look, setLook] = useState({ x: 0, y: 0 });
   const [answering, setAnswering] = useState<Answering | undefined>();
-  const [askHeight, setAskHeight] = useState<number>(PILL_SIZES.ask.height);
-  const askBox = useRef<HTMLDivElement>(null);
+  const [contentHeight, setContentHeight] = useState(0);
+  const contentBox = useRef<HTMLDivElement>(null);
   const openRef = useRef(open);
   openRef.current = open;
   const busyRef = useRef(false);
@@ -98,12 +98,13 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
     return () => clearTimeout(timer);
   }, [done]);
 
-  // A question grows past the design's 168 px when its text needs it.
+  // A question and the open view grow past the design's height when their
+  // content needs it, as far as the screen allows.
   const askId = first?.id;
   useLayoutEffect(() => {
-    const box = askBox.current;
-    if (askId === undefined || !box) return;
-    const measure = () => setAskHeight(Math.max(PILL_SIZES.ask.height, Math.ceil(box.offsetHeight)));
+    const box = contentBox.current;
+    if (!box) return;
+    const measure = () => setContentHeight(Math.ceil(box.offsetHeight));
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
@@ -132,7 +133,12 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   }, [api, state]);
 
   const { width } = PILL_SIZES[state];
-  const height = state === "ask" ? askHeight : PILL_SIZES[state].height;
+  // Room below the top margin and the shadow; main accepts at most 1000.
+  const maxHeight = Math.min(1000, Math.max(PILL_SIZES.open.height, window.screen.availHeight - 54));
+  const height =
+    state === "ask" || state === "open"
+      ? Math.min(maxHeight, Math.max(PILL_SIZES[state].height, contentHeight))
+      : PILL_SIZES[state].height;
   useEffect(() => {
     void api.setIslandSize({ width, height });
   }, [api, width, height]);
@@ -206,6 +212,7 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   const items = waiting
     ? [{ id: first.id, text: `${capabilityLabel(first.ask.capability).doing}: waiting for you`, needsYou: true }, ...recent]
     : recent;
+  const rows = items.slice(0, RECENT_LIMIT);
 
   return (
     <div className="totum-stage">
@@ -220,7 +227,7 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
         onClick={() => setOpen(true)}
       >
         {state === "ask" && first && (
-          <div ref={askBox}>
+          <div ref={contentBox}>
             <IslandApproval
               embedded
               askId={first.id}
@@ -234,24 +241,27 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
           </div>
         )}
         {state === "open" && (
-          <IslandOpen
-            embedded
-            items={items}
-            onReview={() => {
-              setAsideId(undefined);
-              setOpen(false);
-            }}
-            reply={reply}
-            busy={busy}
-            focusSignal={focusSignal}
-            lookX={look.x}
-            lookY={look.y}
-            onSend={(text) => void send(text)}
-            onStop={() => void api.stopTask()}
-            onNewConversation={() => void newConversation()}
-            onOpenLog={() => void api.openLog()}
-            onCollapse={() => setOpen(false)}
-          />
+          <div ref={contentBox}>
+            <IslandOpen
+              embedded
+              maxHeight={maxHeight}
+              items={rows}
+              onReview={() => {
+                setAsideId(undefined);
+                setOpen(false);
+              }}
+              reply={reply}
+              busy={busy}
+              focusSignal={focusSignal}
+              lookX={look.x}
+              lookY={look.y}
+              onSend={(text) => void send(text)}
+              onStop={() => void api.stopTask()}
+              onNewConversation={() => void newConversation()}
+              onOpenLog={() => void api.openLog()}
+              onCollapse={() => setOpen(false)}
+            />
+          </div>
         )}
       </IslandPill>
     </div>

@@ -21,6 +21,8 @@ export interface OpenReply {
 
 export interface IslandOpenProps {
   items: readonly RecentItem[];
+  /** The screen's room: past it, the reply scrolls. */
+  maxHeight?: number | undefined;
   reply?: OpenReply | undefined;
   /** Change it to put the cursor in the message box again. */
   focusSignal?: number | undefined;
@@ -95,6 +97,7 @@ function ChevronUpIcon() {
  */
 export function IslandOpen({
   items,
+  maxHeight,
   reply,
   focusSignal,
   busy = false,
@@ -138,6 +141,7 @@ export function IslandOpen({
     <div
       className={["totum-open", embedded ? "totum-open-embedded" : ""].filter(Boolean).join(" ")}
       data-testid="totum-open"
+      style={maxHeight === undefined ? undefined : { maxHeight: `${maxHeight}px` }}
       data-reduced-motion={isReducedMotion ? "true" : "false"}
     >
       <div className="totum-open-left">
