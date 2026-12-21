@@ -184,6 +184,13 @@ const SCRIPT_FILES = /[\\/][^\\/"\x00]*\.(bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|ws
 const LNK_HEADER_SIZE = 0x4c;
 const RUN_AS_USER = 0x2000;
 
+/**
+ * Decodes whole UTF-16 units only. Never decode an odd byte count: at an odd
+ * address, Electron's Node (44.5.1) corrupts memory and host dies. Plain Node
+ * doesn't, so only host-stall.process.test.ts (main) catches it.
+ */
+const utf16 = (bytes: Buffer) => bytes.subarray(0, bytes.length - (bytes.length % 2)).toString("utf16le");
+
 /** Reads what a .lnk file says about itself. Unknown or malformed: treated as risky (fail closed). */
 export function readLnkHints(bytes: Uint8Array): LnkHints {
   if (bytes.length < LNK_HEADER_SIZE || new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true) !== LNK_HEADER_SIZE) {
@@ -192,7 +199,7 @@ export function readLnkHints(bytes: Uint8Array): LnkHints {
   const flags = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0x14, true);
   // Target paths and arguments are stored as ANSI or UTF-16 text; check both.
   const buffer = Buffer.from(bytes);
-  const text = [buffer.toString("latin1"), buffer.toString("utf16le"), buffer.subarray(1).toString("utf16le")].join("\n");
+  const text = [buffer.toString("latin1"), utf16(buffer), utf16(buffer.subarray(1))].join("\n");
   // A list, not a parse of the target (ADR 0009); a full .lnk parser is on the milestone 9 list.
   return { runsAsAdmin: (flags & RUN_AS_USER) !== 0, shellTarget: SHELL_PROGRAMS.test(text) || SCRIPT_FILES.test(text) };
 }
