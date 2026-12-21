@@ -35,6 +35,7 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   const [look, setLook] = useState({ x: 0, y: 0 });
   const [answering, setAnswering] = useState<Answering | undefined>();
   const [contentHeight, setContentHeight] = useState(0);
+  const [notice, setNotice] = useState<string | undefined>();
   const contentBox = useRef<HTMLDivElement>(null);
   const openRef = useRef(open);
   openRef.current = open;
@@ -121,6 +122,18 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   useEffect(() => {
     if (state !== "open") return;
     let stale = false;
+    void api.hotkeyStatus().then(
+      (status) => {
+        if (stale || !status.ok) return;
+        setNotice(
+          status.registered
+            ? undefined
+            : `The shortcut ${status.hotkey.replace("Control", "Ctrl")} couldn't be set up; another program may use it. ` +
+                "Click the island or the tray icon, or set TOTUM_HOTKEY and restart.",
+        );
+      },
+      () => {},
+    );
     void api.listAudit().then(
       (answer) => {
         if (!stale && answer.ok) setEntries(answer.entries);
@@ -251,6 +264,7 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
                 setOpen(false);
               }}
               reply={reply}
+            notice={notice}
               busy={busy}
               focusSignal={focusSignal}
               lookX={look.x}

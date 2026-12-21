@@ -24,6 +24,8 @@ export interface IslandOpenProps {
   /** The screen's room: past it, the reply scrolls. */
   maxHeight?: number | undefined;
   reply?: OpenReply | undefined;
+  /** Something the user should know about Totum itself. */
+  notice?: string | undefined;
   /** Change it to put the cursor in the message box again. */
   focusSignal?: number | undefined;
   busy?: boolean | undefined;
@@ -99,6 +101,7 @@ export function IslandOpen({
   items,
   maxHeight,
   reply,
+  notice,
   focusSignal,
   busy = false,
   greeting,
@@ -189,6 +192,12 @@ export function IslandOpen({
             )}
           </div>
         </div>
+
+        {notice !== undefined && (
+          <p className="totum-open-notice" role="status">
+            {notice}
+          </p>
+        )}
 
         {reply && (
           <p

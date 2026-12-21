@@ -712,3 +712,10 @@ html.island body {
 .totum-open-reply-error {
   color: var(--totum-text-muted);
 }
+
+.totum-open-notice {
+  flex: none;
+  margin: 0;
+  font-size: 12px;
+  color: var(--totum-text-muted);
+}

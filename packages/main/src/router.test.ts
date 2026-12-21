@@ -14,6 +14,7 @@ import {
   handleAuditUndo,
   handleGrantsList,
   handleGrantsRevoke,
+  handleHotkeyStatus,
   handlePermissionAnswer,
   relayCapabilityRefused,
   relayCapabilityRequest,
@@ -309,6 +310,7 @@ describe("window trust", () => {
       shared.TASK_STOP,
       shared.ISLAND_SIZE,
       shared.LOG_OPEN,
+      shared.HOTKEY_STATUS,
     ]) {
       expect(trustFor(channel, 9, TRUSTED, logView)).toBe(TRUSTED);
     }
@@ -334,5 +336,17 @@ describe("abandonTask", () => {
     };
     abandonTask("task-3", to);
     expect(calls).toEqual(["host task-3", "asks task-3"]);
+  });
+});
+
+describe("hotkey.status", () => {
+  const deps2 = { trusted: () => TRUSTED, log: () => {}, status: () => ({ hotkey: "F9", registered: false }) };
+
+  it("answers the island only, with a well-formed request", () => {
+    expect(handleHotkeyStatus(OURS, {}, deps2)).toEqual({ ok: true, hotkey: "F9", registered: false });
+    expect(handleHotkeyStatus(OURS, { x: 1 }, deps2)).toMatchObject({ ok: false, code: "invalid_request" });
+    for (const sender of strangers) {
+      expect(handleHotkeyStatus(sender, {}, deps2)).toMatchObject({ ok: false, code: "untrusted_sender" });
+    }
   });
 });

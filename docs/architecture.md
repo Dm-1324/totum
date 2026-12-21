@@ -53,7 +53,7 @@ One install, separate processes:
 
 ## How a task flows ("why is this build failing?")
 
-1. **Invoke.** Hotkey (Ctrl+Alt+Space) opens the command bar; speech becomes text.
+1. **Invoke.** Hotkey (Ctrl+Shift+Space) opens the command bar; speech becomes text.
 2. **Snapshot context.** Active app, window title, focused file, selection; all marked untrusted.
 3. **Plan.** Model gets request + context + capability list, returns a short plan shown in the task view.
 4. **Request.** Agent asks host for `shell.execute` (`npm run build` in the project folder). It cannot run it itself.
@@ -106,7 +106,8 @@ island (`docs/island.md`); voice and other libraries are chosen in `docs/toolkit
 ## Windows and two-account notes
 
 - `shell.execute` runs PowerShell; approval dialogs show the exact PowerShell line.
-- Global hotkey default: Ctrl+Alt+Space (Win+letter combos are mostly taken).
+- Global hotkey default: Ctrl+Shift+Space (Win+letter combos are mostly taken; Ctrl+Alt+Space
+  is the Claude desktop app's). `TOTUM_HOTKEY` overrides it.
 - File search: direct scan of granted folders first; Windows Search index later.
 - Email account: use the one the user names; otherwise the one last used with that contact; ask if no history.
 - Email approval dialogs always show the sending account.

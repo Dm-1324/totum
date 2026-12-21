@@ -29,3 +29,10 @@ export const IslandReply = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(false), code: z.enum(["invalid_request", "untrusted_sender"]), message: MessageText }).strict(),
 ]);
 export type IslandReply = z.infer<typeof IslandReply>;
+
+export const HotkeyStatusRequest = z.object({}).strict();
+export const HotkeyStatusReply = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), hotkey: z.string().min(1).max(64), registered: z.boolean() }).strict(),
+  z.object({ ok: z.literal(false), code: z.enum(["invalid_request", "untrusted_sender"]), message: MessageText }).strict(),
+]);
+export type HotkeyStatusReply = z.infer<typeof HotkeyStatusReply>;

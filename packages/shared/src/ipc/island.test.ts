@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { capabilityLabel } from "../capabilities/labels.js";
 import { HostTaskStop, HostToMain } from "./host.js";
-import { AskShownRequest, IslandLook, IslandSizeRequest, IslandStep, TaskStopRequest } from "./island.js";
+import { AskShownRequest, HotkeyStatusReply, HotkeyStatusRequest, IslandLook, IslandSizeRequest, IslandStep, TaskStopRequest } from "./island.js";
 
 describe("island messages", () => {
   it("accepts what main and ui send", () => {
@@ -32,5 +32,13 @@ describe("fullscreen.changed", () => {
     expect(HostToMain.safeParse({ type: "fullscreen.changed", active: true }).success).toBe(true);
     expect(HostToMain.safeParse({ type: "fullscreen.changed" }).success).toBe(false);
     expect(HostToMain.safeParse({ type: "fullscreen.changed", active: true, title: "x" }).success).toBe(false);
+  });
+});
+
+describe("hotkey.status", () => {
+  it("carries the shortcut and whether it registered, nothing else", () => {
+    expect(HotkeyStatusReply.safeParse({ ok: true, hotkey: "Control+Shift+Space", registered: false }).success).toBe(true);
+    expect(HotkeyStatusReply.safeParse({ ok: true, hotkey: "", registered: true }).success).toBe(false);
+    expect(HotkeyStatusRequest.safeParse({ hotkey: "F1" }).success).toBe(false);
   });
 });

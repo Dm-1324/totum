@@ -18,6 +18,7 @@ export function fakeApi(overrides: Partial<TotumApi> = {}): TotumApi {
     onOpen: () => () => {},
     setIslandSize: async () => ({ ok: true }),
     openLog: async () => ({ ok: true }),
+    hotkeyStatus: async () => ({ ok: true, hotkey: "Control+Shift+Space", registered: true }),
     stopTask: async () => ({ ok: true }),
     askShown: async () => ({ ok: true }),
     ...overrides,

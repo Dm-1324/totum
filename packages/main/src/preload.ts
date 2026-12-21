@@ -11,6 +11,8 @@ import {
   type ChatSendReply,
   GRANTS_LIST,
   GRANTS_REVOKE,
+  HOTKEY_STATUS,
+  type HotkeyStatusReply,
   ISLAND_LOOK,
   ISLAND_OPEN,
   ISLAND_SIZE,
@@ -55,6 +57,7 @@ const api: TotumApi = {
   onOpen: (listener) => subscribe(ISLAND_OPEN, listener),
   setIslandSize: (size) => ipcRenderer.invoke(ISLAND_SIZE, size) as Promise<IslandReply>,
   openLog: () => ipcRenderer.invoke(LOG_OPEN, {}) as Promise<IslandReply>,
+  hotkeyStatus: () => ipcRenderer.invoke(HOTKEY_STATUS, {}) as Promise<HotkeyStatusReply>,
   stopTask: () => ipcRenderer.invoke(TASK_STOP, {}) as Promise<IslandReply>,
   askShown: (id) => ipcRenderer.invoke(PERMISSION_SHOWN, { id }) as Promise<IslandReply>,
 };

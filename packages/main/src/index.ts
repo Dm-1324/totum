@@ -15,6 +15,7 @@ import {
   hostAppDataArg,
   hostDbArg,
   type Log,
+  HOTKEY_STATUS,
   ISLAND_OPEN,
   PERMISSION_ANSWER,
   PERMISSION_ASK,
@@ -34,6 +35,7 @@ import { AgentClient } from "./agent-client.js";
 import { createAgentChild } from "./agent-window.js";
 import { handleChatReset, handleChatSend } from "./chat.js";
 import { HostClient } from "./host-client.js";
+import { DEFAULT_HOTKEY, registerHotkey, type HotkeyStatus } from "./hotkey.js";
 import { IslandController, REST_SIZE } from "./island-window.js";
 import { PermissionBroker } from "./permissions.js";
 import {
@@ -41,6 +43,7 @@ import {
   trustFor,
   handleAskShown,
   handleAuditList,
+  handleHotkeyStatus,
   handleIslandSize,
   handleOpenLog,
   handleTaskStop,
@@ -61,7 +64,6 @@ import { Supervisor } from "./supervisor.js";
 import { forkUtility } from "./utility.js";
 import { createIslandWindow, createLogWindow, createTray, type UiWindow } from "./windows.js";
 
-const HOTKEY = "Control+Alt+Space";
 
 const log: Log = (level, message, data) => console[level](message, data ?? "");
 
@@ -93,6 +95,7 @@ let controller: IslandController | undefined;
 /** The Log and Grants window, when open. It may read and undo, never chat or approve. */
 let logView: UiWindow | undefined;
 let tray: Tray | undefined;
+let hotkey: HotkeyStatus = { hotkey: DEFAULT_HOTKEY, registered: false };
 /** A full-screen app hides the island, unless it has a question or the user summoned it. */
 let fullscreen = false;
 let summoned = false;
@@ -248,6 +251,10 @@ ipcMain.handle(LOG_OPEN, (event, raw: unknown) => handleOpenLog(senderInfo(event
 ipcMain.handle(PERMISSION_SHOWN, (event, raw: unknown) => handleAskShown(senderInfo(event), raw, islandDeps));
 ipcMain.handle(TASK_STOP, (event, raw: unknown) => handleTaskStop(senderInfo(event), raw, islandDeps));
 
+ipcMain.handle(HOTKEY_STATUS, (event, raw: unknown) =>
+  handleHotkeyStatus(senderInfo(event), raw, { trusted: () => island?.trusted, log, status: () => hotkey }),
+);
+
 const uiDeps: UiDeps = { trusted: () => island?.trusted, broker, host: hostClient, log };
 ipcMain.handle(PERMISSION_ANSWER, (event, raw: unknown) => handlePermissionAnswer(senderInfo(event), raw, uiDeps));
 /** The Log and Grants are readable from either window (trustFor); everything else only from the island. */
@@ -272,9 +279,8 @@ void app.whenReady().then(() => {
   host.start();
   showIsland();
   tray = createTray({ open: openIsland, log: openLogWindow });
-  if (!globalShortcut.register(HOTKEY, openIsland)) {
-    log("warn", "main: the hotkey is taken by another program; open Totum from the tray", { hotkey: HOTKEY });
-  }
+  hotkey = registerHotkey((accelerator) => globalShortcut.register(accelerator, openIsland), process.env);
+  if (!hotkey.registered) log("warn", "main: couldn't register the hotkey", { hotkey: hotkey.hotkey });
 });
 
 app.on("window-all-closed", () => {

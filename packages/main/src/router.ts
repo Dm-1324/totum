@@ -22,6 +22,8 @@ import {
   describeIssues,
   GrantsListRequest,
   GrantsRevokeRequest,
+  type HotkeyStatusReply,
+  HotkeyStatusRequest,
   type GrantsListReply,
   type GrantsRevokeReply,
   type HostQuery,
@@ -339,3 +341,15 @@ export const handleTaskStop = (sender: SenderInfo, raw: unknown, deps: IslandDep
     for (const taskId of taskIds) abandonTask(taskId, deps);
     deps.restartAgent("Stopped. Totum started a new conversation.");
   });
+
+export function handleHotkeyStatus(
+  sender: SenderInfo,
+  raw: unknown,
+  deps: Pick<UiDeps, "trusted" | "log"> & { status: () => { hotkey: string; registered: boolean } },
+): HotkeyStatusReply {
+  const checked = guard("hotkey.status", sender, raw, HotkeyStatusRequest, deps);
+  if (!checked.ok) {
+    return { ok: false, code: checked.code as "invalid_request" | "untrusted_sender", message: checked.message };
+  }
+  return { ok: true, ...deps.status() };
+}

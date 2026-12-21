@@ -1,6 +1,6 @@
 import type { Scope } from "./capability.js";
 import type { ChatResetReply, ChatSendReply } from "./ipc/chat.js";
-import type { IslandReply, IslandSize } from "./ipc/island.js";
+import type { HotkeyStatusReply, IslandReply, IslandSize } from "./ipc/island.js";
 import type {
   AuditListReply,
   AuditUndoReply,
@@ -36,6 +36,7 @@ export interface TotumApi {
   onOpen(listener: (payload: unknown) => void): () => void;
   setIslandSize(size: IslandSize): Promise<IslandReply>;
   openLog(): Promise<IslandReply>;
+  hotkeyStatus(): Promise<HotkeyStatusReply>;
   stopTask(): Promise<IslandReply>;
   /** A permission question is on screen now. */
   askShown(id: string): Promise<IslandReply>;

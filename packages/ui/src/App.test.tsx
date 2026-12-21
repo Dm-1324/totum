@@ -252,3 +252,17 @@ describe("island open view size", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("island hotkey", () => {
+  it("says in the open view when the shortcut couldn't be registered", async () => {
+    setup({ hotkeyStatus: async () => ({ ok: true, hotkey: "Control+Shift+Space", registered: false }) });
+    await act(async () => void click("Open Totum"));
+    expect(screen.getByText(/Ctrl\+Shift\+Space couldn't be set up/)).toBeTruthy();
+  });
+
+  it("says nothing when it registered", async () => {
+    setup();
+    await act(async () => void click("Open Totum"));
+    expect(screen.queryByText(/couldn't be set up/)).toBeNull();
+  });
+});

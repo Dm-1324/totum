@@ -41,3 +41,5 @@ export const ISLAND_SIZE = "island.size";
 export const LOG_OPEN = "log.open";
 export const TASK_STOP = "task.stop";
 export const PERMISSION_SHOWN = "permission.shown";
+/** ui -> main: which shortcut opens Totum, and whether Windows gave it to us. */
+export const HOTKEY_STATUS = "hotkey.status";
