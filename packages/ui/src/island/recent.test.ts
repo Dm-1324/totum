@@ -25,22 +25,35 @@ describe("recentItems", () => {
   const entries = [
     row("new", "system.status", "2026-12-22T11:59:00.000Z"),
     row("b", "reminder.set", "2026-12-22T11:00:01.000Z"),
-    row("b", "app.open", "2026-12-22T11:00:00.000Z"),
+    row("b", "app.open", "2026-12-22T11:00:00.000Z", { input: '{"name":"notepad"}' }),
+    row("b", "system.status", "2026-12-22T10:59:30.000Z"),
+    row("b", "reminder.set", "2026-12-22T10:59:20.000Z", { outcome: "invalid_input" }),
     row("b", "model.complete", "2026-12-22T10:59:00.000Z"),
     row("b", "test.note", "2026-12-22T10:00:00.000Z", { undoOf: 3 }),
     row("a", "app.open", "2026-12-20T11:00:00.000Z", { outcome: "rejected" }),
+    row("v", "app.open", "2026-12-19T10:00:00.000Z", { outcome: "verify_failed", input: '{"name":"vs code"}' }),
     row("chat", "model.complete", "2026-12-19T11:00:00.000Z"),
     row("none", "app.open", "2026-12-19T11:00:00.000Z"),
   ];
 
-  it("shows this session in the user's words, then older tasks by what they did", () => {
+  it("shows this session in the user's words, then older tasks by what they ran", () => {
     const since = Date.parse("2026-12-22T11:30:00.000Z");
     const items = recentItems([{ id: 1, text: "battery?", at: NOW - 30_000, ok: true }], entries, since, NOW);
     expect(items).toEqual([
       { id: "s1", text: "battery?", time: "now", ok: true },
-      { id: "b", text: "Opened an app, set a reminder", time: "59 min", ok: true },
-      { id: "a", text: "Opened an app", time: "2 d", ok: false },
+      // "a" ran nothing (rejected), so it has no row.
+      { id: "b", text: "Checked battery, opened Notepad, set a reminder", time: "59 min", ok: true },
+      { id: "v", text: "Opened Vs Code", time: "3 d", ok: false },
     ]);
+  });
+
+  it("names what else ran", () => {
+    const one = (capability: string, input = "{}") =>
+      recentItems([], [row("t", capability, "2026-12-22T10:00:00.000Z", { input })], NOW, NOW)[0]!.text;
+    expect(one("media.control", '{"action":"volume_up"}')).toBe("Changed the volume");
+    expect(one("media.control", '{"action":"next"}')).toBe("Used media controls");
+    expect(one("test.note", "not json")).toBe("Ran test.note");
+    expect(one("app.open", "[truncated")).toBe("Opened an app");
   });
 
   it("counts time in minutes, hours and days", () => {
