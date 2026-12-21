@@ -55,13 +55,6 @@ body {
   height: 100%;
 }
 
-.chat {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
 [hidden] {
   display: none !important;
 }
@@ -90,68 +83,7 @@ body {
   border-bottom-color: var(--accent);
 }
 
-.transcript {
-  flex: 1;
-  overflow-y: auto;
-  list-style: none;
-  margin: 0;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.entry-from {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.entry-text {
-  margin: 2px 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.entry-working .entry-text {
-  color: var(--muted);
-  font-style: italic;
-}
-
-.chat-bar {
-  display: flex;
-  justify-content: flex-end;
-  padding: 8px 16px 0;
-}
-
-.entry-error .entry-text {
-  color: var(--error);
-  background: var(--error-bg);
-  border-radius: 6px;
-  padding: 6px 10px;
-}
-
-.composer {
-  display: flex;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.composer input {
-  flex: 1;
-  font: inherit;
-  color: inherit;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px 10px;
-}
-
-.composer input:focus-visible,
-.composer button:focus-visible {
+button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -196,8 +128,7 @@ button:focus-visible {
   font-size: 15px;
 }
 
-.panel button,
-.dialog button {
+.panel button {
   font: inherit;
   color: var(--text);
   background: var(--surface);
@@ -207,8 +138,7 @@ button:focus-visible {
   cursor: pointer;
 }
 
-.panel button:disabled,
-.dialog button:disabled {
+.panel button:disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -258,91 +188,3 @@ button:focus-visible {
 }
 
 /* Permission dialog. */
-.dialog-backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: var(--backdrop);
-}
-
-.dialog {
-  width: min(560px, 100%);
-  max-height: 100%;
-  overflow: auto;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px 18px;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
-}
-
-.dialog-title {
-  margin: 0 0 8px;
-  font-size: 16px;
-  overflow-wrap: anywhere;
-}
-
-.dialog-warning {
-  margin: 0 0 8px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  color: var(--warn);
-  background: var(--warn-bg);
-  font-weight: 600;
-}
-
-.dialog-facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 2px 12px;
-  margin: 0 0 8px;
-}
-
-.dialog-facts dt {
-  color: var(--muted);
-}
-
-.dialog-facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.dialog-text {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.dialog-action {
-  margin: 0;
-  max-height: 240px;
-  overflow: auto;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  font: 13px/1.45 "Cascadia Mono", Consolas, monospace;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.dialog-error {
-  margin: 8px 0 0;
-  color: var(--error);
-}
-
-.dialog-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.dialog button.primary {
-  font-weight: 600;
-  color: var(--accent-text);
-  background: var(--accent);
-  border-color: var(--accent);
-}

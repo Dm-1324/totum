@@ -86,7 +86,7 @@ describe("IslandPill", () => {
     const { rerender } = render(<IslandPill state="ask">Ask body</IslandPill>);
     const pill = screen.getByTestId("totum-pill");
     expect(pill.style.width).toBe("360px");
-    expect(pill.style.minHeight).toBe("168px");
+    expect(pill.style.height).toBe("168px");
     expect(pill.style.borderRadius).toBe("26px");
     expect(screen.getByText("Ask body")).toBeTruthy();
 

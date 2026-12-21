@@ -52,10 +52,10 @@ module.exports = {
       name: "ui-allowed-imports",
       severity: "error",
       comment:
-        "packages/ui may import only its own files, @totum/shared, react and react-dom. " +
+        "packages/ui may import only its own files, @totum/shared, react, react-dom and the bundled Inter font. " +
         "Anything else (packages/main, a new npm package) needs a deliberate change here.",
       from: { path: "^packages/ui/src", pathNot: "\\.test\\.tsx?$" },
-      to: { pathNot: "^packages/(ui|shared)/|node_modules/(react|react-dom|zod)/" },
+      to: { pathNot: "^packages/(ui|shared)/|node_modules/(react|react-dom|zod|@fontsource-variable/inter)/" },
     },
     {
       name: "only-main-reaches-host",

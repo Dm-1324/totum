@@ -68,6 +68,8 @@ const DEFAULT_ARIA_LABELS: Record<CompactIslandState, string> = {
 
 export interface IslandPillProps {
   state: IslandState;
+  /** Height of the expanded `ask` view when its content needs more than the design's. */
+  height?: number | undefined;
   /** Current step text shown in `act` state. */
   stepText?: string | undefined;
   /** Optional compact step counter shown in `act` state, e.g. "2/4". */
@@ -119,6 +121,7 @@ function MicOffIcon() {
  */
 export function IslandPill({
   state,
+  height,
   stepText,
   stepProgress,
   resultText,
@@ -137,9 +140,7 @@ export function IslandPill({
   const pillStyle: CSSProperties = {
     width: `${size.width}px`,
     borderRadius: `${size.radius}px`,
-    ...(state === "ask" && children !== undefined
-      ? { minHeight: `${size.height}px`, height: "auto" }
-      : { height: `${size.height}px` }),
+    height: `${(state === "ask" ? height : undefined) ?? size.height}px`,
   };
 
   const pillClass = ["totum-pill", compact ? "" : "totum-pill-expanded"].filter(Boolean).join(" ");

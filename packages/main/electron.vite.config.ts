@@ -41,6 +41,8 @@ export default defineConfig(({ mode }) => ({
     esbuild: { jsx: "automatic" },
     build: {
       outDir: resolve(dir, "out/renderer"),
+      // Fonts stay files: the CSP allows no data: URLs.
+      assetsInlineLimit: 0,
       rollupOptions: {
         input: { index: resolve(dir, "../ui/index.html") },
       },

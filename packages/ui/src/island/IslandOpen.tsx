@@ -1,5 +1,5 @@
 import { MAX_TEXT_LENGTH } from "@totum/shared";
-import { useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Eyes } from "./Eyes.js";
 import { useReducedMotion } from "./useReducedMotion.js";
 import "./island.css";
@@ -13,8 +13,17 @@ export interface RecentItem {
   readonly ok?: boolean | undefined;
 }
 
+/** Totum's latest reply (or why there is none). */
+export interface OpenReply {
+  readonly text: string;
+  readonly error: boolean;
+}
+
 export interface IslandOpenProps {
   items: readonly RecentItem[];
+  reply?: OpenReply | undefined;
+  /** Change it to put the cursor in the message box again. */
+  focusSignal?: number | undefined;
   busy?: boolean | undefined;
   /** Explicit greeting override; defaults to greetingForHour based on `now` or local time. */
   greeting?: string | undefined;
@@ -86,6 +95,8 @@ function ChevronUpIcon() {
  */
 export function IslandOpen({
   items,
+  reply,
+  focusSignal,
   busy = false,
   greeting,
   now,
@@ -106,6 +117,10 @@ export function IslandOpen({
   const isReducedMotion = useReducedMotion(reducedMotion);
   const [draft, setDraft] = useState("");
   const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusSignal) inputRef.current?.focus();
+  }, [focusSignal]);
 
   const resolvedGreeting = greeting ?? greetingForHour((now ?? new Date()).getHours());
   const resolvedSubtitle = subtitle ?? (busy ? "Working…" : "Ready when you are");
@@ -171,6 +186,16 @@ export function IslandOpen({
           </div>
         </div>
 
+        {reply && (
+          <p
+            className={reply.error ? "totum-open-reply totum-open-reply-error" : "totum-open-reply"}
+            aria-label="Totum's reply"
+            tabIndex={0}
+          >
+            {reply.text}
+          </p>
+        )}
+
         <ul className="totum-open-recent" aria-label="Recent tasks">
           {items.length === 0 ? (
             <li className="totum-open-empty">No recent tasks yet</li>
@@ -217,6 +242,7 @@ export function IslandOpen({
             Message Totum
           </label>
           <input
+            ref={inputRef}
             id={inputId}
             className="totum-open-input"
             type="text"

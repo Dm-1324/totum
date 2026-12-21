@@ -19,7 +19,7 @@
   --totum-green: #4ade80;
   --totum-border: #34363d;
   --totum-border-strong: #5a5f69;
-  --totum-font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --totum-font-sans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --totum-font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
 }
 
@@ -672,4 +672,39 @@
 [data-reduced-motion="true"] .totum-eye,
 .totum-pill[data-reduced-motion="true"] {
   transition: none;
+}
+
+/* The island window: nothing but the pill, 10 px below the top of the screen. */
+html.island,
+html.island body {
+  color-scheme: normal;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+}
+
+.totum-stage {
+  display: flex;
+  justify-content: center;
+  padding-top: 10px;
+}
+
+.totum-open-reply {
+  flex: none;
+  max-height: 96px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--totum-panel-bg);
+  color: var(--totum-text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.totum-open-reply-error {
+  color: var(--totum-text-muted);
 }

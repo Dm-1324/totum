@@ -1,217 +1,204 @@
 // @vitest-environment jsdom
 import type { ChatSendReply, TotumApi } from "@totum/shared";
-import { MAX_TEXT_LENGTH } from "@totum/shared";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { App } from "./App.js";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App, APPROVED_MS, DONE_MS } from "./App.js";
 import { fakeApi, fakeAskEvents } from "./fake-api.js";
-import { ASK_1, ASK_2, approvalAsk, grantAsk } from "./fixtures.js";
+import { approvalAsk, ASK_2, grantAsk } from "./fixtures.js";
 import { watchPermissionAsks } from "./permission-asks.js";
 
-afterEach(cleanup);
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
-function setup(sendMessage: TotumApi["sendMessage"]) {
-  const api: TotumApi = fakeApi({ sendMessage: vi.fn(sendMessage) });
+function setup(overrides: Partial<TotumApi> = {}) {
+  const events = fakeAskEvents();
+  const pushes: Record<"step" | "look" | "open", (payload: unknown) => void> = {
+    step: () => {},
+    look: () => {},
+    open: () => {},
+  };
+  let finish: (reply: ChatSendReply) => void = () => {};
+  const api = fakeApi({
+    ...events.api,
+    onStep: (l) => ((pushes.step = l), () => {}),
+    onLook: (l) => ((pushes.look = l), () => {}),
+    onOpen: (l) => ((pushes.open = l), () => {}),
+    sendMessage: vi.fn(() => new Promise<ChatSendReply>((r) => (finish = r))),
+    answerPermission: vi.fn<TotumApi["answerPermission"]>(async () => ({ ok: true })),
+    setIslandSize: vi.fn(async () => ({ ok: true as const })),
+    stopTask: vi.fn(async () => ({ ok: true as const })),
+    openLog: vi.fn(async () => ({ ok: true as const })),
+    askShown: vi.fn(async () => ({ ok: true as const })),
+    resetConversation: vi.fn(async () => ({ ok: true as const })),
+    ...overrides,
+  });
   const view = render(<App api={api} asks={watchPermissionAsks(api)} />);
-  const input = screen.getByLabelText<HTMLInputElement>("Message");
-  const log = screen.getByRole("log", { name: "Conversation" });
-  const type = (text: string) => fireEvent.change(input, { target: { value: text } });
-  const submit = () => fireEvent.submit(input.closest("form")!);
-  return { api, view, input, log, type, submit };
+  return {
+    api,
+    events,
+    view,
+    push: (kind: keyof typeof pushes, payload: unknown) => act(() => pushes[kind](payload)),
+    reply: (reply: ChatSendReply) => act(async () => finish(reply)),
+  };
 }
 
-const ok = (text: string): Promise<ChatSendReply> => Promise.resolve({ ok: true, text });
+const state = () => screen.getByTestId("totum-pill").getAttribute("data-state");
+const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const input = () => screen.getByLabelText<HTMLInputElement>("Message Totum");
+async function send(text: string) {
+  fireEvent.change(input(), { target: { value: text } });
+  await act(async () => void fireEvent.keyDown(input(), { key: "Enter" }));
+}
+async function pointerClick(name: string) {
+  const button = screen.getByRole("button", { name });
+  fireEvent.pointerDown(button, { button: 0, pointerType: "mouse" });
+  await act(async () => void fireEvent.click(button, { detail: 1 }));
+}
+const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
-describe("App", () => {
-  it("sends the message and shows both sides of the conversation", async () => {
-    const { api, log, type, submit, input } = setup(() => ok("agent: hello"));
-    type("hello");
-    submit();
-    expect(api.sendMessage).toHaveBeenCalledWith("hello");
-    await within(log).findByText("agent: hello");
-    expect(within(log).getByText("hello")).toBeTruthy();
-    expect(input.value).toBe("");
+describe("island", () => {
+  it("rests, opens on a click and closes on Escape or losing focus", () => {
+    setup();
+    expect(state()).toBe("rest");
+    click("Open Totum");
+    expect(state()).toBe("open");
+    expect(document.activeElement).toBe(input());
+    fireEvent.keyDown(input(), { key: "Escape" });
+    expect(state()).toBe("rest");
+    click("Open Totum");
+    act(() => void window.dispatchEvent(new Event("blur")));
+    expect(state()).toBe("rest");
   });
 
-  it("shows the error message from a failed reply", async () => {
-    const { log, type, submit } = setup(() =>
-      Promise.resolve({ ok: false, code: "agent_timeout", message: "The agent didn't answer within 10 seconds." }),
-    );
-    type("hello");
-    submit();
-    const error = await within(log).findByText("The agent didn't answer within 10 seconds.");
-    expect(error.closest("li")?.className).toContain("entry-error");
+  it("opens with the message box focused when main asks (hotkey, tray)", () => {
+    const { push } = setup();
+    push("open", {});
+    expect(state()).toBe("open");
+    expect(document.activeElement).toBe(input());
   });
 
-  it("shows an error if the bridge itself fails", async () => {
-    const { log, type, submit } = setup(() => Promise.reject(new Error("ipc broke")));
-    type("hello");
-    submit();
-    await within(log).findByText(/Couldn't reach Totum/);
+  it("goes think, act, done, rest, and keeps the reply for the open view", async () => {
+    const { api, push, reply } = setup();
+    click("Open Totum");
+    await send("notepad khol do");
+    expect(api.sendMessage).toHaveBeenCalledWith("notepad khol do");
+    expect(state()).toBe("think");
+    push("step", { label: "Opening an app" });
+    expect(state()).toBe("act");
+    expect(screen.getByText("Opening an app")).toBeTruthy();
+    await reply({ ok: true, text: "Notepad khul gaya." });
+    expect(state()).toBe("done");
+    await wait(DONE_MS);
+    expect(state()).toBe("rest");
+    click("Open Totum");
+    expect(screen.getByLabelText("Totum's reply").textContent).toBe("Notepad khul gaya.");
   });
 
-  it("does not send empty or whitespace-only messages", () => {
-    const { api, type, submit } = setup(() => ok("x"));
-    submit();
-    type("   ");
-    submit();
-    expect(api.sendMessage).not.toHaveBeenCalled();
+  it("shows a failure as the result, and a broken bridge too", async () => {
+    const { reply } = setup();
+    click("Open Totum");
+    await send("x");
+    await reply({ ok: false, code: "agent_timeout", message: "The agent didn't answer." });
+    expect(screen.getByText("The agent didn't answer.")).toBeTruthy();
   });
 
-  it("does not send a second message while one is pending", async () => {
-    let finish: (r: ChatSendReply) => void = () => {};
-    const { api, type, submit } = setup(() => new Promise((r) => (finish = r)));
-    type("one");
-    submit();
-    type("two");
-    submit();
+  it("offers Stop while a task runs and sends nothing twice", async () => {
+    const { api } = setup();
+    click("Open Totum");
+    await send("one");
+    click("Totum is thinking");
+    await send("two");
     expect(api.sendMessage).toHaveBeenCalledTimes(1);
-    finish({ ok: true, text: "agent: one" });
-    await screen.findByText("agent: one");
+    click("Stop");
+    expect(api.stopTask).toHaveBeenCalledOnce();
   });
 
-  it("caps input at the boundary's text limit", () => {
-    const { input } = setup(() => ok("x"));
-    expect(input.maxLength).toBe(MAX_TEXT_LENGTH);
-  });
-});
-
-describe("App: tasks and conversations", () => {
-  it("shows Totum working while a task runs, then the reply", async () => {
-    let finish: (reply: ChatSendReply) => void = () => {};
-    const { log, type, submit } = setup(() => new Promise((resolve) => (finish = resolve)));
-    type("battery kitna hai, notepad khol do, aur 2 minute ka timer lagao");
-    submit();
-    expect(within(log).getByLabelText("Totum is working")).toBeTruthy();
-    await act(async () => finish({ ok: true, text: "Battery 80% hai." }));
-    expect(within(log).queryByLabelText("Totum is working")).toBeNull();
-    expect(within(log).getByText("Battery 80% hai.")).toBeTruthy();
+  it("starts a new conversation and opens the log", async () => {
+    const { api, reply } = setup();
+    click("Open Totum");
+    await send("hi");
+    await reply({ ok: true, text: "hello" });
+    click("Totum finished; click to open");
+    click("Log");
+    expect(api.openLog).toHaveBeenCalledOnce();
+    await act(async () => void click("New conversation"));
+    expect(api.resetConversation).toHaveBeenCalledOnce();
+    expect(screen.queryByLabelText("Totum's reply")).toBeNull();
   });
 
-  it("New conversation asks main to reset and clears the transcript", async () => {
-    const resetConversation = vi.fn(async () => ({ ok: true as const }));
-    const api: TotumApi = fakeApi({ sendMessage: vi.fn(() => ok("hi")), resetConversation });
-    render(<App api={api} asks={watchPermissionAsks(api)} />);
-    const button = screen.getByRole<HTMLButtonElement>("button", { name: "New conversation" });
-    expect(button.disabled).toBe(true); // nothing to forget yet
-    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "hello" } });
-    fireEvent.submit(screen.getByLabelText("Message").closest("form")!);
-    await waitFor(() => expect(screen.getByText("hi")).toBeTruthy());
-    fireEvent.click(button);
-    await waitFor(() => expect(screen.queryByText("hi")).toBeNull());
-    expect(resetConversation).toHaveBeenCalledOnce();
+  it("renders a hostile reply as text", async () => {
+    const hostile = '<img src=x onerror="window.pwned=1">';
+    const { reply } = setup();
+    click("Open Totum");
+    await send("x");
+    await reply({ ok: true, text: hostile });
+    click("Totum finished; click to open");
+    const shown = screen.getByLabelText("Totum's reply");
+    expect(shown.textContent).toBe(hostile);
+    expect(shown.querySelector("img")).toBeNull();
   });
 
-  it("keeps the transcript and shows the error if the reset fails", async () => {
-    const resetConversation = vi.fn(async () => ({ ok: false as const, code: "untrusted_sender" as const, message: "Refused." }));
-    const api: TotumApi = fakeApi({ sendMessage: vi.fn(() => ok("hi")), resetConversation });
-    render(<App api={api} asks={watchPermissionAsks(api)} />);
-    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "hello" } });
-    fireEvent.submit(screen.getByLabelText("Message").closest("form")!);
-    await waitFor(() => expect(screen.getByText("hi")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "New conversation" }));
-    await waitFor(() => expect(screen.getByText("Refused.")).toBeTruthy());
-    expect(screen.getByText("hi")).toBeTruthy();
+  it("tells main the size of each state and moves the eyes where main says", () => {
+    const { api, push } = setup();
+    expect(api.setIslandSize).toHaveBeenLastCalledWith({ width: 124, height: 34 });
+    click("Open Totum");
+    expect(api.setIslandSize).toHaveBeenLastCalledWith({ width: 600, height: 276 });
+    push("look", { x: 2, y: 1 });
+    push("look", { x: 99, y: 0 }); // malformed: ignored
+    expect(screen.getByTestId("totum-eyes").querySelector<HTMLElement>(".totum-eye-track")!.style.transform).toBe(
+      "translate(2px, 1px)",
+    );
   });
 });
 
-describe("App renders agent text as plain text", () => {
-  const hostile = [
-    '<img src=x onerror="window.pwned=1">',
-    "<script>window.pwned=1</script>",
-    '<a href="javascript:window.pwned=1">click</a>',
-    "<b>bold</b> &amp; <i>italic</i>",
-  ];
-
-  it.each(hostile)("shows %s literally and creates no elements from it", async (text) => {
-    const { log, type, submit } = setup(() => ok(text));
-    type("hi");
-    submit();
-    const shown = await within(log).findByText(text);
-    expect(shown.textContent).toBe(text);
-    expect(shown.children).toHaveLength(0);
-    expect(log.querySelector("img, script, a, b, i")).toBeNull();
-    expect((window as unknown as { pwned?: number }).pwned).toBeUndefined();
-  });
-
-  it("shows hostile text in an error message literally too", async () => {
-    const message = '<img src=x onerror="window.pwned=1">';
-    const { log, type, submit } = setup(() => Promise.resolve({ ok: false, code: "agent_unavailable", message }));
-    type("hi");
-    submit();
-    const shown = await within(log).findByText(message);
-    expect(shown.children).toHaveLength(0);
-  });
-
-  it("shows the user's own text literally", async () => {
-    const { log, type, submit } = setup(() => ok("ok"));
-    type("<img src=x>");
-    submit();
-    await waitFor(() => expect(within(log).getByText("<img src=x>")).toBeTruthy());
-    expect(log.querySelector("img")).toBeNull();
-  });
-});
-
-describe("App with permission questions", () => {
-  function withAsks(overrides: Partial<TotumApi> = {}) {
-    const events = fakeAskEvents();
-    const answerPermission = vi.fn<TotumApi["answerPermission"]>(async () => ({ ok: true }));
-    const api = fakeApi({ ...events.api, answerPermission, ...overrides });
-    const asks = watchPermissionAsks(api);
-    return { events, api, asks, answerPermission };
-  }
-
-  it("shows an ask that arrived before the app rendered", () => {
-    const { events, api, asks } = withAsks();
-    events.ask(approvalAsk());
-    render(<App api={api} asks={asks} />);
-    expect(screen.getByRole("alertdialog")).toBeTruthy();
-  });
-
-  it("shows one question at a time and the next once answered", async () => {
-    const { events, api, asks } = withAsks();
-    render(<App api={api} asks={asks} />);
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+describe("island questions", () => {
+  it("takes the island over, one at a time, and flashes green on approve", async () => {
+    const { api, events } = setup();
     act(() => {
-      events.ask(grantAsk());
       events.ask(approvalAsk());
+      events.ask(grantAsk());
     });
+    expect(state()).toBe("ask");
     expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+    expect(api.askShown).toHaveBeenLastCalledWith(ASK_2);
+    expect(api.setIslandSize).toHaveBeenLastCalledWith({ width: 360, height: 168 });
+    await pointerClick("Approve");
+    expect(api.answerPermission).toHaveBeenCalledWith(ASK_2, { decision: "approve" });
     expect(screen.getByRole("heading", { name: "Allow test.note?" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Don't allow" }));
-    await screen.findByRole("heading", { name: "Run test.danger?" });
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Reject" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Don't allow" }));
+    await pointerClick("Allow (this session)");
+    expect(state()).toBe("approved");
+    await wait(APPROVED_MS);
+    expect(state()).toBe("rest");
   });
 
-  it("closes the dialog when main says the question is over", () => {
-    const { events, api, asks, answerPermission } = withAsks();
-    render(<App api={api} asks={asks} />);
+  it("rejects on Enter without the green flash", async () => {
+    const { api, events } = setup();
+    act(() => events.ask(approvalAsk()));
+    await act(async () => void fireEvent.keyDown(window, { key: "Enter" }));
+    expect(api.answerPermission).toHaveBeenCalledWith(ASK_2, { decision: "deny" });
+    expect(state()).toBe("rest");
+  });
+
+  it("keeps the question and says why when the answer doesn't go through", async () => {
+    const { events } = setup({
+      answerPermission: async () => ({ ok: false, code: "too_soon", message: "That came too quickly." }),
+    });
+    act(() => events.ask(approvalAsk()));
+    await pointerClick("Approve");
+    expect(state()).toBe("ask");
+    expect(screen.getByRole("alert").textContent).toBe("That came too quickly.");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Approve" }).disabled).toBe(false);
+  });
+
+  it("closes when main says the question is over, answering nothing", () => {
+    const { api, events } = setup();
     act(() => events.ask(approvalAsk()));
     act(() => events.close({ id: ASK_2 }));
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(answerPermission).not.toHaveBeenCalled();
-  });
-
-  it("makes the rest of the window inert while a question is open", () => {
-    const { events, api, asks } = withAsks();
-    const { container } = render(<App api={api} asks={asks} />);
-    const app = container.querySelector(".app")!;
-    expect(app.hasAttribute("inert")).toBe(false);
-    act(() => events.ask(approvalAsk()));
-    expect(app.hasAttribute("inert")).toBe(true);
-  });
-
-  it("switches to the log and grants and keeps the chat transcript", async () => {
-    const { api, asks } = withAsks({ sendMessage: async () => ({ ok: true, text: "agent: hi" }) });
-    render(<App api={api} asks={asks} />);
-    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "hi" } });
-    fireEvent.submit(screen.getByLabelText("Message").closest("form")!);
-    await screen.findByText("agent: hi");
-    fireEvent.click(screen.getByRole("button", { name: "Log" }));
-    await screen.findByText("No calls yet.");
-    fireEvent.click(screen.getByRole("button", { name: "Grants" }));
-    await screen.findByText(/No grants/);
-    fireEvent.click(screen.getByRole("button", { name: "Chat" }));
-    expect(screen.getByText("agent: hi")).toBeTruthy();
+    expect(state()).toBe("rest");
+    expect(api.answerPermission).not.toHaveBeenCalled();
   });
 });
