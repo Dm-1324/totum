@@ -6,3 +6,4 @@ export * from "./model.js";
 export * from "./capabilities/index.js";
 export type * from "./log.js";
 export type * from "./bridge.js";
+export * from "./capabilities/labels.js";

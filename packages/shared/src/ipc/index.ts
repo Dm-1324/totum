@@ -6,3 +6,4 @@ export * from "./host.js";
 export * from "./capability.js";
 export * from "./ui.js";
 export * from "./model.js";
+export * from "./island.js";

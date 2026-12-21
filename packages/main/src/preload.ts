@@ -11,6 +11,14 @@ import {
   type ChatSendReply,
   GRANTS_LIST,
   GRANTS_REVOKE,
+  ISLAND_LOOK,
+  ISLAND_OPEN,
+  ISLAND_SIZE,
+  ISLAND_STEP,
+  type IslandReply,
+  LOG_OPEN,
+  PERMISSION_SHOWN,
+  TASK_STOP,
   type GrantsListReply,
   type GrantsRevokeReply,
   PERMISSION_ANSWER,
@@ -42,6 +50,13 @@ const api: TotumApi = {
   listGrants: () => ipcRenderer.invoke(GRANTS_LIST, {}) as Promise<GrantsListReply>,
   revokeGrant: (capability, scope) =>
     ipcRenderer.invoke(GRANTS_REVOKE, { capability, scope }) as Promise<GrantsRevokeReply>,
+  onStep: (listener) => subscribe(ISLAND_STEP, listener),
+  onLook: (listener) => subscribe(ISLAND_LOOK, listener),
+  onOpen: (listener) => subscribe(ISLAND_OPEN, listener),
+  setIslandSize: (size) => ipcRenderer.invoke(ISLAND_SIZE, size) as Promise<IslandReply>,
+  openLog: () => ipcRenderer.invoke(LOG_OPEN, {}) as Promise<IslandReply>,
+  stopTask: () => ipcRenderer.invoke(TASK_STOP, {}) as Promise<IslandReply>,
+  askShown: (id) => ipcRenderer.invoke(PERMISSION_SHOWN, { id }) as Promise<IslandReply>,
 };
 
 contextBridge.exposeInMainWorld("totum", api);

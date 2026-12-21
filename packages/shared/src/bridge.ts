@@ -1,5 +1,6 @@
 import type { Scope } from "./capability.js";
 import type { ChatResetReply, ChatSendReply } from "./ipc/chat.js";
+import type { IslandReply, IslandSize } from "./ipc/island.js";
 import type {
   AuditListReply,
   AuditUndoReply,
@@ -27,4 +28,15 @@ export interface TotumApi {
   undo(entryId: number): Promise<AuditUndoReply>;
   listGrants(): Promise<GrantsListReply>;
   revokeGrant(capability: string, scope: Scope): Promise<GrantsRevokeReply>;
+  /** What the running task is doing now. */
+  onStep(listener: (payload: unknown) => void): () => void;
+  /** Where the eyes should look (the cursor, which only main can see). */
+  onLook(listener: (payload: unknown) => void): () => void;
+  /** The hotkey or tray asked for the open view. */
+  onOpen(listener: (payload: unknown) => void): () => void;
+  setIslandSize(size: IslandSize): Promise<IslandReply>;
+  openLog(): Promise<IslandReply>;
+  stopTask(): Promise<IslandReply>;
+  /** A permission question is on screen now. */
+  askShown(id: string): Promise<IslandReply>;
 }

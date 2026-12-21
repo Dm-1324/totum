@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { capabilityLabel } from "../capabilities/labels.js";
+import { HostTaskStop } from "./host.js";
+import { AskShownRequest, IslandLook, IslandSizeRequest, IslandStep, TaskStopRequest } from "./island.js";
+
+describe("island messages", () => {
+  it("accepts what main and ui send", () => {
+    expect(IslandStep.safeParse({ label: "Opening an app" }).success).toBe(true);
+    expect(IslandLook.safeParse({ x: -3, y: 1.5 }).success).toBe(true);
+    expect(IslandSizeRequest.safeParse({ width: 600, height: 276 }).success).toBe(true);
+    expect(TaskStopRequest.safeParse({}).success).toBe(true);
+    expect(AskShownRequest.safeParse({ id: "00000000-0000-4000-8000-000000000001" }).success).toBe(true);
+    expect(HostTaskStop.safeParse({ type: "task.stop", taskId: "t" }).success).toBe(true);
+  });
+
+  it("rejects sizes, offsets and extra fields out of bounds", () => {
+    expect(IslandSizeRequest.safeParse({ width: 5000, height: 34 }).success).toBe(false);
+    expect(IslandSizeRequest.safeParse({ width: 124.5, height: 34 }).success).toBe(false);
+    expect(IslandLook.safeParse({ x: 9, y: 0 }).success).toBe(false);
+    expect(TaskStopRequest.safeParse({ taskId: "t" }).success).toBe(false);
+    expect(AskShownRequest.safeParse({ id: "x" }).success).toBe(false);
+  });
+
+  it("labels unknown capabilities with fixed words", () => {
+    expect(capabilityLabel("app.open").doing).toBe("Opening an app");
+    expect(capabilityLabel("constructor").doing).toBe("Working");
+  });
+});

@@ -8,6 +8,11 @@ import {
   CHAT_SEND,
   GRANTS_LIST,
   GRANTS_REVOKE,
+  ISLAND_SIZE,
+  ISLAND_STEP,
+  LOG_OPEN,
+  PERMISSION_SHOWN,
+  TASK_STOP,
   hostAppDataArg,
   hostDbArg,
   type Log,
@@ -22,7 +27,12 @@ import { handleChatReset, handleChatSend } from "./chat.js";
 import { HostClient } from "./host-client.js";
 import { PermissionBroker } from "./permissions.js";
 import {
+  handleAskShown,
   handleAuditList,
+  handleIslandSize,
+  handleOpenLog,
+  handleTaskStop,
+  type IslandDeps,
   handleAuditUndo,
   handleGrantsList,
   handleGrantsRevoke,
@@ -46,7 +56,13 @@ const modelBudget = new ModelBudget();
 const agentClient = new AgentClient({
   post: (message) => agent.post(message),
   log,
-  onCapabilityRequest: (message) => relayCapabilityRequest(message, { agent: agentClient, host: hostClient, taint, log }),
+  onCapabilityRequest: (message) => relayCapabilityRequest(message, {
+      agent: agentClient,
+      host: hostClient,
+      taint,
+      log,
+      step: (label) => mainWindow?.webContents.send(ISLAND_STEP, { label }),
+    }),
   onCapabilityRefused: (message) => relayCapabilityRefused(message, { agent: agentClient, host: hostClient }),
   // A timed-out task may still be running in the agent: replace it so it can't act later.
   onTimeout: () => void agent.restart("The agent took too long and is restarting."),
@@ -175,6 +191,21 @@ ipcMain.handle(CHAT_RESET, (event, raw: unknown) =>
     trusted: () => trusted,
   }),
 );
+
+const islandDeps: IslandDeps = {
+  trusted: () => trusted,
+  broker,
+  host: hostClient,
+  agent: agentClient,
+  restartAgent: (reason) => agent.restart(reason),
+  resize: () => {},
+  openLog: () => {},
+  log,
+};
+ipcMain.handle(ISLAND_SIZE, (event, raw: unknown) => handleIslandSize(senderInfo(event), raw, islandDeps));
+ipcMain.handle(LOG_OPEN, (event, raw: unknown) => handleOpenLog(senderInfo(event), raw, islandDeps));
+ipcMain.handle(PERMISSION_SHOWN, (event, raw: unknown) => handleAskShown(senderInfo(event), raw, islandDeps));
+ipcMain.handle(TASK_STOP, (event, raw: unknown) => handleTaskStop(senderInfo(event), raw, islandDeps));
 
 const uiDeps: UiDeps = { trusted: () => trusted, broker, host: hostClient, log };
 ipcMain.handle(PERMISSION_ANSWER, (event, raw: unknown) => handlePermissionAnswer(senderInfo(event), raw, uiDeps));

@@ -202,3 +202,32 @@ describe("host handler: model calls", () => {
     expect(posted).toEqual([]);
   });
 });
+
+describe("host handler: stop", () => {
+  it("runs nothing more for a stopped task, even with a grant", async () => {
+    const { handler, posted, grants, db } = setup();
+    grants.add({ capability: "test.note", scope: NOTES_APP, lifetime: "session" });
+    handler.handle({ type: "task.stop", taskId: "task-1" });
+    handler.handle(request(1, "test.note", { text: "late" }));
+    await settle();
+    expect(posted).toMatchObject([{ type: "capability.result", result: { ok: false, code: "stopped" } }]);
+    expect(db.prepare("select count(*) as n from test_notes").get()?.["n"]).toBe(0);
+    handler.handle(request(2, "test.note", { text: "next task" }, "task-2"));
+    await settle();
+    expect(posted[1]).toMatchObject({ result: { ok: true } });
+  });
+
+  it("does not run a call approved after the stop", async () => {
+    const { handler, posted, grants, db } = setup();
+    db.prepare("insert into test_notes (text) values ('keep')").run();
+    grants.add({ capability: "test.danger", scope: NOTES_APP, lifetime: "session" });
+    handler.handle(request(1, "test.danger", {}));
+    await settle();
+    const ask = posted.find((m) => m.type === "permission.ask")!;
+    handler.handle({ type: "task.stop", taskId: "task-1" });
+    handler.handle({ type: "permission.answer", id: (ask as { id: string }).id, decision: { decision: "approve" } });
+    await settle();
+    expect(posted.at(-1)).toMatchObject({ result: { ok: false, code: "stopped" } });
+    expect(db.prepare("select count(*) as n from test_notes").get()?.["n"]).toBe(1);
+  });
+});

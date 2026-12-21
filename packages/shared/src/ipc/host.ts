@@ -15,6 +15,10 @@ import { HostModelRequest, HostModelResult, ReminderDue } from "./model.js";
 export const HostReady = z.object({ type: z.literal("host.ready") }).strict();
 export type HostReady = z.infer<typeof HostReady>;
 
+// Route: main -> host. The user pressed Stop: nothing more runs for this task.
+export const HostTaskStop = z.object({ type: z.literal("task.stop"), taskId: z.string().min(1).max(64) }).strict();
+export type HostTaskStop = z.infer<typeof HostTaskStop>;
+
 /** Everything the host may send main. */
 export const HostToMain = z.discriminatedUnion("type", [
   HostReady,
@@ -33,5 +37,6 @@ export const MainToHost = z.discriminatedUnion("type", [
   PermissionAnswerMessage,
   HostQueryMessage,
   HostModelRequest,
+  HostTaskStop,
 ]);
 export type MainToHost = z.infer<typeof MainToHost>;

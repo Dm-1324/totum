@@ -77,6 +77,8 @@ export class HostHandler {
   readonly #deps: HostHandlerDeps;
   readonly #asks = new Map<string, { resolve: (d: PermissionDecision) => void; timer: ReturnType<typeof setTimeout> }>();
   readonly #newId: () => string;
+  /** One per task seen, so Stop also reaches calls still on their way. Newest 100. */
+  readonly #tasks = new Map<string, AbortController>();
 
   constructor(deps: HostHandlerDeps) {
     this.#deps = deps;
@@ -85,6 +87,16 @@ export class HostHandler {
 
   get openAsks(): number {
     return this.#asks.size;
+  }
+
+  #task(taskId: string): AbortController {
+    let task = this.#tasks.get(taskId);
+    if (!task) {
+      task = new AbortController();
+      this.#tasks.set(taskId, task);
+      if (this.#tasks.size > 100) this.#tasks.delete(this.#tasks.keys().next().value!);
+    }
+    return task;
   }
 
   /** Handles one message from main. */
@@ -99,13 +111,16 @@ export class HostHandler {
     switch (message.type) {
       case "capability.request":
         this.#deps.engine
-          .call(message.call, this.#ask)
+          .call(message.call, this.#ask, this.#task(message.call.taskId).signal)
           .catch((error: unknown): Result<unknown> => {
             // The engine never throws by design; if it does, the caller still gets an answer.
             log("error", "host: engine threw", { error: String(error) });
             return { ok: false, code: "run_failed", message: "Totum's permission engine failed unexpectedly." };
           })
           .then((result) => post({ type: "capability.result", id: message.id, result: toWire(result) }));
+        return;
+      case "task.stop":
+        this.#task(message.taskId).abort();
         return;
       case "model.request":
         void this.#complete(message.taskId, message.request).then((result) =>

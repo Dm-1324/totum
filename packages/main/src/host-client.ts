@@ -112,6 +112,11 @@ export class HostClient {
     return this.#o.post({ type: "audit.refusal", ...refusal });
   }
 
+  /** Tells host the user stopped this task. False when host isn't running. */
+  stopTask(taskId: string): boolean {
+    return this.#o.post({ type: "task.stop", taskId });
+  }
+
   /** Asks host for the UI. Never rejects. */
   query(query: HostQuery): Promise<QueryOutcome> {
     const fail = (message: string): QueryOutcome => ({ ok: false, message });

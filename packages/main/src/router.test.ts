@@ -2,7 +2,12 @@ import type { HostQuery, Log } from "@totum/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { QueryOutcome } from "./host-client.js";
 import {
+  handleAskShown,
   handleAuditList,
+  handleIslandSize,
+  handleOpenLog,
+  handleTaskStop,
+  type IslandDeps,
   handleAuditUndo,
   handleGrantsList,
   handleGrantsRevoke,
@@ -227,5 +232,52 @@ describe("relayCapabilityRequest", () => {
     });
     for (let i = 0; i < 3; i++) await Promise.resolve();
     expect(taintedWhenDelivered).toBe(true);
+  });
+});
+
+describe("island requests", () => {
+  function island() {
+    const calls: string[] = [];
+    const d: IslandDeps = {
+      trusted: () => TRUSTED,
+      broker: { shown: (id) => calls.push(`shown ${id}`), stopTask: (t) => calls.push(`refuse asks ${t}`) },
+      host: { stopTask: (t) => (calls.push(`host stop ${t}`), true) },
+      agent: { taskId: () => "task-9" },
+      restartAgent: () => calls.push("restart agent"),
+      resize: (s) => calls.push(`resize ${s.width}x${s.height}`),
+      openLog: () => calls.push("log"),
+      log: () => {},
+    };
+    return { d, calls };
+  }
+  const all = [
+    [handleIslandSize, { width: 124, height: 34 }],
+    [handleOpenLog, {}],
+    [handleAskShown, { id: askId }],
+    [handleTaskStop, {}],
+  ] as const;
+
+  it("refuses strangers and malformed payloads without acting", () => {
+    for (const [handle, payload] of all) {
+      const { d, calls } = island();
+      for (const sender of strangers) {
+        expect(handle(sender, payload, d)).toMatchObject({ ok: false, code: "untrusted_sender" });
+      }
+      expect(handle(OURS, { extra: 1 }, d)).toMatchObject({ ok: false, code: "invalid_request" });
+      expect(calls).toEqual([]);
+    }
+  });
+
+  it("stops host first, then the questions, then the agent", () => {
+    const { d, calls } = island();
+    expect(handleTaskStop(OURS, {}, d)).toEqual({ ok: true });
+    expect(calls).toEqual(["host stop task-9", "refuse asks task-9", "restart agent"]);
+  });
+
+  it("does nothing when no task is running", () => {
+    const { d, calls } = island();
+    d.agent = { taskId: () => undefined };
+    handleTaskStop(OURS, {}, d);
+    expect(calls).toEqual([]);
   });
 });

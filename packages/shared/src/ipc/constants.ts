@@ -32,3 +32,12 @@ export const GRANTS_REVOKE = "grants.revoke";
  * port is the only thing transferred, and the page accepts only the first one.
  */
 export const AGENT_PORT_CHANNEL = "agent.port";
+
+/** The island: main -> ui events and ui -> main request/reply channels; see island.ts. */
+export const ISLAND_STEP = "island.step";
+export const ISLAND_LOOK = "island.look";
+export const ISLAND_OPEN = "island.open";
+export const ISLAND_SIZE = "island.size";
+export const LOG_OPEN = "log.open";
+export const TASK_STOP = "task.stop";
+export const PERMISSION_SHOWN = "permission.shown";

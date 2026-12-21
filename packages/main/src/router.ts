@@ -4,6 +4,13 @@ import {
   type AgentCapabilityRefused,
   type AgentCapabilityRequest,
   type AgentModelRequest,
+  AskShownRequest,
+  capabilityLabel,
+  type IslandReply,
+  type IslandSize,
+  IslandSizeRequest,
+  OpenLogRequest,
+  TaskStopRequest,
   AuditListRequest,
   AuditUndoRequest,
   type AuditListReply,
@@ -68,6 +75,8 @@ export function relayCapabilityRequest(
     host: Pick<HostClient, "call" | "auditRefusal">;
     taint: AgentTaint;
     log: Log;
+    /** Shows the user what the task is doing, in fixed words. */
+    step?: (label: string) => void;
   },
 ): void {
   const { agent, host, taint, log } = deps;
@@ -83,6 +92,7 @@ export function relayCapabilityRequest(
     });
     return;
   }
+  deps.step?.(capabilityLabel(message.call.capability).doing);
   const shapedByUntrusted = message.call.shapedByUntrusted || taint.tainted;
   void host.call({ ...message.call, taskId, shapedByUntrusted }).then((result) => {
     // Mark before the agent can see the content and act on it.
@@ -194,7 +204,7 @@ function guard<T>(
   sender: SenderInfo,
   raw: unknown,
   schema: Schema<T>,
-  deps: UiDeps,
+  deps: Pick<UiDeps, "trusted" | "log">,
 ): { ok: true; data: T } | UiError {
   if (!isTrustedSender(sender, deps.trusted())) {
     deps.log("warn", `main: rejected ${channel} from untrusted sender`, {
@@ -255,3 +265,52 @@ export async function handleGrantsRevoke(sender: SenderInfo, raw: unknown, deps:
   const answer = await ask({ kind: "grants.revoke", ...checked.data }, deps);
   return answer.ok ? { ok: true } : answer;
 }
+
+export interface IslandDeps {
+  trusted: () => TrustedRenderer | undefined;
+  broker: Pick<PermissionBroker, "shown" | "stopTask">;
+  host: Pick<HostClient, "stopTask">;
+  agent: Pick<AgentClient, "taskId">;
+  /** Replaces the agent process, so nothing of the stopped task keeps running. */
+  restartAgent: (reason: string) => unknown;
+  resize: (size: IslandSize) => void;
+  openLog: () => void;
+  log: Log;
+}
+
+function island<T>(
+  channel: string,
+  sender: SenderInfo,
+  raw: unknown,
+  schema: Schema<T>,
+  deps: IslandDeps,
+  act: (data: T) => void,
+): IslandReply {
+  const checked = guard(channel, sender, raw, schema, deps);
+  if (!checked.ok) {
+    // guard only ever returns these two codes.
+    return { ok: false, code: checked.code as "invalid_request" | "untrusted_sender", message: checked.message };
+  }
+  act(checked.data);
+  return { ok: true };
+}
+
+export const handleIslandSize = (sender: SenderInfo, raw: unknown, deps: IslandDeps): IslandReply =>
+  island("island.size", sender, raw, IslandSizeRequest, deps, deps.resize);
+
+export const handleOpenLog = (sender: SenderInfo, raw: unknown, deps: IslandDeps): IslandReply =>
+  island("log.open", sender, raw, OpenLogRequest, deps, () => deps.openLog());
+
+export const handleAskShown = (sender: SenderInfo, raw: unknown, deps: IslandDeps): IslandReply =>
+  island("permission.shown", sender, raw, AskShownRequest, deps, ({ id }) => deps.broker.shown(id));
+
+/** Stop: host refuses anything more for the task, its questions are refused, the agent is replaced. */
+export const handleTaskStop = (sender: SenderInfo, raw: unknown, deps: IslandDeps): IslandReply =>
+  island("task.stop", sender, raw, TaskStopRequest, deps, () => {
+    const taskId = deps.agent.taskId();
+    if (taskId === undefined) return;
+    // Host first: the refusals below must not be followed by anything running.
+    deps.host.stopTask(taskId);
+    deps.broker.stopTask(taskId);
+    deps.restartAgent("Stopped. Totum started a new conversation.");
+  });

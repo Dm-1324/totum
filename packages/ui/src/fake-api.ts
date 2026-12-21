@@ -13,6 +13,13 @@ export function fakeApi(overrides: Partial<TotumApi> = {}): TotumApi {
     undo: async () => ({ ok: true, result: { ok: true, output: null, untrusted: false } }),
     listGrants: async () => ({ ok: true, grants: [] }),
     revokeGrant: async () => ({ ok: true }),
+    onStep: () => () => {},
+    onLook: () => () => {},
+    onOpen: () => () => {},
+    setIslandSize: async () => ({ ok: true }),
+    openLog: async () => ({ ok: true }),
+    stopTask: async () => ({ ok: true }),
+    askShown: async () => ({ ok: true }),
     ...overrides,
   };
 }

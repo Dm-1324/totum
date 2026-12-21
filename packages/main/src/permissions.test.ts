@@ -181,3 +181,45 @@ describe("PermissionBroker", () => {
     expect(shown).toHaveLength(1);
   });
 });
+
+describe("PermissionBroker: shown and stopped", () => {
+  const ID = "00000000-0000-4000-8000-0000000000aa";
+
+  function broker() {
+    let time = 0;
+    const answers: unknown[] = [];
+    const closed: string[] = [];
+    const b = new PermissionBroker({
+      answer: (id, decision) => answers.push([id, decision.decision]),
+      show: () => true,
+      closed: (id) => closed.push(id),
+      hold: () => () => {},
+      log: () => {},
+      now: () => time,
+    });
+    return { b, answers, closed, at: (t: number) => (time = t) };
+  }
+
+  it("counts the too-soon guard from when the question is on screen", () => {
+    const { b, at } = broker();
+    b.open(ID, approvalAsk);
+    at(10_000);
+    b.shown(ID);
+    at(10_100);
+    expect(b.answer(ID, { decision: "approve" })).toBe("too_soon");
+    at(10_600);
+    expect(b.answer(ID, { decision: "approve" })).toBeUndefined();
+  });
+
+  it("stop refuses the task's open questions and any that arrive later", () => {
+    const { b, answers, closed } = broker();
+    b.open(ID, approvalAsk);
+    b.stopTask(approvalAsk.taskId);
+    b.open("late", approvalAsk);
+    b.open("other", { ...approvalAsk, taskId: "another" });
+    expect(answers).toEqual([[ID, "deny"], ["late", "deny"]]);
+    expect(closed).toEqual([ID]);
+    expect(b.openCount).toBe(1);
+    b.dropAll();
+  });
+});

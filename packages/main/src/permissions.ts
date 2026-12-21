@@ -51,6 +51,8 @@ export class PermissionBroker {
   readonly #o: BrokerOptions;
   // The window shows one question at a time, so the next one appears when the last was answered.
   #lastAnswerAt = Number.NEGATIVE_INFINITY;
+  /** Tasks the user stopped: a question of theirs still on the way is refused unseen. */
+  readonly #stopped = new Set<string>();
 
   constructor(options: BrokerOptions) {
     this.#o = options;
@@ -64,6 +66,10 @@ export class PermissionBroker {
   open(id: string, ask: PermissionAsk): void {
     if (this.#open.has(id)) {
       this.#o.log("warn", "main: host reused an open ask id; ignoring the duplicate", { id });
+      return;
+    }
+    if (this.#stopped.has(ask.taskId)) {
+      this.#o.answer(id, { decision: "deny" });
       return;
     }
     if (!this.#o.show({ id, ask })) {
@@ -103,6 +109,24 @@ export class PermissionBroker {
     this.#close(id);
     this.#o.answer(id, decision);
     return undefined;
+  }
+
+  /** The window says this question is on screen now. Restarts the too-soon guard; never shortens it. */
+  shown(id: string): void {
+    const open = this.#open.get(id);
+    if (open) open.openedAt = Math.max(open.openedAt, this.#now());
+  }
+
+  /** The user pressed Stop: refuse this task's open questions and any still coming. */
+  stopTask(taskId: string): void {
+    this.#stopped.add(taskId);
+    if (this.#stopped.size > 100) this.#stopped.delete(this.#stopped.values().next().value!);
+    for (const [id, open] of [...this.#open]) {
+      if (open.ask.taskId !== taskId) continue;
+      this.#close(id);
+      this.#o.closed(id);
+      this.#o.answer(id, { decision: "deny" });
+    }
   }
 
   #now(): number {
