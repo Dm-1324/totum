@@ -1,0 +1,755 @@
+/* Totum Island visual tokens, keyframes and component styles.
+ * Design source: docs/design/island/README.md and *.dc.html.
+ *
+ * TODO: bundle Inter locally (strict CSP; no remote fonts) — Claude will bundle it.
+ */
+
+:root {
+  --totum-island-bg: #0b0b0f;
+  --totum-panel-bg: #1c1d22;
+  --totum-face-tile-bg: #17181d;
+  --totum-text-primary: #ffffff;
+  --totum-text-secondary: #e8e8ec;
+  --totum-text-muted: #a9aeb7;
+  --totum-text-subtle: #8a8f98;
+  --totum-teal: #7cf2d5;
+  --totum-amber: #ffc266;
+  --totum-amber-bg: #2e2414;
+  --totum-amber-ink: #1a1206;
+  --totum-green: #4ade80;
+  --totum-border: #34363d;
+  --totum-border-strong: #5a5f69;
+  --totum-font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --totum-font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+}
+
+@keyframes totumThink {
+  0%,
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scaleY(0.2);
+    opacity: 0.55;
+  }
+}
+
+@keyframes totumWave {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes totumIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.totum-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Eyes */
+.totum-eyes-box {
+  position: relative;
+  flex: none;
+  font-family: var(--totum-font-sans);
+  color: var(--totum-text-primary);
+}
+
+.totum-eyes-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 60px;
+  height: 28px;
+  transform-origin: 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.totum-eye-track {
+  transition: transform 180ms ease-out;
+}
+
+.totum-eye {
+  box-sizing: border-box;
+  transform-origin: center;
+  transition:
+    width 220ms ease,
+    height 220ms ease,
+    background-color 220ms ease,
+    border-radius 220ms ease,
+    box-shadow 220ms ease,
+    transform 110ms ease;
+}
+
+.totum-eye-blink {
+  transform: scaleY(0.1);
+}
+
+.totum-think {
+  animation: totumThink 1.1s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.totum-think-late {
+  animation-delay: 0.28s;
+}
+
+/* Island pill */
+.totum-pill {
+  background: var(--totum-island-bg);
+  color: var(--totum-text-primary);
+  font-family: var(--totum-font-sans);
+  overflow: hidden;
+  box-sizing: border-box;
+  box-shadow: 0 8px 24px rgba(11, 11, 15, 0.22);
+  transition:
+    width 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-radius 280ms ease;
+}
+
+.totum-pill-expanded {
+  box-shadow: 0 12px 32px rgba(11, 11, 15, 0.28);
+}
+
+.totum-pill-row {
+  width: 100%;
+  height: 34px;
+  padding: 0 16px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.totum-pill-row:focus-visible {
+  outline: 2px solid var(--totum-text-primary);
+  outline-offset: -3px;
+  border-radius: inherit;
+}
+
+.totum-pill-in {
+  animation: totumIn 260ms ease-out;
+}
+
+.totum-pill-bars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  flex: none;
+}
+
+.totum-pill-bar {
+  width: 3px;
+  border-radius: 2px;
+  transform-origin: center;
+}
+
+.totum-wave {
+  animation: totumWave 0.9s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.totum-pill-line {
+  max-width: 220px;
+  font-size: 13px;
+  color: var(--totum-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.totum-pill-progress {
+  font-size: 12px;
+  color: var(--totum-text-subtle);
+  flex: none;
+}
+
+/* Island approval */
+.totum-approval {
+  width: 420px;
+  background: var(--totum-island-bg);
+  border-radius: 26px;
+  padding: 16px 18px 18px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-family: var(--totum-font-sans);
+  color: var(--totum-text-primary);
+  box-shadow: 0 12px 32px rgba(11, 11, 15, 0.28);
+}
+
+.totum-approval-embedded {
+  width: 100%;
+  background: transparent;
+  border-radius: 0;
+  padding: 14px 16px 16px;
+  box-shadow: none;
+}
+
+.totum-approval-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.totum-approval-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.totum-approval-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--totum-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.totum-approval-subtitle {
+  font-size: 12px;
+  color: var(--totum-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.totum-approval-warning {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--totum-amber-bg);
+  color: var(--totum-amber);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.totum-approval-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--totum-panel-bg);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.totum-approval-action {
+  margin: 0;
+  font-family: var(--totum-font-mono);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--totum-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 140px;
+  overflow: auto;
+}
+
+.totum-approval-scope {
+  font-family: var(--totum-font-mono);
+  font-size: 11.5px;
+  color: var(--totum-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.totum-approval-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.totum-approval-tier {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--totum-amber);
+  background: var(--totum-amber-bg);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+.totum-approval-note {
+  font-size: 11.5px;
+  color: var(--totum-text-muted);
+}
+
+.totum-approval-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--totum-amber);
+}
+
+.totum-approval-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.totum-approval-reject,
+.totum-approval-approve {
+  flex: 1;
+  height: 44px;
+  border-radius: 22px;
+  font-family: var(--totum-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.totum-approval-reject {
+  border: 1px solid var(--totum-border-strong);
+  background: var(--totum-panel-bg);
+  color: var(--totum-text-primary);
+}
+
+.totum-approval-reject:focus,
+.totum-approval-reject:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--totum-island-bg),
+    0 0 0 4px var(--totum-text-primary);
+}
+
+.totum-approval-approve {
+  border: none;
+  background: var(--totum-amber);
+  color: var(--totum-amber-ink);
+}
+
+.totum-approval-approve:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--totum-island-bg),
+    0 0 0 4px var(--totum-amber);
+}
+
+.totum-approval-reject:disabled,
+.totum-approval-approve:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.totum-approval-hint {
+  font-size: 11.5px;
+  color: var(--totum-text-subtle);
+  text-align: center;
+}
+
+/* Island open view */
+.totum-open {
+  width: 600px;
+  min-height: 276px;
+  background: var(--totum-island-bg);
+  border-radius: 28px;
+  padding: 18px;
+  box-sizing: border-box;
+  display: flex;
+  gap: 18px;
+  font-family: var(--totum-font-sans);
+  color: var(--totum-text-primary);
+  box-shadow: 0 12px 32px rgba(11, 11, 15, 0.28);
+}
+
+.totum-open-embedded {
+  width: 100%;
+  height: 100%;
+  min-height: 276px;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.totum-open-left {
+  width: 150px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.totum-open-face {
+  width: 150px;
+  height: 150px;
+  border-radius: 24px;
+  background: var(--totum-face-tile-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.totum-open-smile {
+  width: 34px;
+  height: 15px;
+  border: 3px solid var(--totum-text-primary);
+  border-top: none;
+  border-radius: 0 0 18px 18px;
+  box-sizing: border-box;
+}
+
+.totum-open-greeting-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.totum-open-greeting {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--totum-text-primary);
+}
+
+.totum-open-subtitle {
+  font-size: 12px;
+  color: var(--totum-text-muted);
+}
+
+.totum-open-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.totum-open-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.totum-open-heading {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--totum-text-primary);
+}
+
+.totum-open-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.totum-open-link {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  border: 1px solid var(--totum-border);
+  background: var(--totum-panel-bg);
+  color: var(--totum-text-muted);
+  font-family: var(--totum-font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.totum-open-link:hover:not(:disabled) {
+  color: var(--totum-text-primary);
+  border-color: var(--totum-border-strong);
+}
+
+.totum-open-link:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.totum-open-link:focus-visible,
+.totum-open-collapse:focus-visible,
+.totum-open-review:focus-visible,
+.totum-open-stop:focus-visible {
+  outline: 2px solid var(--totum-text-primary);
+  outline-offset: 2px;
+}
+
+.totum-open-collapse {
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  border: none;
+  background: var(--totum-panel-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.totum-open-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.totum-open-empty {
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--totum-text-subtle);
+}
+
+.totum-open-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: transparent;
+}
+
+.totum-open-row-needs-you {
+  background: var(--totum-amber-bg);
+}
+
+.totum-open-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  flex: none;
+}
+
+.totum-open-row-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.totum-open-row-time {
+  font-size: 12px;
+  color: var(--totum-text-subtle);
+  flex: none;
+}
+
+.totum-open-review {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: none;
+  background: var(--totum-amber);
+  color: var(--totum-amber-ink);
+  font-family: var(--totum-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex: none;
+}
+
+.totum-open-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.totum-open-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border-radius: 22px;
+  border: 1px solid var(--totum-border);
+  background: var(--totum-panel-bg);
+  color: var(--totum-text-primary);
+  padding: 0 16px;
+  font-family: var(--totum-font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.totum-open-input::placeholder {
+  color: var(--totum-text-subtle);
+}
+
+.totum-open-input:focus {
+  border-color: var(--totum-border-strong);
+}
+
+.totum-open-stop {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  border: 1px solid var(--totum-border-strong);
+  background: var(--totum-panel-bg);
+  color: var(--totum-text-primary);
+  font-family: var(--totum-font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  flex: none;
+}
+
+.totum-open-mic {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 22px;
+  border: none;
+  background: var(--totum-teal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.totum-open-mic:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Dev-only preview stage */
+.totum-preview-stage {
+  min-height: 100vh;
+  position: relative;
+  overflow: hidden;
+  background: #dce0e5;
+  font-family: var(--totum-font-sans);
+  color: #111318;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 24px 32px;
+  box-sizing: border-box;
+}
+
+.totum-preview-island-slot {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 310px;
+}
+
+.totum-preview-controls {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 820px;
+}
+
+.totum-preview-caption {
+  font-size: 13px;
+  color: #4a505a;
+  text-align: center;
+}
+
+.totum-preview-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.totum-preview-state-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  border: 1px solid #b8bec6;
+  background: #ffffff;
+  color: #111318;
+  font-family: var(--totum-font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.totum-preview-state-btn[aria-pressed="true"] {
+  border-color: #111318;
+  background: #111318;
+  color: #ffffff;
+}
+
+.totum-preview-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  font-size: 13px;
+  color: #4a505a;
+}
+
+.totum-preview-toggles label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.totum-preview-event {
+  font-family: var(--totum-font-mono);
+  font-size: 12px;
+  color: #4a505a;
+  min-height: 18px;
+}
+
+/* Reduced motion: stop all animations and transitions */
+@media (prefers-reduced-motion: reduce) {
+  .totum-think,
+  .totum-wave,
+  .totum-pill-in {
+    animation: none;
+  }
+
+  .totum-pill,
+  .totum-eye-track,
+  .totum-eye {
+    transition: none;
+  }
+}
+
+[data-reduced-motion="true"] .totum-think,
+[data-reduced-motion="true"] .totum-wave,
+[data-reduced-motion="true"] .totum-pill-in,
+.totum-think[data-reduced-motion="true"] {
+  animation: none;
+}
+
+[data-reduced-motion="true"] .totum-pill,
+[data-reduced-motion="true"] .totum-eye-track,
+[data-reduced-motion="true"] .totum-eye,
+.totum-pill[data-reduced-motion="true"] {
+  transition: none;
+}
