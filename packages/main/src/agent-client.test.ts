@@ -249,3 +249,24 @@ describe("AgentClient: task id and holds", () => {
     expect(posted).toEqual([{ type: "capability.result", id: ids[0], result: { ok: true, output: 1, untrusted: false } }]);
   });
 });
+
+describe("AgentClient: settled tasks", () => {
+  it("reports each task once, however it ends", async () => {
+    const settled: string[] = [];
+    let n = 0;
+    const id = () => `00000000-0000-4000-8000-00000000000${++n}`;
+    const client = new AgentClient({ post: () => true, log: () => {}, newId: id, onSettled: (t) => settled.push(t) });
+    client.markUp();
+    const replied = client.send("one");
+    const dropped = [client.send("two"), client.send("three")].map((p) => p.catch(() => "down"));
+    expect(client.pendingTaskIds()).toHaveLength(3);
+    const first = client.pendingTaskIds()[0]!;
+    client.receive({ type: "agent.reply", id: first, text: "ok" });
+    client.receive({ type: "agent.reply", id: first, text: "again" });
+    expect(await replied).toBe("ok");
+    client.markDown("gone");
+    await Promise.all(dropped);
+    expect(settled).toHaveLength(3);
+    expect(new Set(settled).size).toBe(3);
+  });
+});

@@ -245,7 +245,7 @@ describe("island requests", () => {
       trusted: () => TRUSTED,
       broker: { shown: (id) => calls.push(`shown ${id}`), stopTask: (t) => calls.push(`refuse asks ${t}`) },
       host: { stopTask: (t) => (calls.push(`host stop ${t}`), true) },
-      agent: { taskId: () => "task-9" },
+      agent: { pendingTaskIds: () => ["task-9"] },
       restartAgent: () => calls.push("restart agent"),
       resize: (s) => calls.push(`resize ${s.width}x${s.height}`),
       openLog: () => calls.push("log"),
@@ -277,9 +277,16 @@ describe("island requests", () => {
     expect(calls).toEqual(["host stop task-9", "refuse asks task-9", "restart agent"]);
   });
 
+  it("stops every pending task", () => {
+    const { d, calls } = island();
+    d.agent = { pendingTaskIds: () => ["a", "b"] };
+    handleTaskStop(OURS, {}, d);
+    expect(calls).toEqual(["host stop a", "refuse asks a", "host stop b", "refuse asks b", "restart agent"]);
+  });
+
   it("does nothing when no task is running", () => {
     const { d, calls } = island();
-    d.agent = { taskId: () => undefined };
+    d.agent = { pendingTaskIds: () => [] };
     handleTaskStop(OURS, {}, d);
     expect(calls).toEqual([]);
   });
@@ -319,13 +326,12 @@ describe("window trust", () => {
 });
 
 describe("abandonTask", () => {
-  it("stops host and refuses the task's questions; nothing to do without a task", () => {
+  it("stops host and refuses the task's questions", () => {
     const calls: string[] = [];
     const to = {
       host: { stopTask: (t: string) => (calls.push(`host ${t}`), true) },
       broker: { stopTask: (t: string) => void calls.push(`asks ${t}`) },
     };
-    abandonTask(undefined, to);
     abandonTask("task-3", to);
     expect(calls).toEqual(["host task-3", "asks task-3"]);
   });

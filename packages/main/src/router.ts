@@ -285,10 +285,9 @@ export async function handleGrantsRevoke(sender: SenderInfo, raw: unknown, deps:
 
 /** A task nothing is waiting for any more: host runs no more of it and its questions are refused. */
 export function abandonTask(
-  taskId: string | undefined,
+  taskId: string,
   deps: { host: Pick<HostClient, "stopTask">; broker: Pick<PermissionBroker, "stopTask"> },
 ): void {
-  if (taskId === undefined) return;
   // Host first: the refusals must not be followed by anything running.
   deps.host.stopTask(taskId);
   deps.broker.stopTask(taskId);
@@ -298,7 +297,7 @@ export interface IslandDeps {
   trusted: () => TrustedRenderer | undefined;
   broker: Pick<PermissionBroker, "shown" | "stopTask">;
   host: Pick<HostClient, "stopTask">;
-  agent: Pick<AgentClient, "taskId">;
+  agent: Pick<AgentClient, "pendingTaskIds">;
   /** Replaces the agent process, so nothing of the stopped task keeps running. */
   restartAgent: (reason: string) => unknown;
   resize: (size: IslandSize) => void;
@@ -335,8 +334,8 @@ export const handleAskShown = (sender: SenderInfo, raw: unknown, deps: IslandDep
 /** Stop: host refuses anything more for the task, its questions are refused, the agent is replaced. */
 export const handleTaskStop = (sender: SenderInfo, raw: unknown, deps: IslandDeps): IslandReply =>
   island("task.stop", sender, raw, TaskStopRequest, deps, () => {
-    const taskId = deps.agent.taskId();
-    if (taskId === undefined) return;
-    abandonTask(taskId, deps);
+    const taskIds = deps.agent.pendingTaskIds();
+    if (taskIds.length === 0) return;
+    for (const taskId of taskIds) abandonTask(taskId, deps);
     deps.restartAgent("Stopped. Totum started a new conversation.");
   });

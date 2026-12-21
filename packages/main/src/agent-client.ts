@@ -38,7 +38,12 @@ export interface AgentClientOptions {
    * A request timed out. The agent may still be running that task; main restarts
    * it so a stale run can't act under the next message's task id.
    */
-  onTimeout?: (taskId: string) => void;
+  onTimeout?: () => void;
+  /**
+   * A request is over, however it ended (reply, timeout, agent gone). Nothing
+   * of that task may run or be approved after this.
+   */
+  onSettled?: (taskId: string) => void;
   /** The agent asked the model something; main relays it to host (router.ts). */
   onModelRequest?: (message: AgentModelRequest) => void;
 }
@@ -72,6 +77,7 @@ export class AgentClient {
   readonly #onCapabilityRefused: AgentClientOptions["onCapabilityRefused"];
   readonly #onModelRequest: AgentClientOptions["onModelRequest"];
   readonly #onTimeout: AgentClientOptions["onTimeout"];
+  readonly #onSettled: AgentClientOptions["onSettled"];
   #downReason: string | undefined = "The agent is starting. Try again in a moment.";
   #holds = 0;
 
@@ -84,6 +90,7 @@ export class AgentClient {
     this.#onCapabilityRefused = options.onCapabilityRefused;
     this.#onModelRequest = options.onModelRequest;
     this.#onTimeout = options.onTimeout;
+    this.#onSettled = options.onSettled;
   }
 
   /**
@@ -94,6 +101,11 @@ export class AgentClient {
   taskId(): string | undefined {
     if (this.#pending.size !== 1) return undefined;
     return this.#pending.keys().next().value;
+  }
+
+  /** Every task still being answered; Stop ends all of them. */
+  pendingTaskIds(): string[] {
+    return [...this.#pending.keys()];
   }
 
   /**
@@ -170,7 +182,7 @@ export class AgentClient {
       this.#log("warn", "main: agent request timed out", { id, timeoutMs: this.#timeoutMs });
       const seconds = Math.round(this.#timeoutMs / 1000);
       pending.reject(new AgentRequestError("agent_timeout", `The agent didn't answer within ${seconds} seconds.`));
-      this.#onTimeout?.(id);
+      this.#onTimeout?.();
     }, this.#timeoutMs);
   }
 
@@ -214,7 +226,7 @@ export class AgentClient {
   #settle(id: string): void {
     const pending = this.#pending.get(id);
     if (pending) clearTimeout(pending.timer);
-    this.#pending.delete(id);
+    if (this.#pending.delete(id)) this.#onSettled?.(id);
     this.#settled.add(id);
     if (this.#settled.size > SETTLED_MEMORY) {
       const oldest = this.#settled.values().next().value;

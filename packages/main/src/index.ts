@@ -80,10 +80,9 @@ const agentClient = new AgentClient({
     }),
   onCapabilityRefused: (message) => relayCapabilityRefused(message, { agent: agentClient, host: hostClient }),
   // A timed-out task may still be running in the agent: replace it so it can't act later.
-  onTimeout: (taskId) => {
-    abandonTask(taskId, { host: hostClient, broker });
-    void agent.restart("The agent took too long and is restarting.");
-  },
+  onTimeout: () => void agent.restart("The agent took too long and is restarting."),
+  // A finished task keeps no open question and runs nothing more.
+  onSettled: (taskId) => abandonTask(taskId, { host: hostClient, broker }),
   onModelRequest: (message) =>
     relayModelRequest(message, { agent: agentClient, host: hostClient, budget: modelBudget, log }),
 });
@@ -148,11 +147,7 @@ const agent = new Supervisor({
     taint.reset();
     agentClient.markUp();
   },
-  onDown: (reason) => {
-    // Before markDown forgets which task it was.
-    abandonTask(agentClient.taskId(), { host: hostClient, broker });
-    agentClient.markDown(reason);
-  },
+  onDown: (reason) => agentClient.markDown(reason),
 });
 
 const host = new Supervisor({
