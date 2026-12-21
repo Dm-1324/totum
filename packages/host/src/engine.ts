@@ -203,6 +203,8 @@ export class PermissionEngine {
         "none",
       );
     }
+    // Already stopped: ask nothing.
+    if (signal.aborted) return finish(fail("stopped", "The task was stopped before this ran.", "Don't continue the task."), "none");
     let approver: "user" | "grant" = "grant";
     if (!grants.has(capability.id, scope)) {
       const granted = await this.askGrant(capability, tier, scope, call, ask);

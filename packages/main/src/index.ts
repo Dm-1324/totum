@@ -37,6 +37,8 @@ import { HostClient } from "./host-client.js";
 import { IslandController, REST_SIZE } from "./island-window.js";
 import { PermissionBroker } from "./permissions.js";
 import {
+  abandonTask,
+  trustFor,
   handleAskShown,
   handleAuditList,
   handleIslandSize,
@@ -78,7 +80,10 @@ const agentClient = new AgentClient({
     }),
   onCapabilityRefused: (message) => relayCapabilityRefused(message, { agent: agentClient, host: hostClient }),
   // A timed-out task may still be running in the agent: replace it so it can't act later.
-  onTimeout: () => void agent.restart("The agent took too long and is restarting."),
+  onTimeout: (taskId) => {
+    abandonTask(taskId, { host: hostClient, broker });
+    void agent.restart("The agent took too long and is restarting.");
+  },
   onModelRequest: (message) =>
     relayModelRequest(message, { agent: agentClient, host: hostClient, budget: modelBudget, log }),
 });
@@ -143,7 +148,11 @@ const agent = new Supervisor({
     taint.reset();
     agentClient.markUp();
   },
-  onDown: (reason) => agentClient.markDown(reason),
+  onDown: (reason) => {
+    // Before markDown forgets which task it was.
+    abandonTask(agentClient.taskId(), { host: hostClient, broker });
+    agentClient.markDown(reason);
+  },
 });
 
 const host = new Supervisor({
@@ -178,6 +187,7 @@ function showIsland(): void {
     cursor: () => screen.getCursorScreenPoint(),
     displayNearest: (point) => screen.getDisplayNearestPoint(point),
     visible: () => !fullscreen || summoned || broker.openCount > 0,
+    onShown: () => broker.shownAll(),
   });
   controller.start();
   // The hidden agent window doesn't count: closing the island quits the app.
@@ -245,15 +255,15 @@ ipcMain.handle(TASK_STOP, (event, raw: unknown) => handleTaskStop(senderInfo(eve
 
 const uiDeps: UiDeps = { trusted: () => island?.trusted, broker, host: hostClient, log };
 ipcMain.handle(PERMISSION_ANSWER, (event, raw: unknown) => handlePermissionAnswer(senderInfo(event), raw, uiDeps));
-/** The Log and Grants are readable from either window; the other requests only from the island. */
-const viewDeps = (event: IpcMainInvokeEvent): UiDeps => ({
+/** The Log and Grants are readable from either window (trustFor); everything else only from the island. */
+const viewDeps = (event: IpcMainInvokeEvent, channel: string): UiDeps => ({
   ...uiDeps,
-  trusted: () => (event.sender.id === logView?.trusted.webContentsId ? logView.trusted : island?.trusted),
+  trusted: () => trustFor(channel, event.sender.id, island?.trusted, logView?.trusted),
 });
-ipcMain.handle(AUDIT_LIST, (event, raw: unknown) => handleAuditList(senderInfo(event), raw, viewDeps(event)));
-ipcMain.handle(AUDIT_UNDO, (event, raw: unknown) => handleAuditUndo(senderInfo(event), raw, viewDeps(event)));
-ipcMain.handle(GRANTS_LIST, (event, raw: unknown) => handleGrantsList(senderInfo(event), raw, viewDeps(event)));
-ipcMain.handle(GRANTS_REVOKE, (event, raw: unknown) => handleGrantsRevoke(senderInfo(event), raw, viewDeps(event)));
+ipcMain.handle(AUDIT_LIST, (event, raw: unknown) => handleAuditList(senderInfo(event), raw, viewDeps(event, AUDIT_LIST)));
+ipcMain.handle(AUDIT_UNDO, (event, raw: unknown) => handleAuditUndo(senderInfo(event), raw, viewDeps(event, AUDIT_UNDO)));
+ipcMain.handle(GRANTS_LIST, (event, raw: unknown) => handleGrantsList(senderInfo(event), raw, viewDeps(event, GRANTS_LIST)));
+ipcMain.handle(GRANTS_REVOKE, (event, raw: unknown) => handleGrantsRevoke(senderInfo(event), raw, viewDeps(event, GRANTS_REVOKE)));
 
 void app.whenReady().then(() => {
   // Windows shows notifications (reminders) only for an app with an id; in dev, the Electron binary's path.

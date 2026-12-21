@@ -117,6 +117,11 @@ export class PermissionBroker {
     if (open) open.openedAt = Math.max(open.openedAt, this.#now());
   }
 
+  /** The window just came on screen: the too-soon guard of every open question starts now. */
+  shownAll(): void {
+    for (const id of this.#open.keys()) this.shown(id);
+  }
+
   /** The user pressed Stop: refuse this task's open questions and any still coming. */
   stopTask(taskId: string): void {
     this.#stopped.add(taskId);

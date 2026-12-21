@@ -44,6 +44,8 @@ export interface IslandDeps {
   displayNearest: (point: Point) => Display;
   /** False hides the island (a full-screen app, with nothing to ask). */
   visible?: () => boolean;
+  /** The hidden island came back on screen. */
+  onShown?: () => void;
 }
 
 /** The window's bounds for a pill of `size` on `display`. */
@@ -123,7 +125,10 @@ export class IslandController {
     if (hide !== this.#hidden) {
       this.#hidden = hide;
       if (hide) window.hide();
-      else window.showInactive();
+      else {
+        window.showInactive();
+        this.#deps.onShown?.();
+      }
     }
     const point = cursor();
     const display = displayNearest(point);

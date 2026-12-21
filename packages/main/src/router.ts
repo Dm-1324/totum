@@ -5,6 +5,10 @@ import {
   type AgentCapabilityRequest,
   type AgentModelRequest,
   AskShownRequest,
+  AUDIT_LIST,
+  AUDIT_UNDO,
+  GRANTS_LIST,
+  GRANTS_REVOKE,
   capabilityLabel,
   type IslandReply,
   type IslandSize,
@@ -180,6 +184,19 @@ export function relayCapabilityRefused(
   });
 }
 
+/** What the Log window may ask for: read, undo and revoke. Never chat or an approval. */
+const LOG_CHANNELS: ReadonlySet<string> = new Set([AUDIT_LIST, AUDIT_UNDO, GRANTS_LIST, GRANTS_REVOKE]);
+
+/** The window a request on `channel` from `senderId` is checked against. */
+export function trustFor(
+  channel: string,
+  senderId: number,
+  island: TrustedRenderer | undefined,
+  logView: TrustedRenderer | undefined,
+): TrustedRenderer | undefined {
+  return LOG_CHANNELS.has(channel) && senderId === logView?.webContentsId ? logView : island;
+}
+
 export interface UiDeps {
   trusted: () => TrustedRenderer | undefined;
   broker: Pick<PermissionBroker, "answer">;
@@ -266,6 +283,17 @@ export async function handleGrantsRevoke(sender: SenderInfo, raw: unknown, deps:
   return answer.ok ? { ok: true } : answer;
 }
 
+/** A task nothing is waiting for any more: host runs no more of it and its questions are refused. */
+export function abandonTask(
+  taskId: string | undefined,
+  deps: { host: Pick<HostClient, "stopTask">; broker: Pick<PermissionBroker, "stopTask"> },
+): void {
+  if (taskId === undefined) return;
+  // Host first: the refusals must not be followed by anything running.
+  deps.host.stopTask(taskId);
+  deps.broker.stopTask(taskId);
+}
+
 export interface IslandDeps {
   trusted: () => TrustedRenderer | undefined;
   broker: Pick<PermissionBroker, "shown" | "stopTask">;
@@ -309,8 +337,6 @@ export const handleTaskStop = (sender: SenderInfo, raw: unknown, deps: IslandDep
   island("task.stop", sender, raw, TaskStopRequest, deps, () => {
     const taskId = deps.agent.taskId();
     if (taskId === undefined) return;
-    // Host first: the refusals below must not be followed by anything running.
-    deps.host.stopTask(taskId);
-    deps.broker.stopTask(taskId);
+    abandonTask(taskId, deps);
     deps.restartAgent("Stopped. Totum started a new conversation.");
   });

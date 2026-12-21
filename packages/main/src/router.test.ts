@@ -1,7 +1,10 @@
+import * as shared from "@totum/shared";
 import type { HostQuery, Log } from "@totum/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { QueryOutcome } from "./host-client.js";
 import {
+  abandonTask,
+  trustFor,
   handleAskShown,
   handleAuditList,
   handleIslandSize,
@@ -279,5 +282,51 @@ describe("island requests", () => {
     d.agent = { taskId: () => undefined };
     handleTaskStop(OURS, {}, d);
     expect(calls).toEqual([]);
+  });
+});
+
+describe("window trust", () => {
+  const logView: TrustedRenderer = { webContentsId: 9, url: TRUSTED.url };
+  const fromLog: SenderInfo = { webContentsId: 9, isMainFrame: true, url: `${TRUSTED.url}#log` };
+
+  it("lets the Log window read, undo and revoke, and nothing else", () => {
+    for (const channel of [shared.AUDIT_LIST, shared.AUDIT_UNDO, shared.GRANTS_LIST, shared.GRANTS_REVOKE]) {
+      expect(trustFor(channel, 9, TRUSTED, logView)).toBe(logView);
+      expect(trustFor(channel, 1, TRUSTED, logView)).toBe(TRUSTED);
+    }
+    for (const channel of [
+      shared.PERMISSION_ANSWER,
+      shared.PERMISSION_SHOWN,
+      shared.CHAT_SEND,
+      shared.CHAT_RESET,
+      shared.TASK_STOP,
+      shared.ISLAND_SIZE,
+      shared.LOG_OPEN,
+    ]) {
+      expect(trustFor(channel, 9, TRUSTED, logView)).toBe(TRUSTED);
+    }
+  });
+
+  it("refuses an approval sent by the Log window", () => {
+    const { d, answers } = deps();
+    d.trusted = () => trustFor(shared.PERMISSION_ANSWER, 9, TRUSTED, logView);
+    expect(handlePermissionAnswer(fromLog, { id: askId, decision: { decision: "approve" } }, d)).toMatchObject({
+      ok: false,
+      code: "untrusted_sender",
+    });
+    expect(answers).toEqual([]);
+  });
+});
+
+describe("abandonTask", () => {
+  it("stops host and refuses the task's questions; nothing to do without a task", () => {
+    const calls: string[] = [];
+    const to = {
+      host: { stopTask: (t: string) => (calls.push(`host ${t}`), true) },
+      broker: { stopTask: (t: string) => void calls.push(`asks ${t}`) },
+    };
+    abandonTask(undefined, to);
+    abandonTask("task-3", to);
+    expect(calls).toEqual(["host task-3", "asks task-3"]);
   });
 });

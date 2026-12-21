@@ -123,6 +123,10 @@ export class HostHandler {
         this.#task(message.taskId).abort();
         return;
       case "model.request":
+        if (this.#tasks.get(message.taskId)?.signal.aborted) {
+          post({ type: "model.result", id: message.id, result: { ok: false, code: "stopped", message: "The task was stopped." } });
+          return;
+        }
         void this.#complete(message.taskId, message.request).then((result) =>
           post({ type: "model.result", id: message.id, result }),
         );

@@ -6,7 +6,7 @@ const main: Display = { id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1040
 const second: Display = { id: 2, workArea: { x: 1920, y: 0, width: 1280, height: 984 } };
 
 function setup(visible: () => boolean = () => true) {
-  const shown: boolean[] = [];
+  const shown: Array<boolean | string> = [];
   let cursor: Point = { x: 100, y: 900 };
   const bounds: Rect[] = [];
   const ignored: boolean[] = [];
@@ -23,6 +23,7 @@ function setup(visible: () => boolean = () => true) {
     cursor: () => cursor,
     displayNearest: (p) => (p.x >= 1920 ? second : main),
     visible,
+    onShown: () => shown.push("onShown"),
   });
   controller.start();
   const move = (p: Point) => {
@@ -80,7 +81,7 @@ describe("island window", () => {
     controller.tick();
     visible = true;
     controller.tick();
-    expect(shown).toEqual([false, true]);
+    expect(shown).toEqual([false, true, "onShown"]);
   });
 
   it("turns the eyes toward a near cursor and rests them when it leaves", () => {

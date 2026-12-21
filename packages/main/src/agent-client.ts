@@ -38,7 +38,7 @@ export interface AgentClientOptions {
    * A request timed out. The agent may still be running that task; main restarts
    * it so a stale run can't act under the next message's task id.
    */
-  onTimeout?: () => void;
+  onTimeout?: (taskId: string) => void;
   /** The agent asked the model something; main relays it to host (router.ts). */
   onModelRequest?: (message: AgentModelRequest) => void;
 }
@@ -170,7 +170,7 @@ export class AgentClient {
       this.#log("warn", "main: agent request timed out", { id, timeoutMs: this.#timeoutMs });
       const seconds = Math.round(this.#timeoutMs / 1000);
       pending.reject(new AgentRequestError("agent_timeout", `The agent didn't answer within ${seconds} seconds.`));
-      this.#onTimeout?.();
+      this.#onTimeout?.(id);
     }, this.#timeoutMs);
   }
 

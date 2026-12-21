@@ -217,6 +217,16 @@ describe("host handler: stop", () => {
     expect(posted[1]).toMatchObject({ result: { ok: true } });
   });
 
+  it("asks nothing and calls no model once stopped", async () => {
+    const { handler, posted } = setup();
+    handler.handle({ type: "task.stop", taskId: "task-1" });
+    handler.handle(request(1, "test.danger", {}));
+    handler.handle({ type: "model.request", id: id(2), taskId: "task-1", request: { messages: [{ role: "user", content: "x" }], tools: [] } });
+    await settle();
+    expect(posted.filter((m) => m.type === "permission.ask")).toEqual([]);
+    expect(posted.map((m) => ("result" in m && !m.result.ok ? m.result.code : "?"))).toEqual(["stopped", "stopped"]);
+  });
+
   it("does not run a call approved after the stop", async () => {
     const { handler, posted, grants, db } = setup();
     db.prepare("insert into test_notes (text) values ('keep')").run();
