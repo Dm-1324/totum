@@ -71,6 +71,12 @@ describe("Conversation: the three-step task", () => {
     expect(await conversation.run("battery, notepad")).toBe("Battery 100% hai, Notepad khul gaya.\n\nNot done: system.status (not_granted).");
   });
 
+  it("never says Done for an empty reply when nothing ran", async () => {
+    expect(await setup([text("")]).conversation.run("open notepad")).toMatch(/nothing was done/);
+    const { conversation } = setup([calls(call("app_open", { name: "notepad" })), text("")]);
+    expect(await conversation.run("open notepad")).toBe("Done. (app.open: done)");
+  });
+
   it("sends failures back with code, message and hint", async () => {
     const { conversation, requests } = setup([calls(call("app_open", { name: "zzz" })), text("I couldn't find that app.")], {
       "app.open": { ok: false, code: "app_not_found", message: "No app called zzz.", hint: "Ask the user for the exact name.", untrusted: false },

@@ -54,10 +54,10 @@ if (modelConfig) {
   const provider = new OpenAiCompatibleProvider(modelConfig);
   model = { provider, label: provider.label };
   log("info", "host: model configured", provider.label);
-  // Load it now so the user's first request doesn't wait for a cold start.
-  void provider.warmUp().then((result) =>
-    log(result.ok ? "info" : "warn", "host: model warm-up", result.ok ? { ok: true } : { code: result.code }),
-  );
+  // A local model loads now, so the first request doesn't wait for a cold start. Remote: does nothing.
+  void provider.warmUp().then((result) => {
+    if (result) log(result.ok ? "info" : "warn", "host: model warm-up", result.ok ? { ok: true } : { code: result.code });
+  });
 } else {
   model = { provider: unconfiguredProvider, label: { host: "none", model: "none" } };
   log("warn", "host: no model configured (TOTUM_MODEL_BASE_URL, TOTUM_MODEL)");

@@ -68,6 +68,7 @@ export const ModelErrorCode = z.enum([
   "model_unreachable",
   "model_timeout",
   "model_error",
+  "model_rate_limited",
   "model_bad_reply",
   "no_task",
   "model_call_limit",

@@ -5,11 +5,13 @@ import {
   modelConfigFromEnv,
   OpenAiCompatibleProvider,
   parseCompletion,
+  rateLimitWait,
   stripThinking,
   unconfiguredProvider,
 } from "./openai-compatible.js";
 
 const config = { baseUrl: "http://localhost:11434/v1", model: "llama3.2:3b" };
+const remote = { baseUrl: "https://integrate.api.nvidia.com/v1", model: "nvidia/nemotron", key: "k" };
 const request: ModelRequest = {
   messages: [
     { role: "system", content: "You are Totum." },
@@ -53,7 +55,7 @@ describe("modelConfigFromEnv", () => {
 });
 
 describe("OpenAiCompatibleProvider", () => {
-  it("posts OpenAI-shaped messages and tools with thinking off and keep_alive", async () => {
+  it("posts OpenAI-shaped messages and tools (local: thinking off, keep_alive)", async () => {
     const f = fakeFetch(() => json(completion({ content: "80%." })));
     const provider = new OpenAiCompatibleProvider(config, { fetch: f.fetch });
     await provider.complete(request);
@@ -137,6 +139,55 @@ describe("OpenAiCompatibleProvider", () => {
     expect(f.body()).toMatchObject({ max_tokens: 1, keep_alive: "30m" });
   });
 
+  it("sends a remote provider no local-only fields and no warm-up", async () => {
+    const f = fakeFetch(() => json(completion({ content: "ok" })));
+    const provider = new OpenAiCompatibleProvider(remote, { fetch: f.fetch });
+    expect(await provider.warmUp()).toBeUndefined();
+    expect(f.calls).toHaveLength(0);
+    await provider.complete(request);
+    // NIM answers HTTP 400 to fields it doesn't know; this one turns its reasoning off.
+    expect(Object.keys(f.body()).sort()).toEqual(["chat_template_kwargs", "messages", "model", "stream", "tools"]);
+    expect(f.body()["chat_template_kwargs"]).toEqual({ enable_thinking: false });
+    await new OpenAiCompatibleProvider({ ...remote, baseUrl: "https://other.example/v1" }, { fetch: f.fetch }).complete(request);
+    expect(Object.keys(f.body(1)).sort()).toEqual(["messages", "model", "stream", "tools"]);
+  });
+
+  it("waits and retries once after HTTP 429", async () => {
+    const replies = [new Response("slow down", { status: 429, headers: { "retry-after": "7" } }), json(completion({ content: "80%." }))];
+    const f = fakeFetch(() => replies.shift()!);
+    const waits: number[] = [];
+    const provider = new OpenAiCompatibleProvider(remote, { fetch: f.fetch, wait: async (ms) => void waits.push(ms) });
+    expect(await provider.complete(request)).toMatchObject({ ok: true, reply: { text: "80%." } });
+    expect(waits).toEqual([7_000]);
+    expect(f.body(1)).toEqual(f.body(0));
+  });
+
+  it("tells the user after a second 429 and doesn't try a third time", async () => {
+    const f = fakeFetch(() => new Response("", { status: 429 }));
+    const provider = new OpenAiCompatibleProvider(remote, { fetch: f.fetch, wait: async () => {} });
+    expect(await provider.complete(request)).toMatchObject({
+      ok: false,
+      code: "model_rate_limited",
+      message: expect.stringContaining("Wait a minute"),
+    });
+    expect(f.calls).toHaveLength(2);
+  });
+
+  it("keeps the wait for a retry inside the call's own timeout", async () => {
+    let calls = 0;
+    const provider = new OpenAiCompatibleProvider(remote, {
+      timeoutMs: 20,
+      wait: () => new Promise(() => {}),
+      fetch: async (_url, init) => {
+        calls++;
+        init.signal?.throwIfAborted();
+        return new Response("", { status: 429 });
+      },
+    });
+    expect(await provider.complete(request)).toMatchObject({ ok: false, code: "model_timeout" });
+    expect(calls).toBe(2);
+  });
+
   it("labels itself by host and model, never the key", () => {
     expect(new OpenAiCompatibleProvider({ ...config, key: "sk" }).label).toEqual({ host: "localhost:11434", model: "llama3.2:3b" });
   });
@@ -145,6 +196,25 @@ describe("OpenAiCompatibleProvider", () => {
 describe("parseCompletion", () => {
   it("strips a think block from the reply", () => {
     expect(parseCompletion(completion({ content: "<think>user wants battery</think>\n80%." }))).toMatchObject({ text: "80%." });
+  });
+
+  it("drops reasoning sent beside the reply or a tool call", () => {
+    const tool_calls = [{ id: "c", function: { name: "system_status", arguments: "{}" } }];
+    const reply = parseCompletion(completion({ content: null, reasoning_content: "SECRET plan", reasoning: "SECRET", tool_calls }));
+    expect(reply).toMatchObject({ text: "", toolCalls: [{ name: "system_status", arguments: "{}" }] });
+    expect(JSON.stringify(reply)).not.toContain("SECRET");
+  });
+
+  it("strips reasoning in front of tool arguments but keeps the user's own text", () => {
+    const args = (text: string) => completion({ tool_calls: [{ id: "c", function: { name: "reminder_set", arguments: text } }] });
+    expect(parseCompletion(args('<think>2 min</think>{"inMinutes":2}'))).toMatchObject({ toolCalls: [{ arguments: '{"inMinutes":2}' }] });
+    const own = '{"text":"<think>x</think>"}';
+    expect(parseCompletion(args(own))).toMatchObject({ toolCalls: [{ arguments: own }] });
+  });
+
+  it("rejects a reply cut off while still reasoning, so it can't read as done", () => {
+    const choice = { finish_reason: "length", message: { content: null, reasoning_content: "User asks" } };
+    expect(parseCompletion({ choices: [choice] })).toBe("cut off before an answer");
   });
 
   it("accepts arguments sent as an object and fills a missing call id", () => {
@@ -164,6 +234,19 @@ describe("stripThinking", () => {
     expect(stripThinking("<think>a</think>b")).toBe("b");
     expect(stripThinking("<think>still thinking")).toBe("");
     expect(stripThinking("no thinking")).toBe("no thinking");
+  });
+
+  it("removes a block with only its closing tag, and a late unclosed one", () => {
+    expect(stripThinking("user wants battery</think>\n80%.")).toBe("80%.");
+    expect(stripThinking("80%. <think>should I add")).toBe("80%.");
+  });
+});
+
+describe("rateLimitWait", () => {
+  it("follows Retry-After up to 30 s, else waits 10 s", () => {
+    expect(rateLimitWait("3")).toBe(3_000);
+    expect(rateLimitWait("600")).toBe(30_000);
+    for (const unusable of [null, "", "soon", "-1"]) expect(rateLimitWait(unusable)).toBe(10_000);
   });
 });
 

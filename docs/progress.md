@@ -8,10 +8,18 @@ The handoff note between Claude Code sessions. Read it first; update it last
 - Milestones 1-3 closed. **M3 closed 2026-12-20** (plan `docs/plans/m3.md`, ADR 0008):
   in `pnpm dev` on local Ollama `llama3.2:3b`, "battery kitna hai, notepad khol do, aur 2 minute
   ka timer lagao" ran `system.status`, `app.open`, `reminder.set` in 3 of 3 runs (5-16 s each),
-  and every reminder fired. Last full run: 659 tests green (shared 126, host 240, agent 51,
-  ui 65, main 177); typecheck and lint clean. Boundary review: all issues fixed (2 passes,
+  and every reminder fired. Last full run (2026-12-21): 673 tests green (shared 126, host 249,
+  agent 52, ui 65, main 181); typecheck and lint clean. Boundary review: all issues fixed (2 passes,
   ADR 0009: honest tier-1 undo, `tierOf`, app.open asks every time for risky entries).
-- Model: host's OpenAI-compatible provider (plain fetch), env `TOTUM_MODEL_BASE_URL`,
+- **Model since 2026-12-21: NVIDIA NIM** (`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`), not
+  Ollama. The free tier is for testing and NVIDIA may use prompts: **no real personal data until
+  a paid provider**. Reasoning is off for NIM (4/4 tasks in ~2 s; on: 4/7 in 19-55 s) and any
+  that still comes never leaves host. 429: one wait and retry, then the user is told.
+- **Host crash fixed 2026-12-21:** `readLnkHints` decoded an odd number of UTF-16 bytes at an odd
+  address, which corrupts memory in Electron's Node only (plain Node is fine), so host died while
+  indexing the Start menu. `host-stall.process.test.ts` runs the built host to guard it. The
+  2026-12-20 symptom was a hang; only crashes were reproduced (see Known issues).
+- Model calls: host's OpenAI-compatible provider (plain fetch), env `TOTUM_MODEL_BASE_URL`,
   `TOTUM_MODEL`, `TOTUM_MODEL_KEY`. Calls go agent -> main -> host; main stamps the task id,
   caps 12 per task; host audits each call (`model.complete`, token counts, never messages).
   The agent has no network (`connect-src 'none'` for good).
@@ -25,8 +33,9 @@ The handoff note between Claude Code sessions. Read it first; update it last
 
 ## Next
 
-1. Milestone 4 (island) per `docs/build-plan.md`; start with `/milestone 4`.
-2. The manual M2 check (`docs/plans/m2-manual-check.md`) was never run by Claude: do it once.
+1. MVP day (`docs/plans/mvp-day.md`): Session A is done in code. In `pnpm dev`, run the manual M2
+   check (`docs/plans/m2-manual-check.md`, never run by Claude) and the Hinglish task on NIM.
+2. Then Session B: milestone 4 (island), `/milestone 4`.
 
 ## Done
 
@@ -44,11 +53,14 @@ The handoff note between Claude Code sessions. Read it first; update it last
 
 ## Known issues and notes for later
 
+- Main restarts a host that exits, but nothing notices a host that hangs (requests just time
+  out). A ping from main would catch it. If host stops answering again, note whether the console
+  says "host exited unexpectedly".
 - **Milestone 9 (hardening):** DPAPI storage for `TOTUM_MODEL_KEY` (env for now); full `.lnk`
   parser for app.open risk (now a list, ADR 0009); volume undo via Core Audio; denied grants
   match the exact scope only (ADR 0005); `test.danger` approval text can understate what runs;
   undo tokens skip redaction; rejected approvals have no same-action memory.
-- Small model limits (llama3.2:3b): replies sometimes switch Hinglish to Devanagari; it once
+- Seen with the old local model (llama3.2:3b): replies sometimes switch Hinglish to Devanagari; it once
   claimed a refused step (now caught by "Not done"). Clock-time reminders ("at 5 pm") rely on
   the model counting minutes; `reminder.set` takes minutes only (two time fields confused it).
 - `media.control` uses SendKeys with VK codes (verified volume up/down here); no live run of

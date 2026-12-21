@@ -115,7 +115,7 @@ export class ModelBudget {
 /**
  * agent -> host. Like a capability call: only while answering a user message,
  * stamped with its task id. The agent's request timeout is held while the
- * model works (a cold start takes ~30 s).
+ * model works (up to 90 s, a rate-limit wait included).
  */
 export function relayModelRequest(
   message: AgentModelRequest,

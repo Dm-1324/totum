@@ -87,7 +87,8 @@ export class Conversation {
       }
       const { text, toolCalls } = result.reply;
       if (toolCalls.length === 0) {
-        const reply = text || summary("Done.", done);
+        // An empty reply with nothing run is not "Done."
+        const reply = text || (done.length > 0 ? summary("Done.", done) : "The model gave no answer, and nothing was done. Try again.");
         return finish(failed.length === 0 ? reply : `${reply}\n\nNot done: ${failed.join(", ")}.`);
       }
 
