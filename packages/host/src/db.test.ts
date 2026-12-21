@@ -25,6 +25,23 @@ describe("openDb", () => {
     again.close();
   });
 
+  it("marks the undo rows an older version wrote", () => {
+    const file = join(dir, "totum.db");
+    const old = openDb(file);
+    old.exec("alter table audit drop column undo_of");
+    old.exec("pragma user_version = 2");
+    const insert = old.prepare(
+      "insert into audit (time, task_id, capability, input, outcome, approver) values ('t','task','test.note',?,'ok','user')",
+    );
+    for (const input of ['{"text":"a"}', '{"undoOf":1}', '{"text":"x","undoOf":1}', "not json"]) insert.run(input);
+    old.close();
+
+    const db = openDb(file);
+    const rows = db.prepare("select undo_of from audit order by id").all();
+    expect(rows.map((r) => r["undo_of"])).toEqual([null, 1, null, null]);
+    db.close();
+  });
+
   it("refuses a database written by a newer Totum", () => {
     const file = join(dir, "totum.db");
     const db = openDb(file);

@@ -20,6 +20,7 @@ function entry(overrides: Partial<AuditEntry> = {}): AuditEntry {
     untrusted: false,
     undoable: false,
     undone: false,
+    undoOf: null,
     ...overrides,
   };
 }
@@ -37,6 +38,14 @@ function setup(entries: AuditEntry[], overrides: Partial<Pick<TotumApi, "listAud
 const rows = () => screen.getAllByRole("row").slice(1);
 
 describe("LogPanel", () => {
+  it("says which rows are undos, and of what", async () => {
+    setup([entry({ id: 5, capability: "test.note", approver: "user", undoOf: 2 }), entry({ id: 2, capability: "test.note" })]);
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(rows()[0]!.textContent).toContain("test.note · Undo of #2");
+    expect(rows()[1]!.textContent).toContain("#2");
+    expect(rows()[1]!.textContent).not.toContain("Undo of");
+  });
+
   it("shows every call: capability, scope, outcome and approver", async () => {
     setup([
       entry({ id: 3, capability: "test.danger", tier: 2, outcome: "rejected", approver: "none" }),

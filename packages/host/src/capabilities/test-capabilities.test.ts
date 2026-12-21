@@ -148,7 +148,7 @@ describe("test.note", () => {
     expect(await f.engine.undo(entryId)).toEqual({ ok: true, output: null, untrusted: false });
     expect(count(f, "test_notes")).toBe(0);
     const [undoRow, original] = f.audit.list();
-    expect(undoRow).toMatchObject({ capability: "test.note", input: `{"undoOf":${entryId}}`, outcome: "ok", approver: "user" });
+    expect(undoRow).toMatchObject({ capability: "test.note", input: `{"undoOf":${entryId}}`, outcome: "ok", approver: "user", undoOf: entryId });
     expect(original).toMatchObject({ id: entryId, undone: true, undoable: false });
   });
 

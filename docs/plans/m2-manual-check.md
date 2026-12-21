@@ -8,7 +8,7 @@ undoable), `test.danger` (tier 2, clears notes), `test.send` (tier 3).
 1. **Tier 0 / grant ask.** `/call test.echo {"text":"hi"}`.
    Expect either a grant dialog ("Allow test.echo?", "Don't allow" focused) or, if
    already granted, the reply `test.echo: ok, untrusted output (shown as data)`.
-   Choose "Allow (this task)". Expect the reply, then a Log entry.
+   Choose "Allow (this session)". Expect the reply, then a Log entry.
 2. **Tier 1 + undo.** `/call test.note {"text":"buy milk"}`.
    Expect a grant ask (taint from step 1 means it may ask even if granted:
    that's the known taint behaviour). Allow. Expect `{ "noteId": 1 }`.

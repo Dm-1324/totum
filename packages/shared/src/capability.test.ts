@@ -14,6 +14,7 @@ const entry = {
   untrusted: false,
   undoable: false,
   undone: false,
+  undoOf: null,
 };
 
 describe("Tier", () => {

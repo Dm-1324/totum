@@ -341,6 +341,7 @@ export class PermissionEngine {
       tier: capability.tier,
       scope: entry.scope,
       input: { undoOf: entryId },
+      undoOf: entryId,
     });
     let result: Result<null>;
     try {

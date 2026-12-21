@@ -112,6 +112,8 @@ export const AuditEntry = z
     untrusted: z.boolean(),
     undoable: z.boolean(),
     undone: z.boolean(),
+    /** Set on the row an undo writes: the entry it reversed (or tried to). */
+    undoOf: z.number().int().positive().nullable(),
   })
   .strict();
 export type AuditEntry = z.infer<typeof AuditEntry>;

@@ -30,6 +30,7 @@ describe("AuditLog", () => {
         untrusted: false,
         undoable: false,
         undone: false,
+        undoOf: null,
       },
     ]);
 

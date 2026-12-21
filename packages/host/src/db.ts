@@ -39,6 +39,10 @@ const MIGRATIONS: readonly string[] = [
      created text not null,
      status text not null default 'pending'
    );`,
+  // Milestone 4: the log says which rows are undos. Older undo rows stored only {"undoOf":n} as input.
+  `alter table audit add column undo_of integer;
+   update audit set undo_of = json_extract(input, '$.undoOf')
+     where json_valid(input) and input = '{"undoOf":' || json_extract(input, '$.undoOf') || '}';`,
 ];
 
 /** Opens (or creates) the database at `path` and brings its schema up to date. `:memory:` for tests. */

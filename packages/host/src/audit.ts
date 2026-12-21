@@ -17,6 +17,8 @@ export interface AuditStart {
   scope: Scope | null;
   /** Already redacted by the capability. */
   input: unknown;
+  /** The entry this row reverses, for an undo. */
+  undoOf?: number;
 }
 
 export interface AuditFinish {
@@ -99,8 +101,8 @@ export class AuditLog {
   private insert(start: AuditStart, finish: AuditFinish): number {
     const result = this.db
       .prepare(
-        `insert into audit (time, task_id, capability, tier, scope, input, outcome, approver, untrusted, undo_token)
-         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `insert into audit (time, task_id, capability, tier, scope, input, outcome, approver, untrusted, undo_token, undo_of)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         this.now().toISOString(),
@@ -113,6 +115,7 @@ export class AuditLog {
         finish.approver,
         finish.untrusted ? 1 : 0,
         finish.undo === undefined ? null : JSON.stringify(finish.undo),
+        start.undoOf ?? null,
       );
     return Number(result.lastInsertRowid);
   }
@@ -142,6 +145,7 @@ function toEntry(row: Record<string, unknown>): StoredAuditEntry | undefined {
     untrusted: row["untrusted"] === 1,
     undoable: typeof row["undo_token"] === "string" && row["undone"] === 0,
     undone: row["undone"] === 1,
+    undoOf: row["undo_of"] ?? null,
   });
   if (!parsed.success) return undefined;
   const token = row["undo_token"] === null ? undefined : (parseJson(row["undo_token"]) as UndoToken | undefined);

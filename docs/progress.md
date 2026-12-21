@@ -33,9 +33,9 @@ The handoff note between Claude Code sessions. Read it first; update it last
 
 ## Next
 
-1. MVP day (`docs/plans/mvp-day.md`): Session A is done in code. In `pnpm dev`, run the manual M2
-   check (`docs/plans/m2-manual-check.md`, never run by Claude) and the Hinglish task on NIM.
-2. Then Session B: milestone 4 (island), `/milestone 4`.
+1. MVP day (`docs/plans/mvp-day.md`): Session A done; the manual M2 check passed on
+   2026-12-22, all 8 steps (Claude ran it on screen).
+2. Session B: milestone 4 (island), plan `docs/plans/m4.md`, in progress.
 
 ## Done
 

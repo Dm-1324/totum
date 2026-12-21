@@ -72,8 +72,13 @@ export function LogPanel({ api }: { api: Pick<TotumApi, "listAudit" | "undo"> })
           <tbody>
             {entries.map((entry) => (
               <tr key={entry.id} className={entry.outcome === "ok" ? undefined : "row-failed"}>
-                <td>{timeLabel(entry.time)}</td>
-                <td>{entry.capability}</td>
+                <td>
+                  <span className="muted">#{entry.id}</span> {timeLabel(entry.time)}
+                </td>
+                <td>
+                  {entry.capability}
+                  {entry.undoOf !== null && <span className="muted"> · Undo of #{entry.undoOf}</span>}
+                </td>
                 <td className="cell-scope">{entry.scope ? scopeLabel(entry.scope) : "—"}</td>
                 <td>{entry.outcome}</td>
                 <td>{APPROVERS[entry.approver]}</td>
