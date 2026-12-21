@@ -165,10 +165,10 @@ describe("chat.send only answers our window", () => {
 
   it("rejects everything before our window exists", async () => {
     const log = vi.fn<Log>();
-    const agent = { send: vi.fn(async () => "agent: hi") };
+    const agent = { sendTask: vi.fn(async () => ({ text: "agent: hi", failed: false })) };
     const reply = await handleChatSend(OURS, { text: "hi" }, { agent, log, trusted: () => undefined });
     expect(reply).toMatchObject({ ok: false, code: "untrusted_sender" });
-    expect(agent.send).not.toHaveBeenCalled();
+    expect(agent.sendTask).not.toHaveBeenCalled();
   });
 
   it("does not log the sender's URL", async () => {
