@@ -1,0 +1,86 @@
+/* Dev-only preview stage */
+.totum-preview-stage {
+  min-height: 100vh;
+  position: relative;
+  overflow: hidden;
+  background: #dce0e5;
+  font-family: var(--totum-font-sans);
+  color: #111318;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 24px 32px;
+  box-sizing: border-box;
+}
+
+.totum-preview-island-slot {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 310px;
+}
+
+.totum-preview-controls {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 820px;
+}
+
+.totum-preview-caption {
+  font-size: 13px;
+  color: #4a505a;
+  text-align: center;
+}
+
+.totum-preview-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.totum-preview-state-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  border: 1px solid #b8bec6;
+  background: #ffffff;
+  color: #111318;
+  font-family: var(--totum-font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.totum-preview-state-btn[aria-pressed="true"] {
+  border-color: #111318;
+  background: #111318;
+  color: #ffffff;
+}
+
+.totum-preview-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  font-size: 13px;
+  color: #4a505a;
+}
+
+.totum-preview-toggles label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.totum-preview-event {
+  font-family: var(--totum-font-mono);
+  font-size: 12px;
+  color: #4a505a;
+  min-height: 18px;
+}

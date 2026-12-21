@@ -1,0 +1,253 @@
+import type { PermissionDecision, UiPermissionAsk } from "@totum/shared";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
+import { lifetimeLabel, scopeLabel, tierLabel } from "../format.js";
+import { visibleText } from "../visible.js";
+import { Eyes } from "./Eyes.js";
+import { useReducedMotion } from "./useReducedMotion.js";
+import "./island.css";
+
+const UNTRUSTED_NOTE = "This step was suggested by content Totum read, not by you.";
+const HIDDEN_NOTE = "This text has hidden characters, shown as [U+…].";
+const APPROVAL_HINT = "Enter and Esc both reject. Only a click on Approve runs it.";
+const GRANT_HINT = "Enter and Esc don't allow. Only a click allows.";
+
+export interface IslandApprovalProps {
+  /** Main's id for this question. A new id is a new dialog: nothing carries over. */
+  askId: string;
+  /** Exactly what host asked. */
+  ask: UiPermissionAsk["ask"];
+  /** Why the last answer didn't go through. */
+  error?: string | undefined;
+  /** True while an answer is being sent. */
+  disabled?: boolean | undefined;
+  lookX?: number | undefined;
+  lookY?: number | undefined;
+  reducedMotion?: boolean | undefined;
+  /** Set true when rendered inside IslandPill so the pill supplies the outer shell. */
+  embedded?: boolean | undefined;
+  onDecide: (askId: string, decision: PermissionDecision) => void;
+}
+
+/**
+ * One permission question in the island (props in, callbacks out; no IPC).
+ * The refusing button has focus; Enter and Escape refuse; only a real mouse,
+ * touch or pen click can allow or approve. One answer per question.
+ */
+export function IslandApproval(props: IslandApprovalProps) {
+  // Keyed, so a replacement question can't inherit focus, scroll or a half-made click.
+  return <Question key={props.askId} {...props} />;
+}
+
+function Question({
+  askId,
+  ask,
+  error,
+  disabled = false,
+  lookX = 0,
+  lookY = 0,
+  reducedMotion,
+  embedded = false,
+  onDecide,
+}: IslandApprovalProps) {
+  const isReducedMotion = useReducedMotion(reducedMotion);
+  const refuseRef = useRef<HTMLButtonElement>(null);
+  const boxRef = useRef<HTMLPreElement>(null);
+  const answered = useRef(false);
+  /** The button a primary pointer went down on. */
+  const pressed = useRef<EventTarget | null>(null);
+  /** False while part of the action has never been on screen. */
+  const [readAll, setReadAll] = useState(true);
+  const [needsScroll, setNeedsScroll] = useState(false);
+
+  const titleId = useId();
+  const bodyId = useId();
+
+  const detail = visibleText(ask.kind === "approval" ? ask.action : ask.summary);
+  const scope = visibleText(scopeLabel(ask.scope));
+
+  const decide = useCallback(
+    (decision: PermissionDecision) => {
+      if (answered.current || disabled) return;
+      answered.current = true;
+      onDecide(askId, decision);
+    },
+    [askId, disabled, onDecide],
+  );
+
+  useEffect(() => {
+    refuseRef.current?.focus();
+  }, []);
+
+  // The answer didn't go through: the question is open again, refusal focused.
+  const wasDisabled = useRef(disabled);
+  useEffect(() => {
+    if (!disabled && (wasDisabled.current || error)) {
+      answered.current = false;
+      refuseRef.current?.focus();
+    }
+    wasDisabled.current = disabled;
+  }, [disabled, error]);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const measure = () => {
+      if (box.scrollHeight > box.clientHeight + 1) {
+        setNeedsScroll(true);
+        setReadAll(box.scrollTop + box.clientHeight >= box.scrollHeight - 2);
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
+  function onScroll() {
+    const box = boxRef.current;
+    if (box && box.scrollTop + box.clientHeight >= box.scrollHeight - 2) setReadAll(true);
+  }
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === " ") {
+        // Space may press the refusing button, never an allowing one.
+        if (event.target !== refuseRef.current) event.preventDefault();
+        return;
+      }
+      if (event.key !== "Enter" && event.key !== "Escape") return;
+      event.preventDefault();
+      // A held key must not refuse the next question too.
+      if (!event.repeat) decide({ decision: "deny" });
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key === " " && event.target !== refuseRef.current) event.preventDefault();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keyup", onKeyUp, true);
+    };
+  }, [decide]);
+
+  function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
+    // Simulated (accessibility, automation) pointers have no pointer type.
+    pressed.current = event.button === 0 && (event.pointerType as string) !== "" ? event.currentTarget : null;
+  }
+
+  /** Allowing needs a real click: pointer down and up on this button. */
+  function onAllow(event: MouseEvent<HTMLButtonElement>, decision: PermissionDecision) {
+    const real = event.detail > 0 && pressed.current === event.currentTarget;
+    pressed.current = null;
+    if (real) decide(decision);
+  }
+
+  return (
+    <div
+      className={["totum-approval", embedded ? "totum-approval-embedded" : ""].filter(Boolean).join(" ")}
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      aria-describedby={bodyId}
+      data-reduced-motion={isReducedMotion ? "true" : "false"}
+    >
+      <div className="totum-approval-head">
+        <Eyes mood="ask" lookX={lookX} lookY={lookY} reducedMotion={isReducedMotion} />
+        <h2 id={titleId} className="totum-approval-title">
+          {ask.kind === "approval" ? "Run" : "Allow"} {ask.capability}?
+        </h2>
+      </div>
+
+      <div id={bodyId}>
+        {ask.shapedByUntrusted && (
+          <p className="totum-approval-warning" role="note">
+            {UNTRUSTED_NOTE}
+          </p>
+        )}
+        <div className="totum-approval-box">
+          <pre
+            ref={boxRef}
+            className="totum-approval-action"
+            aria-label={ask.kind === "approval" ? "Action" : "What it does"}
+            onScroll={onScroll}
+          >
+            {detail.text}
+          </pre>
+          <div className="totum-approval-scope" aria-label="Scope">
+            {scope.text}
+          </div>
+        </div>
+        {(detail.hidden || scope.hidden) && <p className="totum-approval-cue">{HIDDEN_NOTE}</p>}
+        {needsScroll && (
+          <p className="totum-approval-cue">
+            {detail.text.split("\n").length} lines. {readAll ? "You've reached the end." : "Scroll to the end first."}
+          </p>
+        )}
+      </div>
+
+      <div className="totum-approval-meta">
+        <span className="totum-approval-tier" data-testid="totum-approval-tier">
+          {tierLabel(ask.tier)}
+        </span>
+        <span className="totum-approval-note">
+          {ask.shapedByUntrusted ? "Will be logged" : "Asked by you · will be logged"}
+        </span>
+      </div>
+
+      {error !== undefined && error !== "" && (
+        <p className="totum-approval-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="totum-approval-actions">
+        <button
+          ref={refuseRef}
+          type="button"
+          className="totum-approval-reject"
+          onClick={() => decide({ decision: "deny" })}
+          disabled={disabled}
+        >
+          {ask.kind === "approval" ? "Reject" : "Don't allow"}
+        </button>
+        {ask.kind === "approval" ? (
+          <button
+            type="button"
+            className="totum-approval-approve"
+            onPointerDown={onPointerDown}
+            onClick={(event) => onAllow(event, { decision: "approve" })}
+            disabled={disabled || !readAll}
+          >
+            Approve
+          </button>
+        ) : (
+          ask.lifetimes.map((lifetime) => (
+            <button
+              key={lifetime}
+              type="button"
+              className="totum-approval-approve"
+              onPointerDown={onPointerDown}
+              onClick={(event) => onAllow(event, { decision: "allow", lifetime })}
+              disabled={disabled || !readAll}
+            >
+              {lifetime === "always" ? "Always allow" : `Allow (${lifetimeLabel(lifetime).toLowerCase()})`}
+            </button>
+          ))
+        )}
+      </div>
+
+      <div className="totum-approval-hint">{ask.kind === "approval" ? APPROVAL_HINT : GRANT_HINT}</div>
+    </div>
+  );
+}
