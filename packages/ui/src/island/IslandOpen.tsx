@@ -111,7 +111,7 @@ export function IslandOpen({
   const resolvedSubtitle = subtitle ?? (busy ? "Working…" : "Ready when you are");
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== "Enter") return;
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
     event.preventDefault();
     const text = draft.trim();
     if (!text || busy) return;
@@ -236,8 +236,8 @@ export function IslandOpen({
             type="button"
             className="totum-open-mic"
             disabled
-            title="Voice coming soon"
-            aria-label="Voice coming soon"
+            title="voice soon"
+            aria-label="voice soon"
           >
             <MicIcon />
           </button>

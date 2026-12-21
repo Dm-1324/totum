@@ -27,5 +27,4 @@ export {
   type IslandOpenProps,
   type RecentItem,
 } from "./IslandOpen.js";
-export { APPROVED_FLASH_MS, IslandPreview } from "./IslandPreview.js";
 export { useReducedMotion } from "./useReducedMotion.js";

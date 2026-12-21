@@ -92,7 +92,7 @@ describe("Eyes", () => {
     const firstDelay = BLINK_MIN_MS + 0.1 * (BLINK_MAX_MS - BLINK_MIN_MS); // 4200 ms
     const secondDelay = BLINK_MIN_MS + 0.9 * (BLINK_MAX_MS - BLINK_MIN_MS); // 5800 ms
 
-    render(<Eyes mood="rest" />);
+    render(<Eyes mood="rest" reducedMotion={false} />);
     const box = screen.getByTestId("totum-eyes");
     expect(box.getAttribute("data-blinking")).toBe("false");
 
@@ -154,5 +154,14 @@ describe("Eyes", () => {
     expect(box.getAttribute("data-thinking")).toBe("false");
     expect(box.querySelector('[data-eye="left"]')!.className).not.toContain("totum-think");
     expect(box.querySelector('[data-eye="right"]')!.className).not.toContain("totum-think");
+  });
+
+  it("leaves no timer behind when unmounted", () => {
+    vi.useFakeTimers();
+    const { unmount } = render(<Eyes mood="rest" reducedMotion={false} />);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
   });
 });

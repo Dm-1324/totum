@@ -56,11 +56,11 @@ describe("IslandOpen", () => {
     expect(input.value).toBe("");
   });
 
-  it("disables the mic button with the Voice coming soon tooltip", () => {
+  it("disables the mic button with the voice soon tooltip", () => {
     render(<IslandOpen items={[]} onSend={vi.fn()} />);
-    const mic = screen.getByRole<HTMLButtonElement>("button", { name: "Voice coming soon" });
+    const mic = screen.getByRole<HTMLButtonElement>("button", { name: "voice soon" });
     expect(mic.disabled).toBe(true);
-    expect(mic.getAttribute("title")).toBe("Voice coming soon");
+    expect(mic.getAttribute("title")).toBe("voice soon");
   });
 
   it("shows Stop only when busy and calls onStop, onNewConversation and onOpenLog", () => {

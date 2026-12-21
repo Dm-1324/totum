@@ -4,6 +4,16 @@ import { IslandOpen, type RecentItem } from "./IslandOpen.js";
 import { IslandPill, type IslandState } from "./IslandPill.js";
 import "./island.css";
 
+const FAKE_ASK = {
+  kind: "approval",
+  taskId: "preview",
+  capability: "shell.run",
+  tier: 2,
+  scope: { kind: "folder", path: "C:\\Users\\you\\Projects\\shop" },
+  action: "npm run build",
+  shapedByUntrusted: false,
+} as const;
+
 const STATE_BUTTONS: ReadonlyArray<readonly [IslandState, string]> = [
   ["rest", "Resting"],
   ["open", "Open"],
@@ -176,17 +186,12 @@ export function IslandPreview() {
           {state === "ask" && (
             <IslandApproval
               embedded
-              title="Totum wants to run a command"
-              subtitle="To find out why the build fails"
-              action="npm run build"
-              scope={{ kind: "folder", path: "C:\\Users\\anupa\\Projects\\shop" }}
-              tier={2}
-              tierText="Tier 2 · can't be undone"
+              askId="preview"
+              ask={FAKE_ASK}
               lookX={look.x}
               lookY={look.y}
               reducedMotion={reducedMotionOverride}
-              onApprove={handleApprove}
-              onReject={handleReject}
+              onDecide={(_id, decision) => (decision.decision === "approve" ? handleApprove() : handleReject())}
             />
           )}
           {state === "open" && (

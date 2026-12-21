@@ -37,7 +37,9 @@ describe("IslandPreview", () => {
     render(<IslandPreview />);
 
     fireEvent.click(screen.getByRole("button", { name: "Asking you" }));
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    const approve = screen.getByRole("button", { name: "Approve" });
+    fireEvent.pointerDown(approve, { button: 0, pointerType: "mouse" });
+    fireEvent.click(approve, { detail: 1 });
     expect(screen.getByTestId("totum-pill").getAttribute("data-state")).toBe("approved");
 
     act(() => {
