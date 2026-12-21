@@ -48,6 +48,7 @@ requiredCapabilityTests({
   id: "app.open",
   tier: 1,
   input: { name: "notepad" },
+  logged: { name: "notepad", app: "Notepad" },
   // The grant names the exact target that will open.
   scope: { kind: "app", app: NOTEPAD_ID },
   make: () => [erase(appOpen(prebuilt, shared.source))],

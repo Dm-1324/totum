@@ -11,6 +11,8 @@ export interface RequiredCase {
   tier: Tier;
   input: unknown;
   scope: Scope;
+  /** What the audit log stores, when `redact` changes it. Default: `input`. */
+  logged?: unknown;
   /** The capability under test, with fake OS dependencies. */
   make: (db: Db) => AnyCapability[];
   /** Whether a successful call can be undone from the log. Default: tier 1. */
@@ -84,7 +86,7 @@ export function requiredCapabilityTests(c: RequiredCase): void {
           capability: c.id,
           tier: c.tier,
           scope: c.scope,
-          input: JSON.stringify(c.input),
+          input: JSON.stringify(c.logged ?? c.input),
           outcome: "ok",
           approver: "user",
           undoable: c.undoable ?? c.tier === 1,
