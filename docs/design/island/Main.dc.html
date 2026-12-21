@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Totum island states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes totumBlink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(0.1)}}
+.totum-blink{animation:totumBlink 5s infinite;transform-origin:center}
+@keyframes totumWave{0%,100%{transform:scaleY(0.35)}50%{transform:scaleY(1)}}
+.totum-wave{animation:totumWave 0.9s ease-in-out infinite;transform-origin:center}
+@keyframes totumDots{0%,100%{opacity:0.25}50%{opacity:1}}
+.totum-dot{animation:totumDots 1.2s ease-in-out infinite}
+@keyframes totumThink{0%,100%{transform:scaleY(1);opacity:1}50%{transform:scaleY(0.2);opacity:0.55}}
+.totum-think{animation:totumThink 1.1s ease-in-out infinite;transform-origin:center}
+.totum-think-late{animation-delay:0.28s}
+</style>
+</helmet>
+<div style="width: 1400px; height: 1100px; box-sizing: border-box; padding: 56px 64px; background: #F6F7F9; font-family: Inter, sans-serif; color: #111318; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em">Totum Island</h1>
+<p style="margin: 0; font-size: 16px; color: #4A505A">Nine states. The eyes always tell you what Totum is doing, and it only grows as big as the moment needs.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px">
+
+<div style="background: #FFFFFF; border: 1px solid #DDE1E6; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 170px; background: #E4E7EB; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box">
+<div style="height: 34px; padding: 0 16px; background: #0B0B0F; border-radius: 17px; display: flex; align-items: center; justify-content: center">
+<dc-import name="Eyes" mood="rest" scale="1" bg="transparent" hint-size="60px,28px"></dc-import>
+</div>
+</div>
+<div style="padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 15px; font-weight: 600">Resting</div>
+<div style="font-size: 13px; line-height: 1.45; color: #4A505A">Eyes half-closed, a slow blink now and then. Clicks pass through around it.</div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #DDE1E6; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 170px; background: #E4E7EB; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box">
+<div style="height: 34px; padding: 0 16px; background: #0B0B0F; border-radius: 17px; display: flex; align-items: center; justify-content: center; gap: 10px">
+<dc-import name="Eyes" mood="listen" scale="1" bg="transparent" hint-size="60px,28px"></dc-import>
+<div style="display: flex; align-items: center; gap: 3px; height: 18px" aria-hidden="true">
+<div class="totum-wave" style="width: 3px; height: 10px; border-radius: 2px; background: #7CF2D5"></div>
+<div class="totum-wave" style="width: 3px; height: 16px; border-radius: 2px; background: #7CF2D5; animation-delay: 0.15s"></div>
+<div class="totum-wave" style="width: 3px; height: 18px; border-radius: 2px; background: #7CF2D5; animation-delay: 0.3s"></div>
+<div class="totum-wave" style="width: 3px; height: 12px; border-radius: 2px; background: #7CF2D5; animation-delay: 0.45s"></div>
+<div class="totum-wave" style="width: 3px; height: 8px; border-radius: 2px; background: #7CF2D5; animation-delay: 0.6s"></div>
+</div>
+</div>
+</div>
+<div style="padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 15px; font-weight: 600">Listening</div>
+<div style="font-size: 13px; line-height: 1.45; color: #4A505A">Wide, glowing eyes and a live voice level. Called by the wake word, a click or the hotkey.</div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #DDE1E6; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 170px; background: #E4E7EB; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box">
+<div style="height: 34px; padding: 0 16px; background: #0B0B0F; border-radius: 17px; display: flex; align-items: center; justify-content: center; gap: 10px">
+<dc-import name="Eyes" mood="think" scale="1" bg="transparent" hint-size="60px,28px"></dc-import>
+</div>
+</div>
+<div style="padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 15px; font-weight: 600">Thinking</div>
+<div style="font-size: 13px; line-height: 1.45; color: #4A505A">No spinner: the eyes themselves are the loader, squeezing shut one after the other.</div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #DDE1E6; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 170px; background: #E4E7EB; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box">
+<div style="height: 34px; padding: 0 16px; background: #0B0B0F; border-radius: 17px; display: flex; align-items: center; justify-content: center; gap: 10px">
+<dc-import name="Eyes" mood="act" scale="1" bg="transparent" hint-size="60px,28px"></dc-import>
+<div style="font-size: 13px; color: #E8E8EC; white-space: nowrap">Rerunning the build</div>
+<div style="font-size: 12px; color: #8A8F98">2/4</div>
+</div>
+</div>
+<div style="padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 15px; font-weight: 600">Acting</div>
+<div style="font-size: 13px; line-height: 1.45; color: #4A505A">Widens to show the current step. Eyes look toward the words, as if reading along.</div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #DDE1E6; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 170px; background: #E4E7EB; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box">
+<div style="width: 264px; padding: 12px 14px; background: #0B0B0F; border-radius: 22px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 8px">
+<dc-import name="Eyes" mood="ask" scale="0.8" bg="transparent" hint-size="48px,22px"></dc-import>
+<div style="font-size: 13px; font-weight: 600; color: #FFFFFF">Run a command?</div>
+</div>
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #E8E8EC; background: #1C1D22; border-radius: 8px; padding: 6px 8px">npm run build</div>
+<div style="display: flex; gap: 8px">
+<button type="button" style="flex: 1; height: 28px; border-radius: 14px; border: 1px solid #5A5F69; background: #1C1D22; color: #FFFFFF; font: 600 12px Inter, sans-serif; box-shadow: 0 0 0 2px #0B0B0F, 0 0 0 4px #FFFFFF">Reject</button>
+<button type="button" style="flex: 1; height: 28px; border-radius: 14px; border: none; background: #FFC266; color: #1A1206; font: 600 12px Inter, sans-serif">Approve</button>
+</div>
+</div>
+</div>
+<div style="padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 15px; font-weight: 600">Asking you</div>
+<div style="font-size: 13px; line-height: 1.45; color: #4A505A">Amber eyes, full stop. Expands to show exactly what will run. Reject has focus.</div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #DDE1E6; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 170px; background: #E4E7EB; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box">
+<div style="height: 34px; padding: 0 16px; background: #0B0B0F; border-radius: 17px; display: flex; align-items: center; justify-content: center; gap: 10px">
+<dc-import name="Eyes" mood="done" scale="1" bg="transparent" hint-size="60px,28px"></dc-import>
+<div style="font-size: 13px; color: #E8E8EC; white-space: nowrap">Found it: a missing import</div>
+</div>
+</div>
+<div style="padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 15px; font-weight: 600">Done</div>
+<div style="font-size: 13px; line-height: 1.45; color: #4A505A">Happy closed eyes and a one-line result. Click to open the details, or it rests again.</div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #DDE1E6; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 170px; background: #E4E7EB; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box">
+<div style="height: 34px; padding: 0 16px; background: #0B0B0F; border-radius: 17px; display: flex; align-items: center; justify-content: center; gap: 10px">
+<dc-import name="Eyes" mood="muted" scale="1" bg="transparent" hint-size="60px,28px"></dc-import>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8F98" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Microphone off"><path d="M9 9v3a3 3 0 0 0 5.1 2.1"></path><path d="M15 9.3V5a3 3 0 0 0-5.9-.8"></path><path d="M19 11a7 7 0 0 1-1 3.6"></path><path d="M5 11a7 7 0 0 0 11 5.7"></path><path d="M12 18v3"></path><path d="M3 3l18 18"></path></svg>
+</div>
+</div>
+<div style="padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 15px; font-weight: 600">Muted</div>
+<div style="font-size: 13px; line-height: 1.45; color: #4A505A">Eyes closed, microphone off. Not listening, not looking, until you unmute.</div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #DDE1E6; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 170px; background: #E4E7EB; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box">
+<div style="height: 34px; padding: 0 16px; background: #0B0B0F; border-radius: 17px; display: flex; align-items: center; justify-content: center; gap: 10px">
+<dc-import name="Eyes" mood="approved" scale="1" bg="transparent" hint-size="60px,28px"></dc-import>
+</div>
+</div>
+<div style="padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 15px; font-weight: 600">Approved</div>
+<div style="font-size: 13px; line-height: 1.45; color: #4A505A">The eyes flash green for a moment after you approve, then it gets to work.</div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #DDE1E6; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 170px; background: #E4E7EB; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box">
+<div style="height: 34px; padding: 0 16px; background: #0B0B0F; border-radius: 17px; display: flex; align-items: center; justify-content: center; gap: 10px">
+<dc-import name="Eyes" mood="speak" scale="1" bg="transparent" hint-size="60px,28px"></dc-import>
+<div style="display: flex; align-items: center; gap: 3px; height: 18px" aria-hidden="true">
+<div class="totum-wave" style="width: 3px; height: 8px; border-radius: 2px; background: #FFFFFF"></div>
+<div class="totum-wave" style="width: 3px; height: 14px; border-radius: 2px; background: #FFFFFF; animation-delay: 0.2s"></div>
+<div class="totum-wave" style="width: 3px; height: 10px; border-radius: 2px; background: #FFFFFF; animation-delay: 0.4s"></div>
+</div>
+</div>
+</div>
+<div style="padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 15px; font-weight: 600">Speaking</div>
+<div style="font-size: 13px; line-height: 1.45; color: #4A505A">Talking back, with a white voice level. Then it listens for your reply without the wake word.</div>
+</div>
+</div>
+
+<div style="background: #111318; border-radius: 16px; padding: 20px 20px 22px; display: flex; flex-direction: column; gap: 10px; color: #E8E8EC">
+<div style="font-size: 15px; font-weight: 600; color: #FFFFFF">Personality rules</div>
+<div style="font-size: 13px; line-height: 1.5">Blinks every 4 to 6 seconds, never in rhythm.</div>
+<div style="font-size: 13px; line-height: 1.5">Glances at the cursor when it comes near the top of the screen.</div>
+<div style="font-size: 13px; line-height: 1.5">Reads along with the step it shows.</div>
+<div style="font-size: 13px; line-height: 1.5">Amber means it needs you; green means you said yes. Nothing else uses those colours.</div>
+<div style="font-size: 13px; line-height: 1.5">Later: a soft sound for wake, approval and done, off by default.</div>
+<div style="font-size: 13px; line-height: 1.5">Stays still over full-screen apps.</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

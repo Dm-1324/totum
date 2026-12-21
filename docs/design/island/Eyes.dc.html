@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Totum eyes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: {{boxW}}px; height: {{boxH}}px; position: relative; background: {{bg}}; border-radius: {{boxR}}px; font-family: Inter, sans-serif; color: #FFFFFF" aria-hidden="true">
+<div style="position: absolute; left: 0; top: 0; width: 60px; height: 28px; transform: scale({{scale}}); transform-origin: 0 0; display: flex; align-items: center; justify-content: center; gap: 12px">
+<div style="transform: translate({{x}}px, {{y}}px); transition: transform 180ms ease-out">
+<div class="{{leftClass}}" style="width: {{w}}px; height: {{h}}px; background: {{fill}}; border: {{border}}; border-bottom: {{borderBottom}}; border-radius: {{radius}}; box-shadow: {{glow}}; box-sizing: border-box; transition: all 220ms ease"></div>
+</div>
+<div style="transform: translate({{x}}px, {{y}}px); transition: transform 180ms ease-out">
+<div class="{{rightClass}}" style="width: {{w}}px; height: {{h}}px; background: {{fill}}; border: {{border}}; border-bottom: {{borderBottom}}; border-radius: {{radius}}; box-shadow: {{glow}}; box-sizing: border-box; transition: all 220ms ease"></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mood":{"editor":"enum","options":["rest","listen","think","act","ask","approved","speak","done","hello","muted"],"default":"listen"},"scale":{"editor":"float","default":4,"min":0.5,"max":8,"step":0.1},"lookX":{"editor":"range","default":0,"min":-3,"max":3,"step":0.5},"lookY":{"editor":"range","default":0,"min":-3,"max":3,"step":0.5},"bg":{"editor":"color","default":"#0B0B0F"},"blink":{"editor":"boolean","default":true},"$preview":{"width":240,"height":112}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const moods = {
+      rest:   { w: 14, h: 8,  fill: '#E8E8EC', border: 'none', borderBottom: 'none', radius: '6px', glow: 'none', x: 0, y: 2, blinks: true },
+      listen: { w: 14, h: 20, fill: '#7CF2D5', border: 'none', borderBottom: 'none', radius: '7px', glow: '0 0 8px rgba(124,242,213,0.75)', x: 0, y: 0, blinks: true },
+      think:  { w: 14, h: 18, fill: '#FFFFFF', border: 'none', borderBottom: 'none', radius: '7px', glow: 'none', x: 0, y: -2, blinks: false, thinks: true },
+      act:    { w: 14, h: 18, fill: '#FFFFFF', border: 'none', borderBottom: 'none', radius: '7px', glow: 'none', x: 3, y: 0, blinks: true },
+      ask:    { w: 15, h: 20, fill: '#FFC266', border: 'none', borderBottom: 'none', radius: '7px', glow: '0 0 8px rgba(255,194,102,0.7)', x: 0, y: 0, blinks: false },
+      done:   { w: 14, h: 9,  fill: 'transparent', border: '3px solid #FFFFFF', borderBottom: 'none', radius: '10px 10px 0 0', glow: 'none', x: 0, y: 2, blinks: false },
+      approved: { w: 14, h: 20, fill: '#4ADE80', border: 'none', borderBottom: 'none', radius: '7px', glow: '0 0 10px rgba(74,222,128,0.8)', x: 0, y: 0, blinks: false },
+      speak:  { w: 14, h: 18, fill: '#FFFFFF', border: 'none', borderBottom: 'none', radius: '7px', glow: '0 0 6px rgba(255,255,255,0.35)', x: 0, y: 0, blinks: true },
+      hello:  { w: 14, h: 20, fill: '#FFFFFF', border: 'none', borderBottom: 'none', radius: '7px', glow: '0 0 6px rgba(255,255,255,0.35)', x: 0, y: 0, blinks: true },
+      muted:  { w: 14, h: 3,  fill: '#8A8F98', border: 'none', borderBottom: 'none', radius: '2px', glow: 'none', x: 0, y: 2, blinks: false }
+    };
+    const m = moods[this.props.mood] || moods.listen;
+    const scale = Number(this.props.scale ?? 4) || 4;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
+    const follows = this.props.mood !== 'done' && this.props.mood !== 'muted';
+    const lx = follows ? clamp(this.props.lookX, -3, 3) : 0;
+    const ly = follows ? clamp(this.props.lookY, -3, 3) : 0;
+    const blink = (this.props.blink ?? true) !== false && String(this.props.blink) !== 'false';
+    return {
+      boxW: 60 * scale,
+      boxH: 28 * scale,
+      boxR: 14 * scale,
+      scale,
+      bg: this.props.bg ?? '#0B0B0F',
+      w: m.w, h: m.h, fill: m.fill, border: m.border, borderBottom: m.borderBottom,
+      radius: m.radius, glow: m.glow,
+      x: m.x + lx, y: m.y + ly,
+      leftClass: m.thinks ? 'totum-think' : (blink && m.blinks ? 'totum-blink' : ''),
+      rightClass: m.thinks ? 'totum-think totum-think-late' : (blink && m.blinks ? 'totum-blink' : '')
+    };
+  }
+}
+</script>
+</body>
+</html>
