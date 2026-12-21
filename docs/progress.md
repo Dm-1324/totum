@@ -56,7 +56,8 @@ The handoff note between Claude Code sessions. Read it first; update it last
 - Main restarts a host that exits, but nothing notices a host that hangs (requests just time
   out). A ping from main would catch it. If host stops answering again, note whether the console
   says "host exited unexpectedly".
-- **Milestone 9 (hardening):** DPAPI storage for `TOTUM_MODEL_KEY` (env for now); full `.lnk`
+- **Milestone 9 (hardening):** an accessible approve path for screen-reader users (e.g.
+  hold-to-confirm): approving needs a real pointer click (ADR 0010); DPAPI storage for `TOTUM_MODEL_KEY` (env for now); full `.lnk`
   parser for app.open risk (now a list, ADR 0009); volume undo via Core Audio; denied grants
   match the exact scope only (ADR 0005); `test.danger` approval text can understate what runs;
   undo tokens skip redaction; rejected approvals have no same-action memory.
@@ -67,7 +68,9 @@ The handoff note between Claude Code sessions. Read it first; update it last
   play/pause/next through the model yet.
 - The agent refuses tool names it didn't offer before sending (one retry), so those never reach
   the audit log. Log them if it matters.
-- The task view has no Stop button yet (ui rules); arrives with the island (M4).
+- **Stop loses the conversation** (M4): it restarts the agent so nothing of the task keeps running.
+- Full-screen hiding is all-displays (Windows says only that a full-screen app is running).
+- The "ask" row in Recent exists only after clicking away from a question (set aside).
 - Approval dialog has no Edit yet; planned for M5.
 - Trim URLs from agent console logs (`agent-window.ts`).
 - Dev: agent code changes need an app restart. `agent-sandbox.test.ts` launches Electron (~10 s).
