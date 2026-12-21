@@ -35,7 +35,10 @@ function inputField(entry: AuditEntry, key: string): string | undefined {
   }
 }
 
-/** What one call did. The app's name comes from a call that did open an installed app. */
+/** A Start-menu name (third parties write those), made safe for one short line. */
+const appName = (name: string) => name.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, "").trim().slice(0, 40);
+
+/** What one call did. An app is named from what host resolved, never from the request's words. */
 function ran(entry: AuditEntry): string {
   switch (entry.capability) {
     case "system.status":
@@ -45,8 +48,8 @@ function ran(entry: AuditEntry): string {
     case "media.control":
       return inputField(entry, "action")?.startsWith("volume") ? "Changed the volume" : "Used media controls";
     case "app.open": {
-      const name = inputField(entry, "name");
-      return name ? `Opened ${name.replace(/(^| )\p{Ll}/gu, (c) => c.toUpperCase())}` : "Opened an app";
+      const name = appName(inputField(entry, "app") ?? "");
+      return name ? `Opened ${name}` : "Opened an app";
     }
     default:
       return `Ran ${entry.capability}`;

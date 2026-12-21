@@ -233,6 +233,12 @@ export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenI
       const risk = entry.risk ? `. Asks every time: ${entry.risk}` : "";
       return `Open ${quote(entry.name)} from your Start menu (${what})${risk}`;
     },
+    // The log also keeps which app the words picked: the request can say more than
+    // the app's name ("notepad and ..."), so Recent shows this and never `name`.
+    redact: (input) => {
+      const entry = resolve(input);
+      return entry ? { name: input.name, app: entry.name } : { name: input.name };
+    },
     async run(input): Promise<Result<AppOpenOutput>> {
       // Resolve first, synchronously: no index rebuild between the engine's check and the launch.
       const found = index.match(input.name);

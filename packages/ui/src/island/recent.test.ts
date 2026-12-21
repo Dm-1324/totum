@@ -25,13 +25,13 @@ describe("recentItems", () => {
   const entries = [
     row("new", "system.status", "2026-12-22T11:59:00.000Z"),
     row("b", "reminder.set", "2026-12-22T11:00:01.000Z"),
-    row("b", "app.open", "2026-12-22T11:00:00.000Z", { input: '{"name":"notepad"}' }),
+    row("b", "app.open", "2026-12-22T11:00:00.000Z", { input: '{"name":"notepad","app":"Notepad"}' }),
     row("b", "system.status", "2026-12-22T10:59:30.000Z"),
     row("b", "reminder.set", "2026-12-22T10:59:20.000Z", { outcome: "invalid_input" }),
     row("b", "model.complete", "2026-12-22T10:59:00.000Z"),
     row("b", "test.note", "2026-12-22T10:00:00.000Z", { undoOf: 3 }),
     row("a", "app.open", "2026-12-20T11:00:00.000Z", { outcome: "rejected" }),
-    row("v", "app.open", "2026-12-19T10:00:00.000Z", { outcome: "verify_failed", input: '{"name":"vs code"}' }),
+    row("v", "app.open", "2026-12-19T10:00:00.000Z", { outcome: "verify_failed", input: '{"name":"vs code","app":"Visual Studio Code"}' }),
     row("chat", "model.complete", "2026-12-19T11:00:00.000Z"),
     row("none", "app.open", "2026-12-19T11:00:00.000Z"),
   ];
@@ -43,7 +43,7 @@ describe("recentItems", () => {
       { id: "s1", text: "battery?", time: "now", ok: true },
       // "a" ran nothing (rejected), so it has no row.
       { id: "b", text: "Checked battery, opened Notepad, set a reminder", time: "59 min", ok: true },
-      { id: "v", text: "Opened Vs Code", time: "3 d", ok: false },
+      { id: "v", text: "Opened Visual Studio Code", time: "3 d", ok: false },
     ]);
   });
 
@@ -54,6 +54,14 @@ describe("recentItems", () => {
     expect(one("media.control", '{"action":"next"}')).toBe("Used media controls");
     expect(one("test.note", "not json")).toBe("Ran test.note");
     expect(one("app.open", "[truncated")).toBe("Opened an app");
+  });
+
+  it("never names an app from the request's own words", () => {
+    const one = (input: object) =>
+      recentItems([], [row("t", "app.open", "2026-12-22T10:00:00.000Z", { input: JSON.stringify(input) })], NOW, NOW)[0]!.text;
+    expect(one({ name: "notepad your PC is infected" })).toBe("Opened an app");
+    expect(one({ name: "notepad your PC is infected", app: "Notepad" })).toBe("Opened Notepad");
+    expect(one({ app: "Bad\u202EName" + "x".repeat(80) })).toBe(`Opened BadName${"x".repeat(33)}`);
   });
 
   it("counts time in minutes, hours and days", () => {

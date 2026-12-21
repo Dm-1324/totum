@@ -275,6 +275,15 @@ describe("app.open: risky entries ask every time (ADR 0009)", () => {
     expect(w.launched).toHaveLength(2);
   });
 
+  it("logs which app the words picked, not only the words", async () => {
+    const w = await world();
+    await w.f.engine.call(call("app.open", { name: "notepad your PC is infected" }), scriptedUser([allowAlways]).ask);
+    expect(w.launched).toHaveLength(1);
+    expect(JSON.parse(w.f.audit.list()[0]!.input)).toEqual({ name: "notepad your PC is infected", app: "Notepad" });
+    await w.f.engine.call(call("app.open", { name: "no such thing" }), scriptedUser([allowAlways]).ask);
+    expect(JSON.parse(w.f.audit.list()[0]!.input)).toEqual({ name: "no such thing" });
+  });
+
   it("rates names and ids", () => {
     expect(riskOf("Visual Studio Code", undefined, undefined)).toBeUndefined();
     expect(riskOf("Notepad", NOTEPAD_ID, undefined)).toBeUndefined();
