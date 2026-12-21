@@ -9,6 +9,7 @@ import { GrantStore } from "./grants.js";
 import { type HostModel, HostHandler, readyMessage } from "./handler.js";
 import { modelConfigFromEnv, OpenAiCompatibleProvider, unconfiguredProvider } from "./model/openai-compatible.js";
 import { nodeFsProbe } from "./node-fs-probe.js";
+import { watchFullscreen } from "./os/fullscreen.js";
 import { Reminders } from "./capabilities/reminder-set.js";
 import { productionCapabilities, windowsOs } from "./registry.js";
 
@@ -68,3 +69,5 @@ port.on("message", ({ data }) => handler.handle(data));
 port.postMessage(readyMessage());
 // After ready: reminders that came due while Totum was closed fire now, marked late.
 reminders.start();
+// Main hides the island while a full-screen app runs.
+watchFullscreen({ log, onChange: (active) => port.postMessage({ type: "fullscreen.changed", active }) });

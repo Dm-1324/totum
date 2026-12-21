@@ -34,7 +34,7 @@ import { AgentClient } from "./agent-client.js";
 import { createAgentChild } from "./agent-window.js";
 import { handleChatReset, handleChatSend } from "./chat.js";
 import { HostClient } from "./host-client.js";
-import { IslandController } from "./island-window.js";
+import { IslandController, REST_SIZE } from "./island-window.js";
 import { PermissionBroker } from "./permissions.js";
 import {
   handleAskShown,
@@ -89,6 +89,9 @@ let controller: IslandController | undefined;
 /** The Log and Grants window, when open. It may read and undo, never chat or approve. */
 let logView: UiWindow | undefined;
 let tray: Tray | undefined;
+/** A full-screen app hides the island, unless it has a question or the user summoned it. */
+let fullscreen = false;
+let summoned = false;
 
 const toIsland = (channel: string, payload: unknown): boolean => {
   const window = island?.window;
@@ -118,6 +121,10 @@ const hostClient = new HostClient({
     new Notification({ title, body: reminder.text }).show();
   },
   onDown: () => broker.dropAll(),
+  onFullscreen: (active) => {
+    fullscreen = active;
+    summoned = false;
+  },
 });
 
 const agent = new Supervisor({
@@ -165,9 +172,12 @@ function showIsland(): void {
       setBounds: (bounds) => win.setBounds(bounds),
       setIgnoreMouseEvents: (ignore, options) => win.setIgnoreMouseEvents(ignore, options),
       send: (channel, payload) => void toIsland(channel, payload),
+      hide: () => win.hide(),
+      showInactive: () => win.showInactive(),
     },
     cursor: () => screen.getCursorScreenPoint(),
     displayNearest: (point) => screen.getDisplayNearestPoint(point),
+    visible: () => !fullscreen || summoned || broker.openCount > 0,
   });
   controller.start();
   // The hidden agent window doesn't count: closing the island quits the app.
@@ -181,6 +191,7 @@ function showIsland(): void {
 /** The hotkey and the tray: bring the island forward with the message box ready. */
 function openIsland(): void {
   if (!island || island.window.isDestroyed()) return;
+  summoned = true;
   island.window.show();
   island.window.focus();
   toIsland(ISLAND_OPEN, {});
@@ -219,7 +230,11 @@ const islandDeps: IslandDeps = {
   host: hostClient,
   agent: agentClient,
   restartAgent: (reason) => agent.restart(reason),
-  resize: (size) => controller?.resize(size),
+  resize: (size) => {
+    // Back at rest: a summoned island may hide again.
+    if (size.width === REST_SIZE.width && size.height === REST_SIZE.height) summoned = false;
+    controller?.resize(size);
+  },
   openLog: openLogWindow,
   log,
 };

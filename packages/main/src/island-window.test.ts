@@ -5,7 +5,8 @@ import { type Display, IslandController, islandBounds, lookAt, pillRect, type Po
 const main: Display = { id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
 const second: Display = { id: 2, workArea: { x: 1920, y: 0, width: 1280, height: 984 } };
 
-function setup() {
+function setup(visible: () => boolean = () => true) {
+  const shown: boolean[] = [];
   let cursor: Point = { x: 100, y: 900 };
   const bounds: Rect[] = [];
   const ignored: boolean[] = [];
@@ -13,19 +14,22 @@ function setup() {
   const controller = new IslandController({
     window: {
       isDestroyed: () => false,
+      hide: () => shown.push(false),
+      showInactive: () => shown.push(true),
       setBounds: (b) => bounds.push(b),
       setIgnoreMouseEvents: (ignore) => ignored.push(ignore),
       send: (channel, payload) => sent.push([channel, payload]),
     },
     cursor: () => cursor,
     displayNearest: (p) => (p.x >= 1920 ? second : main),
+    visible,
   });
   controller.start();
   const move = (p: Point) => {
     cursor = p;
     controller.tick();
   };
-  return { controller, bounds, ignored, sent, move };
+  return { controller, bounds, ignored, sent, shown, move };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -66,6 +70,17 @@ describe("island window", () => {
     const before = bounds.length;
     move({ x: 100, y: 500 });
     expect(bounds).toHaveLength(before);
+  });
+
+  it("hides while told to and comes back without taking focus", () => {
+    let visible = true;
+    const { controller, shown } = setup(() => visible);
+    visible = false;
+    controller.tick();
+    controller.tick();
+    visible = true;
+    controller.tick();
+    expect(shown).toEqual([false, true]);
   });
 
   it("turns the eyes toward a near cursor and rests them when it leaves", () => {

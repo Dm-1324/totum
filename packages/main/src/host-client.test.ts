@@ -155,3 +155,14 @@ describe("HostClient: model calls and reminders", () => {
     expect(reminders).toEqual([{ type: "reminder.due", reminderId: 3, text: "Timer", late: false }]);
   });
 });
+
+describe("HostClient: full screen", () => {
+  it("passes changes on and says no when host goes down", () => {
+    const seen: boolean[] = [];
+    const client = new HostClient({ post: () => true, log: () => {}, onAsk: () => {}, onFullscreen: (a) => seen.push(a) });
+    client.markUp();
+    client.receive({ type: "fullscreen.changed", active: true });
+    client.markDown("gone");
+    expect(seen).toEqual([true, false]);
+  });
+});

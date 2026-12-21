@@ -19,6 +19,10 @@ export type HostReady = z.infer<typeof HostReady>;
 export const HostTaskStop = z.object({ type: z.literal("task.stop"), taskId: z.string().min(1).max(64) }).strict();
 export type HostTaskStop = z.infer<typeof HostTaskStop>;
 
+// Route: host -> main, one-way. A full-screen app started or stopped.
+export const FullscreenChanged = z.object({ type: z.literal("fullscreen.changed"), active: z.boolean() }).strict();
+export type FullscreenChanged = z.infer<typeof FullscreenChanged>;
+
 /** Everything the host may send main. */
 export const HostToMain = z.discriminatedUnion("type", [
   HostReady,
@@ -27,6 +31,7 @@ export const HostToMain = z.discriminatedUnion("type", [
   HostQueryReplyMessage,
   HostModelResult,
   ReminderDue,
+  FullscreenChanged,
 ]);
 export type HostToMain = z.infer<typeof HostToMain>;
 

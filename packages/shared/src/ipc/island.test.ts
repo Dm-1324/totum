@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { capabilityLabel } from "../capabilities/labels.js";
-import { HostTaskStop } from "./host.js";
+import { HostTaskStop, HostToMain } from "./host.js";
 import { AskShownRequest, IslandLook, IslandSizeRequest, IslandStep, TaskStopRequest } from "./island.js";
 
 describe("island messages", () => {
@@ -24,5 +24,13 @@ describe("island messages", () => {
   it("labels unknown capabilities with fixed words", () => {
     expect(capabilityLabel("app.open").doing).toBe("Opening an app");
     expect(capabilityLabel("constructor").doing).toBe("Working");
+  });
+});
+
+describe("fullscreen.changed", () => {
+  it("is a host message carrying one flag", () => {
+    expect(HostToMain.safeParse({ type: "fullscreen.changed", active: true }).success).toBe(true);
+    expect(HostToMain.safeParse({ type: "fullscreen.changed" }).success).toBe(false);
+    expect(HostToMain.safeParse({ type: "fullscreen.changed", active: true, title: "x" }).success).toBe(false);
   });
 });

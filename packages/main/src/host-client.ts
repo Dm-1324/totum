@@ -26,6 +26,8 @@ export interface HostClientOptions {
   onAsk: (id: string, ask: PermissionAsk) => void;
   /** A reminder is due; main shows a notification. */
   onReminder?: (reminder: ReminderDue) => void;
+  /** A full-screen app started or stopped; false when host goes down. */
+  onFullscreen?: (active: boolean) => void;
   /** Host went down; its open asks are void. */
   onDown?: () => void;
   newId?: () => string;
@@ -86,6 +88,7 @@ export class HostClient {
     for (const [id, waiting] of [...this.#calls]) this.#finish(this.#calls, id, waiting.fail(reason));
     for (const [id, waiting] of [...this.#queries]) this.#finish(this.#queries, id, waiting.fail(reason));
     for (const [id, waiting] of [...this.#models]) this.#finish(this.#models, id, waiting.fail(reason));
+    this.#o.onFullscreen?.(false);
     this.#o.onDown?.();
   }
 
@@ -158,6 +161,9 @@ export class HostClient {
         this.#finish(this.#models, message.id, message.result);
         return;
       }
+      case "fullscreen.changed":
+        this.#o.onFullscreen?.(message.active);
+        return;
       case "reminder.due":
         if (this.#o.onReminder) this.#o.onReminder(message);
         else log("warn", "main: dropped reminder.due; nothing shows reminders", { reminderId: message.reminderId });

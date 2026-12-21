@@ -30,6 +30,9 @@ export interface Display {
 
 export interface IslandWindow {
   isDestroyed(): boolean;
+  hide(): void;
+  /** Shows without taking focus. */
+  showInactive(): void;
   setBounds(bounds: Rect): void;
   setIgnoreMouseEvents(ignore: boolean, options?: { forward: boolean }): void;
   send(channel: string, payload: unknown): void;
@@ -39,6 +42,8 @@ export interface IslandDeps {
   window: IslandWindow;
   cursor: () => Point;
   displayNearest: (point: Point) => Display;
+  /** False hides the island (a full-screen app, with nothing to ask). */
+  visible?: () => boolean;
 }
 
 /** The window's bounds for a pill of `size` on `display`. */
@@ -72,6 +77,7 @@ export class IslandController {
   #display: Display;
   #look: IslandLook = { x: 0, y: 0 };
   #ignoring: boolean | undefined;
+  #hidden = false;
   #shrink: ReturnType<typeof setTimeout> | undefined;
   #poll: ReturnType<typeof setInterval> | undefined;
 
@@ -113,6 +119,12 @@ export class IslandController {
   tick(): void {
     const { window, cursor, displayNearest } = this.#deps;
     if (window.isDestroyed()) return this.stop();
+    const hide = this.#deps.visible?.() === false;
+    if (hide !== this.#hidden) {
+      this.#hidden = hide;
+      if (hide) window.hide();
+      else window.showInactive();
+    }
     const point = cursor();
     const display = displayNearest(point);
     // An expanded island (a question, the open view) stays where the user is reading it.
