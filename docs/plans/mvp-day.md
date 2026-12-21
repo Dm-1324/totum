@@ -23,6 +23,56 @@ island before anything risky, and can speak its reply.
 
 Not today: wake word and voice input (M7), email (M8), shell (M6), screen capture.
 
+## Two agents in parallel
+
+Claude Code (Claude Pro limit) does everything touching safety: host, main, IPC,
+approvals, capabilities, reviews. Antigravity (`agy`, Google AI Pro quota) does the
+island's visual components in parallel, in its own git worktree so the two never edit
+the same files. agy follows `AGENTS.md`. Run it from Tandem (agy only mode) or a second
+terminal.
+
+Setup once (PowerShell, in the totum folder):
+
+```text
+git worktree add ..\totum-ui -b m4-island-ui
+```
+
+### Track U: island components (agy, in C:\Users\anupa\Projects\totum-ui, parallel to Session A)
+
+Prompt for agy:
+
+```text
+Read AGENTS.md, CLAUDE.md, docs/island.md, docs/design/island/README.md and the
+.dc.html files in docs/design/island/. Work only in packages/ui on this branch
+(m4-island-ui).
+
+Build the island's visual components in React, matching the design numbers exactly:
+- Eyes: props mood (rest, listen, think, act, ask, approved, speak, done, hello,
+  muted), scale, lookX, lookY; random blink every 4-6 s (not in rhythm); think =
+  eyes squeeze one after the other (no spinner anywhere); respects
+  prefers-reduced-motion.
+- Island pill: one component that renders each state with the pill sizes and the
+  280 ms size transition from the README: rest, listen (teal bars), think, act (step
+  text), done (one line), speak (white bars), muted (mic-off icon), approved (green).
+- IslandApproval: title, exact action text, scope, tier badge, Reject (focused) and
+  Approve; Enter and Esc call onReject; only a click on Approve calls onApprove.
+  Props in, callbacks out; no IPC in this component.
+- IslandOpen: face with smile + greeting (by time of day), Recent list (props: items
+  with text, time, needsYou), Review button, message box (Enter calls onSend), mic
+  button disabled with tooltip "Voice coming soon", Stop button when busy, New
+  conversation, a "Log" link (callback).
+- A dev-only preview page (like the Live prototype) that shows every state with fake
+  data, so a person can click through them.
+Pure components: props and callbacks only, no window.totum / IPC calls, no new
+dependencies (Inter font: leave a TODO, Claude will bundle it). Tests with the
+existing ui test setup for: Enter/Esc reject, Approve needs a click, Reject has
+focus on mount, each mood renders, reduced motion stops animation.
+pnpm typecheck, pnpm test, pnpm lint must pass. Commit in small steps on
+m4-island-ui. Final report as AGENTS.md says.
+```
+
+Then Session B (Claude) reviews and merges `m4-island-ui` and wires it to main.
+
 ## Sessions (Claude Code), in order
 
 Each session: `/clear`, set the model, paste the prompt. Commit per slice. If a 5-hour
@@ -76,8 +126,11 @@ Prompt (Opus):
 /milestone 4
 
 Read docs/plans/mvp-day.md (Session B), docs/island.md and docs/design/island/
-(README first). Build the island from those design files; match the numbers in the
-README. Scope for today:
+(README first). Antigravity built the island's visual components on branch
+m4-island-ui (packages/ui only, see its report). First run the boundary-reviewer
+on that branch's diff, fix or reject anything wrong, then merge it and wire it up;
+don't rebuild what's already there. Match the numbers in the design README.
+Scope for today:
 - Main: a frameless, transparent, always-on-top window at the top centre of the
   display under the cursor; click-through outside the pill (setIgnoreMouseEvents
   with forward); resized per state; hidden over full-screen apps; the old window
