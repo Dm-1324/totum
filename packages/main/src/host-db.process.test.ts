@@ -54,7 +54,8 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(() => {
-  if (work) rmSync(work, { recursive: true, force: true });
+  // Windows can hold the database a moment after the host is killed.
+  if (work) rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
 describe("host as a real utility process", () => {
