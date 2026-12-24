@@ -274,8 +274,8 @@ describe("island eyes after a task", () => {
   });
 
   it.each<[string, ChatSendReply, string]>([
-    ["a refused step", { ok: true, text: "Nahi hua.\n\nNot done: test.danger (rejected).", failed: true }, "Not done: test.danger (rejected)."],
-    ["a refused step, in Hinglish", { ok: true, text: "Theek hai.\n\nNahi hua: app.open (rejected).", failed: true }, "Nahi hua: app.open (rejected)."],
+    ["a refused step", { ok: true, text: "Okay.\n\nDidn't open Camera - you said no.", failed: true }, "Didn't open Camera - you said no."],
+    ["a refused step, in Hinglish", { ok: true, text: "Theek hai.\n\nCamera nahi khola - aapne mana kiya.", failed: true }, "Camera nahi khola - aapne mana kiya."],
     ["a failure in Hindi with no such line", { ok: true, text: "मॉडल ने जवाब नहीं दिया।", failed: true }, "मॉडल ने जवाब नहीं दिया।"],
     ["an error", { ok: false, code: "agent_timeout", message: "No answer." }, "Not done: No answer."],
   ])("shows neutral eyes and Not done for %s", async (_name, answer, line) => {

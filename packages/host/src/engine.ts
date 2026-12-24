@@ -57,7 +57,7 @@ export interface EngineOptions {
 }
 
 interface TaskState {
-  denied: Set<string>;
+  denied: Map<string, "not_granted" | "approval_timeout">;
   prompts: number;
   /** Approvals rejected or timed out; at the limit, the task makes no more calls. */
   rejections: number;
@@ -374,10 +374,13 @@ export class PermissionEngine {
     // Refusals use fixed words: a scope can hold outside text (an app's name), and
     // these messages go back to the model unlabelled.
 
-    if (task.denied.has(key)) {
+    const denied = task.denied.get(key);
+    if (denied) {
       return fail(
-        "not_granted",
-        `The user already declined ${capability.id} for that target in this task.`,
+        denied,
+        denied === "not_granted"
+          ? `The user already declined ${capability.id} for that target in this task.`
+          : `Nobody answered an earlier request to let ${capability.id} use that target.`,
         "Don't ask again in this task. Tell the user what you needed and why.",
       );
     }
@@ -414,9 +417,11 @@ export class PermissionEngine {
         lifetime: decision.lifetime,
       });
     }
-    task.denied.add(key);
+    // Refused either way, but the user is told "you said no" only if they did.
+    const code = decision.decision === "timeout" ? "approval_timeout" : "not_granted";
+    task.denied.set(key, code);
     return fail(
-      "not_granted",
+      code,
       decision.decision === "timeout"
         ? `Nobody answered the request to let ${capability.id} use that target.`
         : `The user didn't allow ${capability.id} to use that target.`,
@@ -427,7 +432,7 @@ export class PermissionEngine {
   private task(taskId: string): TaskState {
     let state = this.tasks.get(taskId);
     if (!state) {
-      state = { denied: new Set(), prompts: 0, rejections: 0, approvalsOpen: 0 };
+      state = { denied: new Map(), prompts: 0, rejections: 0, approvalsOpen: 0 };
       this.tasks.set(taskId, state);
       if (this.tasks.size > MAX_TRACKED_TASKS) {
         const oldest = this.tasks.keys().next().value;

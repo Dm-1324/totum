@@ -16,6 +16,7 @@ import {
 import { checkClaims, type ClaimKind, type Step } from "./claims.js";
 import { detectLanguage } from "./language.js";
 import { modelProblem, PHRASES } from "./phrases.js";
+import { failuresOf, outcomeOf } from "./outcomes.js";
 import { replyIn, systemPrompt } from "./prompt.js";
 import { capabilityFor, coerceArgs } from "./tools.js";
 
@@ -97,12 +98,15 @@ export class Conversation {
       return { role: "user", content: marked.length <= MAX_TEXT_LENGTH ? marked : text };
     };
     const task: ModelMessage[] = [ask(userText)];
-    const done: string[] = [];
-    /** Steps that failed, from the real results: shown under the model's words so it can't claim them. */
-    const failed: string[] = [];
     const executed = new Set<string>();
-    /** Every call this task made, with its real outcome: what a reply may claim. */
+    /**
+     * Every call this task made, with its real outcome: what a reply may claim. The failed
+     * ones are shown under the model's words.
+     */
     const steps: Step[] = [];
+    /** A plain ending that also says which steps ran, so the user isn't left guessing. */
+    const summary = (lead: string) =>
+      steps.length === 0 ? lead : `${lead} (${steps.map((s) => outcomeOf(s, language)).join("; ")})`;
     let retried = false;
     let corrected = false;
 
@@ -118,12 +122,13 @@ export class Conversation {
     for (let step = 0; step < MAX_STEPS; step++) {
       const result = await this.#deps.model.complete(this.#request(task));
       if (!result.ok) {
-        if (result.code === "model_call_limit") return finish(summary(say.tooManySteps, done));
-        return finish(summary(modelProblem(result, language), done));
+        if (result.code === "model_call_limit") return finish(summary(say.tooManySteps));
+        return finish(summary(modelProblem(result, language)));
       }
       const { text, toolCalls } = result.reply;
       if (toolCalls.length === 0) {
         const claims = checkClaims(text, steps, userText);
+        const failures = failuresOf(steps, language);
         if (claims.unsupported.length > 0 && !corrected && step < MAX_STEPS - 1) {
           // One chance to really do it, or to say so. The false reply is dropped, not kept in the context.
           corrected = true;
@@ -132,19 +137,20 @@ export class Conversation {
         }
         if (claims.unsupported.length > 0) {
           // Still claiming it: the user gets what's left of the reply and the truth.
-          const missing = claims.unsupported.filter((kind) => !failed.some((f) => f.startsWith(`${CAPABILITY_OF[kind]} `)));
-          const items = [...failed, ...missing.map((kind) => `${say.kinds[kind]} (${say.noStep})`)];
-          return finish(`${claims.kept}\n\n${NOT_DONE[language]} ${items.join(", ")}.`);
+          const missing = claims.unsupported.filter((kind) => !steps.some((s) => !s.ok && s.capability === CAPABILITY_OF[kind]));
+          const never = missing.map((kind) => `${say.kinds[kind]} (${say.noStep})`).join(", ");
+          const truth = [failures, never && `${NOT_DONE[language]} ${never}.`].filter(Boolean).join(" ");
+          return finish(`${claims.kept}\n\n${truth}`);
         }
         // An empty reply with nothing run is not "Done."
-        const reply = text || (done.length > 0 ? summary(say.done, done) : say.noAnswer);
-        const nothing = !text && done.length === 0;
-        return finish(failed.length === 0 ? reply : `${reply}\n\n${NOT_DONE[language]} ${failed.join(", ")}.`, failed.length > 0 || nothing);
+        const reply = text || (steps.length > 0 ? summary(say.done) : say.noAnswer);
+        const nothing = !text && steps.length === 0;
+        return finish(failures ? `${reply}\n\n${failures}` : reply, failures !== "" || nothing);
       }
 
       const checked = this.#check(toolCalls, executed);
       if (typeof checked === "string") {
-        if (retried) return finish(summary(say.confused, done));
+        if (retried) return finish(summary(say.confused));
         retried = true;
         task.push(ask(`[Totum] Your tool call was not valid: ${checked} Fix it, or answer without tools.`));
         continue;
@@ -157,15 +163,13 @@ export class Conversation {
         if (outcome.untrusted === true) this.#tainted = true;
         const message: ToolMessage = { role: "tool", toolCallId: call.id, content: toolResultText(outcome) };
         task.push(message);
-        steps.push({ capability, input, ok: outcome.ok });
-        done.push(`${capability}: ${outcome.ok ? "done" : outcome.code}`);
-        if (!outcome.ok) failed.push(`${capability} (${outcome.code})`);
+        steps.push({ capability, input, ok: outcome.ok, ...(outcome.ok ? {} : { code: outcome.code }) });
         if (!outcome.ok && outcome.code === "approval_reject_limit") {
-          return finish(summary(say.rejected, done));
+          return finish(summary(say.rejected));
         }
       }
     }
-    return finish(summary(say.outOfSteps(MAX_STEPS), done));
+    return finish(summary(say.outOfSteps(MAX_STEPS)));
   }
 
   /** Every call names a tool we offered, has a JSON object for arguments, and isn't a repeat. */
@@ -239,8 +243,3 @@ const CAPABILITY_OF: Record<ClaimKind, string | undefined> = {
 const correction = (kinds: readonly ClaimKind[]) =>
   `[Totum] Your reply claims an action that no successful tool call in this task did: ${kinds.map((k) => PHRASES.english.kinds[k]).join(", ")}. ` +
   "If the user asked for it and it hasn't failed, call the tool now. Otherwise answer again and say plainly it wasn't done.";
-
-/** A plain ending that also says which steps ran, so the user isn't left guessing. */
-function summary(lead: string, done: readonly string[]): string {
-  return done.length === 0 ? lead : `${lead} (${done.join("; ")})`;
-}

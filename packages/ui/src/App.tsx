@@ -16,7 +16,8 @@ function resultLine({ text, failed, error }: OpenReply): string {
   if (!failed) return text;
   // Totum's own errors are in English; a reply says it in the user's language already.
   if (error) return `${NOT_DONE.english} ${text}`;
-  return text.split("\n").filter((line) => Object.values(NOT_DONE).some((start) => line.startsWith(start))).pop() ?? text;
+  // The agent puts what didn't happen on the reply's last line.
+  return text.trimEnd().split("\n").pop() ?? text;
 }
 
 interface Answering {

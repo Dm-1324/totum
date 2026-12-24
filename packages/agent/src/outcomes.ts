@@ -1,0 +1,165 @@
+// What a step did, or why it didn't, in plain words of the user's language:
+// "Didn't open Camera - you said no", never "app.open (not_granted)".
+import type { ReplyLanguage } from "@totum/shared";
+import type { Step } from "./claims.js";
+
+interface Words {
+  did: string;
+  didnt: string;
+}
+
+interface OutcomeWords {
+  step: (step: Step) => Words;
+  /** By result code. */
+  because: Record<string, string>;
+  /** For any other code. */
+  unknown: string;
+  /** It ran, but its result couldn't be checked. */
+  unsure: string;
+  stop: string;
+}
+
+/** The app's name as this call had it, on one short line. */
+function appName(step: Step): string {
+  const raw = step.input["name"];
+  const name = typeof raw === "string" ? raw.replace(/[\p{Cc}\p{Cf}\s\u2028\u2029]+/gu, " ").trim().slice(0, 40) : "";
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+const isVolume = (step: Step) => /^(?:volume|mute)/.test(String(step.input["action"]));
+
+const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
+  english: {
+    step: (step) => {
+      switch (step.capability) {
+        case "app.open": {
+          const app = appName(step) || "the app";
+          return { did: `Opened ${app}`, didnt: `Didn't open ${app}` };
+        }
+        case "reminder.set":
+          return { did: "Set the reminder", didnt: "Didn't set the reminder" };
+        case "media.control":
+          return isVolume(step)
+            ? { did: "Changed the volume", didnt: "Didn't change the volume" }
+            : { did: "Used the media controls", didnt: "Didn't use the media controls" };
+        case "system.status":
+          return { did: "Checked the computer", didnt: "Didn't check the computer" };
+        default:
+          return { did: `Ran ${step.capability}`, didnt: `Didn't run ${step.capability}` };
+      }
+    },
+    because: {
+      not_granted: "you said no",
+      rejected: "you said no",
+      approval_reject_limit: "too many steps were turned down",
+      approval_timeout: "nobody answered the question",
+      grant_prompt_limit: "it would have taken too many permission questions",
+      approval_busy: "other questions were still open",
+      app_not_found: "it isn't in the Start menu",
+      app_ambiguous: "several apps match that name",
+      app_index_loading: "Totum is still reading the Start menu",
+      changed_since_asked: "it changed in the meantime",
+      launch_failed: "Windows couldn't open it",
+      key_failed: "Windows didn't accept it",
+      stopped: "the task was stopped",
+      host_unavailable: "Totum's host didn't answer",
+    },
+    unknown: "something went wrong",
+    unsure: "but Totum couldn't confirm it",
+    stop: ".",
+  },
+  hinglish: {
+    step: (step) => {
+      switch (step.capability) {
+        case "app.open": {
+          const app = appName(step) || "App";
+          return { did: `${app} khola`, didnt: `${app} nahi khola` };
+        }
+        case "reminder.set":
+          return { did: "Reminder lagaya", didnt: "Reminder nahi lagaya" };
+        case "media.control":
+          return isVolume(step)
+            ? { did: "Volume badla", didnt: "Volume nahi badla" }
+            : { did: "Media control kiya", didnt: "Media control nahi kiya" };
+        case "system.status":
+          return { did: "Computer check kiya", didnt: "Computer check nahi kiya" };
+        default:
+          return { did: `${step.capability} chalaya`, didnt: `${step.capability} nahi chalaya` };
+      }
+    },
+    because: {
+      not_granted: "aapne mana kiya",
+      rejected: "aapne mana kiya",
+      approval_reject_limit: "bahut saare steps mana hue",
+      approval_timeout: "sawaal ka jawab nahi mila",
+      grant_prompt_limit: "bahut zyada permission maangni padti",
+      approval_busy: "dusre sawaal abhi khule the",
+      app_not_found: "ye Start menu mein nahi hai",
+      app_ambiguous: "is naam ke kai apps hain",
+      app_index_loading: "Totum abhi Start menu padh raha hai",
+      changed_since_asked: "is beech ye badal gaya",
+      launch_failed: "Windows ise khol nahi paya",
+      key_failed: "Windows ne ise nahi maana",
+      stopped: "task rok diya gaya",
+      host_unavailable: "Totum ke host ne jawab nahi diya",
+    },
+    unknown: "kuch gadbad ho gayi",
+    unsure: "par Totum confirm nahi kar paya",
+    stop: ".",
+  },
+  hindi: {
+    step: (step) => {
+      switch (step.capability) {
+        case "app.open": {
+          const app = appName(step) || "ऐप";
+          return { did: `${app} खोला`, didnt: `${app} नहीं खोला` };
+        }
+        case "reminder.set":
+          return { did: "रिमाइंडर लगाया", didnt: "रिमाइंडर नहीं लगाया" };
+        case "media.control":
+          return isVolume(step)
+            ? { did: "वॉल्यूम बदला", didnt: "वॉल्यूम नहीं बदला" }
+            : { did: "मीडिया कंट्रोल किया", didnt: "मीडिया कंट्रोल नहीं किया" };
+        case "system.status":
+          return { did: "कंप्यूटर चेक किया", didnt: "कंप्यूटर चेक नहीं किया" };
+        default:
+          return { did: `${step.capability} चलाया`, didnt: `${step.capability} नहीं चलाया` };
+      }
+    },
+    because: {
+      not_granted: "आपने मना किया",
+      rejected: "आपने मना किया",
+      approval_reject_limit: "बहुत सारे स्टेप मना हुए",
+      approval_timeout: "सवाल का जवाब नहीं मिला",
+      grant_prompt_limit: "बहुत ज़्यादा अनुमति माँगनी पड़ती",
+      approval_busy: "दूसरे सवाल अभी खुले थे",
+      app_not_found: "यह स्टार्ट मेन्यू में नहीं है",
+      app_ambiguous: "इस नाम के कई ऐप हैं",
+      app_index_loading: "Totum अभी स्टार्ट मेन्यू पढ़ रहा है",
+      changed_since_asked: "इस बीच यह बदल गया",
+      launch_failed: "Windows इसे खोल नहीं पाया",
+      key_failed: "Windows ने इसे नहीं माना",
+      stopped: "टास्क रोक दिया गया",
+      host_unavailable: "Totum के होस्ट ने जवाब नहीं दिया",
+    },
+    unknown: "कुछ गड़बड़ हो गई",
+    unsure: "पर Totum पक्का नहीं कर पाया",
+    stop: "।",
+  },
+};
+
+/** One step's outcome, without a full stop. */
+export function outcomeOf(step: Step, language: ReplyLanguage): string {
+  const words = OUTCOMES[language];
+  const { did, didnt } = words.step(step);
+  if (step.ok) return did;
+  const code = step.code ?? "";
+  if (code === "verify_failed") return `${did} - ${words.unsure}`;
+  return `${didnt} - ${Object.hasOwn(words.because, code) ? words.because[code]! : words.unknown}`;
+}
+
+/** The steps that failed, one sentence each, all on one line (the pill shows a reply's last line). */
+export function failuresOf(steps: readonly Step[], language: ReplyLanguage): string {
+  const sentences = steps.filter((s) => !s.ok).map((s) => outcomeOf(s, language) + OUTCOMES[language].stop);
+  return [...new Set(sentences)].join(" ");
+}

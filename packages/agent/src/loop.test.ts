@@ -68,7 +68,7 @@ describe("Conversation: the three-step task", () => {
       [calls(call("system_status"), call("app_open", { name: "notepad" })), text("Battery 100% hai, Notepad khul gaya.")],
       { "system.status": { ok: false, code: "not_granted", message: "The user didn't allow it.", untrusted: false } },
     );
-    expect(await conversation.run("battery, notepad")).toBe("Battery 100% hai, Notepad khul gaya.\n\nNot done: system.status (not_granted).");
+    expect(await conversation.run("battery, notepad")).toBe("Battery 100% hai, Notepad khul gaya.\n\nDidn't check the computer - you said no.");
   });
 
   it("makes the model really do what it only claimed", async () => {
@@ -94,7 +94,7 @@ describe("Conversation: the three-step task", () => {
     const claim = text("Battery is 80%. Camera is now open.");
     const refused: CapabilityResult = { ok: false, code: "not_granted", message: "No.", untrusted: false };
     const { conversation } = setup([calls(call("system_status"), call("app_open", { name: "camera" })), claim, claim], { "app.open": refused });
-    expect(await conversation.run("battery, and open camera")).toBe("Battery is 80%.\n\nNot done: app.open (not_granted).");
+    expect(await conversation.run("battery, and open camera")).toBe("Battery is 80%.\n\nDidn't open Camera - you said no.");
   });
 
   it("says whether the last task got done", async () => {
@@ -114,7 +114,7 @@ describe("Conversation: the three-step task", () => {
   it("never says Done for an empty reply when nothing ran", async () => {
     expect(await setup([text("")]).conversation.run("open notepad")).toMatch(/nothing was done/);
     const { conversation } = setup([calls(call("app_open", { name: "notepad" })), text("")]);
-    expect(await conversation.run("open notepad")).toBe("Done. (app.open: done)");
+    expect(await conversation.run("open notepad")).toBe("Done. (Opened Notepad)");
   });
 
   it("sends failures back with code, message and hint", async () => {
@@ -168,7 +168,7 @@ describe("Conversation: malformed and duplicate tool calls", () => {
     ]);
     const reply = await conversation.run("battery?");
     expect(made).toHaveLength(1);
-    expect(reply).toMatch(/couldn't work out the right steps.*system\.status: done/);
+    expect(reply).toMatch(/couldn't work out the right steps.*Checked the computer/);
   });
 
   it("turns numbers the model wrote as strings into numbers where the schema says so", async () => {
@@ -305,7 +305,7 @@ describe("Conversation: the user's language, per turn", () => {
       [calls(call("app_open", { name: "notepad" })), text("Theek hai."), text("कैमरा खुल गया।"), text("कैमरा खुल गया।"), text("")],
       { "app.open": refused },
     );
-    expect(await conversation.run("notepad khol do")).toBe("Theek hai.\n\nNahi hua: app.open (rejected).");
+    expect(await conversation.run("notepad khol do")).toBe("Theek hai.\n\nNotepad nahi khola - aapne mana kiya.");
     expect(await conversation.run("कैमरा खोलो")).toBe("नहीं हुआ: ऐप खोलना (कोई स्टेप नहीं चला).");
     expect(await conversation.run("camera kholo")).toBe("Model ne jawab nahi diya, aur kuch nahi hua. Phir se try karo.");
   });

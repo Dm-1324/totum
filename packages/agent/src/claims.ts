@@ -11,6 +11,8 @@ export interface Step {
   capability: string;
   input: Record<string, unknown>;
   ok: boolean;
+  /** Why it failed. */
+  code?: string;
 }
 
 /** What a sentence claimed, in fixed words fit for the model and the user. */

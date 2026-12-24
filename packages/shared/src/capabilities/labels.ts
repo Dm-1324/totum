@@ -59,5 +59,5 @@ export function askWords(capability: string, target: string | undefined, languag
   return target ? { title: title(target), about } : undefined;
 }
 
-/** Starts the line of a reply that says what didn't happen; the pill shows that line. */
+/** Starts a line that says what didn't happen: an error, or an action claimed but never tried. */
 export const NOT_DONE: Words = { english: "Not done:", hinglish: "Nahi hua:", hindi: "नहीं हुआ:" };

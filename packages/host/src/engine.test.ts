@@ -88,12 +88,12 @@ describe("PermissionEngine: grant prompts", () => {
     expect(user.asks).toHaveLength(2);
   });
 
-  it("treats no answer to a grant ask like a denial", async () => {
+  it("treats no answer to a grant ask as a refusal, without saying the user said no", async () => {
     const { engine } = makeEngine();
     const user = scriptedUser([timeout]);
     const task = { taskId: "t-timeout" };
-    expect(await engine.call(call("test.echo", { text: "a" }, task), user.ask)).toMatchObject({ code: "not_granted" });
-    expect(await engine.call(call("test.echo", { text: "a" }, task), user.ask)).toMatchObject({ code: "not_granted" });
+    expect(await engine.call(call("test.echo", { text: "a" }, task), user.ask)).toMatchObject({ code: "approval_timeout" });
+    expect(await engine.call(call("test.echo", { text: "a" }, task), user.ask)).toMatchObject({ code: "approval_timeout" });
     expect(user.asks).toHaveLength(1);
   });
 
