@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "vite";
+import { docxFile, pdfFile } from "../../host/src/document.fixture.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const mainDir = join(import.meta.dirname, "..");
@@ -21,6 +22,8 @@ interface Timed<T> {
   ms: number;
 }
 interface HarnessResult {
+  documents: Array<Timed<{ ok: boolean; code?: string; output?: { text: string } }>>;
+  after: Timed<{ ok: boolean }>;
   echo: Timed<{ ok: boolean }>;
   audit: Timed<{ kind: string; entries: unknown[] }>;
   reply: Timed<{ ok: boolean }>;
@@ -62,8 +65,17 @@ beforeAll(async () => {
   mkdirSync(programs, { recursive: true });
   for (let i = 0; i < 600; i++) writeFileSync(join(programs, `App ${i}.lnk`), shortcut(1278));
 
+  const downloads = join(work, "Downloads");
+  mkdirSync(downloads);
+  writeFileSync(join(downloads, "plan.pdf"), pdfFile(["Lantern night"]));
+  writeFileSync(join(downloads, "plan.docx"), docxFile("<w:p><w:t>Lantern night</w:t></w:p>"));
+  writeFileSync(join(downloads, "broken.pdf"), "not a pdf");
+  // Node reads the bundles as modules.
+  writeFileSync(join(work, "package.json"), JSON.stringify({ type: "module" }));
+
   await Promise.all([
     bundle(join(mainDir, "..", "host", "src", "index.ts"), join(work, "host"), "host.mjs"),
+    bundle(join(mainDir, "..", "host", "src", "os", "parse-worker.ts"), join(work, "host"), "parse-worker.js"),
     bundle(join(import.meta.dirname, "host-stall.harness.ts"), join(work, "harness"), "harness.mjs"),
   ]);
   const run = spawnSync(
@@ -73,6 +85,7 @@ beforeAll(async () => {
       `--host=${join(work, "host", "host.mjs")}`,
       `--db=${join(work, "totum.db")}`,
       `--appdata=${join(work, "appdata")}`,
+      `--downloads=${downloads}`,
       `--user-data-dir=${join(work, "profile")}`,
     ],
     { encoding: "utf8", timeout: 40_000 },
@@ -106,5 +119,15 @@ describe("host during a 36 s model warm-up, after indexing the Start menu", () =
   it("answers a model request on time", () => {
     expect(result.reply.value).toMatchObject({ ok: true });
     expect(result.reply.ms).toBeLessThan(ON_TIME_MS);
+  });
+});
+
+describe("the built host reading documents", () => {
+  it("gets the text of a PDF and a .docx, and survives a broken one", () => {
+    const [pdf, docx, broken] = result.documents;
+    expect(pdf!.value).toMatchObject({ ok: true, output: { text: "Lantern night" } });
+    expect(docx!.value).toMatchObject({ ok: true, output: { text: "Lantern night" } });
+    expect(broken!.value).toMatchObject({ ok: false, code: "parse_failed" });
+    expect(result.after.value).toMatchObject({ ok: true });
   });
 });

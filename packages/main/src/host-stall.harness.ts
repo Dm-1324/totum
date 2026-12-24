@@ -4,7 +4,7 @@
 // capability call, one audit.list and one model request. Prints one JSON line.
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { type HostToMain, hostAppDataArg, hostDbArg, type MainToHost } from "@totum/shared";
+import { HOST_FOLDER_ARGS, type HostToMain, hostAppDataArg, hostDbArg, type MainToHost } from "@totum/shared";
 import { app, utilityProcess } from "electron";
 
 const WARM_UP_MS = 36_000;
@@ -37,7 +37,7 @@ async function slowModel() {
 
 async function run(): Promise<unknown> {
   const model = await slowModel();
-  const host = utilityProcess.fork(arg("host"), [hostDbArg(arg("db")), hostAppDataArg(arg("appdata"))], {
+  const host = utilityProcess.fork(arg("host"), [hostDbArg(arg("db")), hostAppDataArg(arg("appdata")), HOST_FOLDER_ARGS.Downloads + arg("downloads")], {
     serviceName: "host-stall-test",
     stdio: "inherit",
     env: { ...process.env, TOTUM_MODEL_BASE_URL: model.url, TOTUM_MODEL: "fake", TOTUM_MODEL_KEY: "" },
@@ -79,8 +79,12 @@ async function run(): Promise<unknown> {
           request: { messages: [{ role: "user", content: "hi" }], tools: [] },
         }),
       ]);
+      // PDF and .docx parsing in a worker thread, in Electron's Node (ADR 0013).
+      const documents = [];
+      for (const name of ["plan.pdf", "plan.docx", "broken.pdf"]) documents.push(await call("files.read", { path: `Downloads\\${name}` }));
+      const after = await call("test.echo", { text: "still here" });
       clearTimeout(timer);
-      resolve({ echo, audit, reply, requests: model.state.requests, warmUpAnswered: model.state.warmUpAnswered });
+      resolve({ documents, after, echo, audit, reply, requests: model.state.requests, warmUpAnswered: model.state.warmUpAnswered });
     };
 
     host.on("message", (raw: HostToMain) => {
