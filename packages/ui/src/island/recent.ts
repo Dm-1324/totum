@@ -63,6 +63,8 @@ function ran(entry: AuditEntry): string {
       return "Copied text";
     case "files.open":
       return "Opened a file";
+    case "context.active":
+      return "Checked the active window";
     default:
       return `Ran ${entry.capability}`;
   }

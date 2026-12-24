@@ -57,6 +57,9 @@ const TOOLS: Record<string, Tool> = {
     asks: [re("copy|put|place|write|clipboard", "कॉपी|क्लिपबोर्ड"), re("copy|clipboard", "कॉपी|क्लिपबोर्ड")],
     not: re("(?:files?|folders?|read|see|access|view|padh\\w*|dekh\\w*)", "फ़ाइल|फाइल|पढ़|पढ़|देख"),
   },
+  "context.active": {
+    asks: [re("see|tell|know|check|detect|access|dekh\\w*|bata\\w*", "देख|बता"), re("(?:which|what|active|current|foreground|open) (?:app|application|window|program)s?|window titles?|(?:kaun ?s[ai]|konsi?|kis) (?:app|window)", "(?:कौन सा|कौनसा|किस) ऐप|विंडो")],
+  },
   "reminder.set": {
     asks: [re("set|create|start|add|remind|laga\\w*", "लगा|सेट|याद"), re("timers?|reminders?|alarms?|remind", "टाइमर|रिमाइंडर|अलार्म|याद")],
     not: re("cancel|delete|remove|stop|change|repeat\\w*|recurring", "कैंसल|हटा|बंद"),

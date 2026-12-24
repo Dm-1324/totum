@@ -18,6 +18,7 @@ const LABELS: Record<string, Words> = {
   "clipboard.read": { english: "Reading your clipboard", hinglish: "Clipboard padh raha hoon", hindi: "क्लिपबोर्ड पढ़ रहा हूँ" },
   "clipboard.write": { english: "Copying", hinglish: "Copy ho raha hai", hindi: "कॉपी हो रहा है" },
   "files.open": { english: "Opening a file", hinglish: "File khul rahi hai", hindi: "फ़ाइल खुल रही है" },
+  "context.active": { english: "Checking your active window", hinglish: "Active window dekh raha hoon", hindi: "एक्टिव विंडो देख रहा हूँ" },
 };
 
 const OTHER: Words = { english: "Working", hinglish: "Kaam ho raha hai", hindi: "काम हो रहा है" };
@@ -38,6 +39,7 @@ const ABILITIES: Record<string, Words> = {
   "clipboard.read": { english: "read your clipboard", hinglish: "clipboard padhna", hindi: "क्लिपबोर्ड पढ़ना" },
   "clipboard.write": { english: "copy text for you", hinglish: "text copy karna", hindi: "टेक्स्ट कॉपी करना" },
   "files.open": { english: "open files", hinglish: "files kholna", hindi: "फ़ाइलें खोलना" },
+  "context.active": { english: "see which app you're in", hinglish: "aap kis app mein ho ye dekhna", hindi: "आप किस ऐप में हैं यह देखना" },
 };
 
 /** What a capability lets Totum do, or undefined if nobody wrote words for it. */
@@ -104,6 +106,11 @@ const ASKS: Record<string, AskText> = {
     hinglish: { title: (file) => `${file} kholu?`, about: "Is folder se documents, pictures, music aur video kholta hai." },
     hindi: { title: (file) => `${file} खोलूँ?`, about: "इस फ़ोल्डर से डॉक्यूमेंट, तस्वीरें, संगीत और वीडियो खोलता है।" },
   },
+  "context.active": {
+    english: { title: "See which app you're in?", about: "Sends the app's name and window title to the model, not your screen." },
+    hinglish: { title: "Dekhu aap kis app mein ho?", about: "App ka naam aur window title model ko bhejta hai, screen nahi." },
+    hindi: { title: "देखूँ आप किस ऐप में हैं?", about: "ऐप का नाम और विंडो का टाइटल मॉडल को भेजता है, स्क्रीन नहीं।" },
+  },
 };
 
 /** Words for a permission question, or undefined for a capability without any (or an app without its name). */
@@ -127,6 +134,7 @@ const SOURCES: Record<string, Words> = {
   "files.read": { english: "text from a file", hinglish: "ek file ka text", hindi: "एक फ़ाइल का टेक्स्ट" },
   "clipboard.read": { english: "text from your clipboard", hinglish: "aapke clipboard ka text", hindi: "आपके क्लिपबोर्ड का टेक्स्ट" },
   "app.open": { english: "app names from your Start menu", hinglish: "Start menu ke app names", hindi: "स्टार्ट मेन्यू के ऐप के नाम" },
+  "context.active": { english: "the title of a window", hinglish: "ek window ka title", hindi: "एक विंडो का टाइटल" },
 };
 const OUTSIDE: Words = { english: "outside content Totum read", hinglish: "Totum ka padha hua bahar ka content", hindi: "Totum का पढ़ा हुआ बाहरी कंटेंट" };
 

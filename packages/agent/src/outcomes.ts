@@ -62,6 +62,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
           const file = fileName(step) || "the file";
           return { did: `Opened ${file}`, didnt: `Didn't open ${file}` };
         }
+        case "context.active":
+          return { did: "Checked the active window", didnt: "Didn't check the active window" };
         default:
           return { did: `Ran ${step.capability}`, didnt: `Didn't run ${step.capability}` };
       }
@@ -93,6 +95,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       clipboard_private: "it was marked private",
       clipboard_not_text: "there's something other than text on it",
       type_not_opened: "that kind of file could run code",
+      no_window: "no app window is open",
+      window_unreadable: "Windows couldn't say which one it is",
       folder_not_found: "there's no such folder",
     },
     unknown: "something went wrong",
@@ -128,6 +132,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
           const file = fileName(step) || "File";
           return { did: `${file} kholi`, didnt: `${file} nahi kholi` };
         }
+        case "context.active":
+          return { did: "Active window dekhi", didnt: "Active window nahi dekhi" };
         default:
           return { did: `${step.capability} chalaya`, didnt: `${step.capability} nahi chalaya` };
       }
@@ -159,6 +165,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       clipboard_private: "usko private mark kiya gaya hai",
       clipboard_not_text: "usme text nahi hai",
       type_not_opened: "is tarah ki file code chala sakti hai",
+      no_window: "koi app window khuli nahi hai",
+      window_unreadable: "Windows bata nahi paya",
       folder_not_found: "aisa koi folder nahi hai",
     },
     unknown: "kuch gadbad ho gayi",
@@ -194,6 +202,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
           const file = fileName(step) || "फ़ाइल";
           return { did: `${file} खोली`, didnt: `${file} नहीं खोली` };
         }
+        case "context.active":
+          return { did: "एक्टिव विंडो देखी", didnt: "एक्टिव विंडो नहीं देखी" };
         default:
           return { did: `${step.capability} चलाया`, didnt: `${step.capability} नहीं चलाया` };
       }
@@ -225,6 +235,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       clipboard_private: "उसे निजी के रूप में चिह्नित किया गया है",
       clipboard_not_text: "उसमें टेक्स्ट नहीं है",
       type_not_opened: "इस तरह की फ़ाइल कोड चला सकती है",
+      no_window: "कोई ऐप विंडो खुली नहीं है",
+      window_unreadable: "Windows बता नहीं पाया",
       folder_not_found: "ऐसा कोई फ़ोल्डर नहीं है",
     },
     unknown: "कुछ गड़बड़ हो गई",

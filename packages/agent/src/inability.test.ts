@@ -20,6 +20,7 @@ describe("checkInability", () => {
     ["I can't see your clipboard.", "clipboard.read"],
     ["I can't copy text for you.", "clipboard.write"],
     ["I can't set reminders.", "reminder.set"],
+    ["I can't see which app you are using.", "context.active"],
     ["I cannot check your battery.", "system.status"],
   ])("%s denies %s", (reply, id) => {
     expect(denied(reply)).toContain(id);
@@ -28,6 +29,7 @@ describe("checkInability", () => {
   it.each([
     "I can't read your emails.",
     "I can't open websites.",
+    "I can't see your screen.",
     "I can't delete files yet.",
     "I can't copy files yet.",
     "I can't cancel timers yet.",
