@@ -5,89 +5,51 @@ The handoff note between Claude Code sessions. Read it first; update it last
 
 ## Current state
 
-- Milestones 1-4 closed. **M4 (island) closed 2026-12-22** (plan `docs/plans/m4.md`, ADR 0010): the live
-  recheck passed all four slice-8 fixes (open view fits, Recent labels, Ctrl+Shift+Space, no happy
-  eyes on refusals). **M3 closed 2026-12-20** (plan `docs/plans/m3.md`, ADR 0008):
-  in `pnpm dev` on local Ollama `llama3.2:3b`, "battery kitna hai, notepad khol do, aur 2 minute
-  ka timer lagao" ran `system.status`, `app.open`, `reminder.set` in 3 of 3 runs (5-16 s each),
-  and every reminder fired. Last full run (2026-12-24): 1007 tests green (shared 136, host 271,
-  agent 270, ui 120, main 210); typecheck and lint clean. Boundary review: all issues fixed (2 passes,
-  ADR 0009: honest tier-1 undo, `tierOf`, app.open asks every time for risky entries).
-- **Model since 2026-12-21: NVIDIA NIM** (`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`), not
-  Ollama. The free tier is for testing and NVIDIA may use prompts: **no real personal data until
-  a paid provider**. Reasoning is off for NIM (4/4 tasks in ~2 s; on: 4/7 in 19-55 s) and any
-  that still comes never leaves host. 429: one wait and retry, then the user is told.
-- **Host crash fixed 2026-12-21:** `readLnkHints` decoded an odd number of UTF-16 bytes at an odd
-  address, which corrupts memory in Electron's Node only (plain Node is fine), so host died while
-  indexing the Start menu. `host-stall.process.test.ts` runs the built host to guard it. The
-  2026-12-20 symptom was a hang; only crashes were reproduced (see Known issues).
-- Model calls: host's OpenAI-compatible provider (plain fetch), env `TOTUM_MODEL_BASE_URL`,
-  `TOTUM_MODEL`, `TOTUM_MODEL_KEY`. Calls go agent -> main -> host; main stamps the task id,
-  caps 12 per task; host audits each call (`model.complete`, token counts, never messages).
-  The agent has no network (`connect-src 'none'` for good).
-- Agent loop (`packages/agent/src/loop.ts`): 10 steps, one retry for bad tool calls, stops on
-  `approval_reject_limit`, untrusted results labelled as data, replies list failed steps
-  from the real results, the only reasons shown (`reasons.ts` drops the model's own). New conversation restarts the agent (taint resets).
-  Main also restarts the agent after a request timeout (no stale run under a new task id).
-- Engine re-checks scope and `describe()` right before `run` (`changed_since_asked`).
-- Host: `node:sqlite`, `GrantStore`, `AuditLog`, `PermissionEngine`; programs spawned by absolute
-  path, cwd System32 (`packages/host/src/os/powershell.ts`).
+- **Milestone 5 (MVP scope) closed 2026-12-25** (`docs/plans/m5.md`, ADRs 0013-0016) with MVP-day Session D (spoken replies). Live checks passed that day: find + summarise a PDF, copy, `files.open`, `context.active`, spoken reply stopped with Esc.
+- Last full run (2026-12-25): 1,261 tests green (shared 154, host 420, agent 338, ui 137, main 212); typecheck and lint clean. Boundary review: one blocker (folder grants reached subfolders), fixed after the live checks; the rest is listed below.
+- **Files** (`host/src/capabilities/files-*.ts`): Documents, Downloads, Desktop only; links off the computer refused; PDF and .docx parsed in a killable worker. A folder grant is that folder only (ADR 0016).
+- **Permissions:** a step needing a grant and an approval asks once, granting for the session (ADR 0014). `CallRefused` fails impossible calls before any question. Scope and `describe()` are re-checked right before `run`. Untrusted results taint the conversation: every later call asks.
+- **Agent** (`agent/src/loop.ts`): 10 steps; one retry for a bad tool call and one for a false reply: claimed actions (`claims.ts`), denied abilities (`inability.ts`), PC state answered from memory (`live.ts`). New conversation or Stop restarts it (memory and taint reset).
+- **Speech:** host speaks replies with System.Speech when "Speak replies" is on (saved, off by default; ADR 0015).
+- **Model: NVIDIA NIM** (`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`), env `TOTUM_MODEL_BASE_URL`, `TOTUM_MODEL`, `TOTUM_MODEL_KEY`; calls go agent -> main -> host, 12 per task. The free tier may use prompts: **no real personal data until a paid provider**.
 
 ## Next
 
-1. MVP day (`docs/plans/mvp-day.md`): Session A done; the manual M2 check passed on
-   2026-12-22, all 8 steps (Claude ran it on screen).
-2. Session B: milestone 4 (island) done.
-3. Session E: the four bugs from the 2026-12-22 live check are fixed (claimed actions, launched apps
-   to the front, questions on the user's monitor, language mirroring). The 2026-12-24 live check found
-   four more, now fixed: stuck scroll gate, plain grant questions (ADR 0012), plain refusals, and
-   questions answered with "not done". **Live recheck 2026-12-24 passed.** Two small fixes from it, not
-   yet checked live: only the real reason for a failed step, and "I can't do that yet" (with an offer)
-   for things Totum has no capability for.
+1. Milestone 7, voice (`docs/plans/m7-voice.md`, a draft to approve first). Done when: "Hey Totum", a custom phrase or a double clap wakes it; push-to-talk works; it understands and answers aloud in English, Hindi and Hinglish; you can talk over it; dictation types into any app.
+2. Then milestones 6 (shell) and 8, in the MVP-day order (`docs/plans/mvp-day.md`).
 
 ## Done
 
 | Milestone | Date | Notes |
 | --- | --- | --- |
 | 0 Setup | 2026-10-03 | Context, skills, guardrails, workspace skeleton |
-| 1 Process skeleton | 2026-10-03 | Typed IPC, supervised agent + host, agent in sandboxed renderer (ADRs 0002-0004) |
-| 2 Permission spine | 2026-11-17 | Engine, grants, audit, dialogs, undo; boundary review done (ADRs 0005, 0007) |
-| 3 Agent loop + 4 capabilities | 2026-12-20 | Local model, loop, system.status, media.control, app.open, reminder.set (ADRs 0008, 0009) |
-| 4 Island | 2026-12-22 | Island window and UI, questions, Recent, Stop, hotkey, full-screen hide (ADR 0010) |
+| 1 Process skeleton | 2026-10-03 | Typed IPC, supervised agent + host, sandboxed agent (ADRs 0002-0004) |
+| 2 Permission spine | 2026-11-17 | Engine, grants, audit, dialogs, undo (ADRs 0005, 0007) |
+| 3 Agent loop + 4 capabilities | 2026-12-20 | Model, loop, system.status, media.control, app.open, reminder.set (ADRs 0008, 0009) |
+| 4 Island | 2026-12-22 | Island window and UI, questions, Recent, Stop, hotkey (ADRs 0010-0012) |
+| 5 Files, clipboard, context (MVP scope) | 2026-12-25 | 7 capabilities, one-question approvals, spoken replies (ADRs 0013-0016) |
 
 ## Open questions
 
-- Speech-to-text: decided, local sherpa-onnx (ADR 0006, `docs/toolkit.md`).
 - Trademark check for the name "Totum".
 
 ## Known issues and notes for later
 
-- Main restarts a host that exits, but nothing notices a host that hangs (requests just time
-  out). A ping from main would catch it. If host stops answering again, note whether the console
-  says "host exited unexpectedly".
-- **Milestone 9 (hardening):** an accessible approve path for screen-reader users (e.g.
-  hold-to-confirm): approving needs a real pointer click (ADR 0010); DPAPI storage for `TOTUM_MODEL_KEY` (env for now); full `.lnk`
-  parser for app.open risk (now a list, ADR 0009); volume undo via Core Audio; denied grants
-  match the exact scope only (ADR 0005); `test.danger` approval text can understate what runs;
-  undo tokens skip redaction; rejected approvals have no same-action memory.
-- Reply language is decided per message in the agent (`language.ts`); the model is told, not checked.
-  Main's own errors (e.g. a timeout) are still English.
-- A new capability needs its fixed words in `shared/capabilities/labels.ts` and `agent/outcomes.ts`;
-  "what can you do?" is answered from those words without the model (`abilities.ts`).
-- `missing.ts` lists requests Totum can't do yet (photos, email, closing apps...): when a capability
-  for one ships, remove its entry or Totum will keep refusing.
-- `claims.ts` is pattern lists: a new capability that acts needs its wordings added there. Clock-time reminders ("at 5 pm") rely on
-  the model counting minutes; `reminder.set` takes minutes only (two time fields confused it).
-- `media.control` uses SendKeys with VK codes (verified volume up/down here); no live run of
-  play/pause/next through the model yet.
-- The agent refuses tool names it didn't offer before sending (one retry), so those never reach
-  the audit log. Log them if it matters.
-- **Stop loses the conversation** (M4): it restarts the agent so nothing of the task keeps running.
-- Full-screen hiding is all-displays (Windows says only that a full-screen app is running).
-- Questions never expire or shrink by themselves (ADR 0011); there is no "later", only Reject.
-- Approval dialog has no Edit yet; planned for M5.
-- Trim URLs from agent console logs (`agent-window.ts`).
-- Dev: agent code changes need an app restart. `agent-sandbox.test.ts` launches Electron (~10 s).
-- If a future milestone reloads chat history into a restarted agent, restore the taint with it.
-- Packaging: disable DevTools in the UI window for production; set the AppUserModelId to the
-  installer's id (dev uses the Electron path so notifications show).
+- **No Hindi voice installed** on the user's PC (only David and Zira), and System.Speech sees classic voices only: Hindi replies use the English voice and read badly. Milestone 7 brings its own voice.
+- **The exact-action line of an approval (tier 2/3 and shaped steps) is still English**; titles, cues and buttons follow the user's language.
+- From the 2026-12-25 review, not fixed:
+  - `engine.ts`: a call refused before asking logs `{ refused: true }`, not which file. Store the redacted input.
+  - `os/parse.ts`: the parser worker inherits `TOTUM_MODEL_KEY`; pass `env: {}`. A separate process is milestone 9 (ADR 0013).
+  - `os/clipboard.ts`: the private marker and the text are read in separate clipboard accesses; use one data object.
+  - `os/active-window.ts`: Totum's path goes to PowerShell as raw UTF-8, so a non-ASCII install path may not be skipped; send base64.
+  - "Tier 1 · can be undone" (`format.ts`, `approval-words.ts`) is untrue for `files.open` and `app.open`.
+  - Guessed file names can be probed without a grant ("no such file", "type not opened"); accept and note in ADR 0013, or change.
+  - `files-read.ts`: no test reaches the file-swap check (`changed_since_asked`).
+- `files.search` seemed to take ~25 s live: the walk is ~30 ms; the wait was the next model call on NIM's free tier (~30 s).
+- Esc stops speech only while the island has focus. `supervisor.process.test.ts` (5 s limit) times out if all suites run at once.
+- A hung host is noticed only by timeouts; a ping from main would catch it.
+- **Milestone 9 (hardening):** approving without a pointer (screen readers); DPAPI for `TOTUM_MODEL_KEY`; a full `.lnk` parser for app.open; volume undo via Core Audio; `test.danger` text can understate what runs; undo tokens skip redaction; rejected approvals have no same-action memory. Packaging: no DevTools in production, the installer's AppUserModelId.
+- A new capability needs words in `shared/capabilities/labels.ts`, `agent/outcomes.ts`, `phrases.ts`, `claims.ts`, `inability.ts`, and its entry removed from `missing.ts`; `live.ts` too if it reads PC state.
+- `reminder.set` takes minutes only, so "at 5 pm" relies on the model's arithmetic. `media.control` play/pause/next has had no live run through the model.
+- Main's own errors are English. Tool names the agent wasn't offered are refused before the audit log. Trim URLs from agent console logs (`agent-window.ts`).
+- Full-screen hiding covers all displays. Questions never expire (ADR 0011) and have no Edit or "later". Agent code changes need an app restart in dev. If chat history is ever reloaded into a restarted agent, restore the taint too.
