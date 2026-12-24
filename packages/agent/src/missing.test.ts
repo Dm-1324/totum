@@ -65,3 +65,9 @@ describe("cannotDo", () => {
     ["hindi", "यह अभी मेरे बस में नहीं है।"],
   ] as const)("a general line in %s", (language, line) => expect(cannotDo([], tools, "x", language)).toBe(line));
 });
+
+describe("missingIn: what milestone 5 can do", () => {
+  it.each(["find the PDF I downloaded this week and tell me what it's about", "copy that summary", "copy the document summary"])("%s is not refused", (text) => {
+    expect(missingIn(text).missing).toEqual([]);
+  });
+});

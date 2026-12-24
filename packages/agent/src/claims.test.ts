@@ -122,3 +122,10 @@ describe("checkClaims: honest replies pass", () => {
     expect(checkClaims(reply, steps, user)).toEqual({ kept: reply, unsupported: [] });
   });
 });
+
+describe("checkClaims: the clipboard", () => {
+  it.each(["I copied the summary.", "Summary copy ho gaya.", "It is now copied to your clipboard."])("%s needs a real copy", (reply) => {
+    expect(checkClaims(reply, [], "copy that summary").unsupported).toContain("other");
+    expect(checkClaims(reply, [{ capability: "clipboard.write", input: { text: "x" }, ok: true }], "copy that summary").unsupported).toEqual([]);
+  });
+});

@@ -20,5 +20,7 @@ Downloads and Desktop only, and links are read before anything follows them.
 - Parsing in host's main thread with a promise timeout: a synchronous loop can't be interrupted.
 
 ## Consequences
-A native crash inside a worker would still take host down (supervised: it restarts). No OCR, so
+A native crash inside a worker would still take host down (supervised: it restarts). The memory
+limit is a watchdog on the whole process, checked every 50 ms, not an OS limit: a very fast
+allocation can still get past it. A separate parser process is on the milestone 9 list. No OCR, so
 scanned PDFs have no text. ripgrep and Windows Search are not used yet: search walks names only.

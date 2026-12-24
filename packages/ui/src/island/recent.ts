@@ -57,6 +57,10 @@ function ran(entry: AuditEntry): string {
       return "Looked in a folder";
     case "files.read":
       return "Read a file";
+    case "clipboard.read":
+      return "Read your clipboard";
+    case "clipboard.write":
+      return "Copied text";
     default:
       return `Ran ${entry.capability}`;
   }

@@ -53,11 +53,12 @@ interface Claim {
 
 const isApp = (s: Step) => s.capability === "app.open";
 const isReminder = (s: Step) => s.capability === "reminder.set";
+const isCopy = (s: Step) => s.capability === "clipboard.write";
 const media =
   (...actions: string[]) =>
   (s: Step) =>
     s.capability === "media.control" && actions.includes(String(s.input["action"]));
-const KNOWN = new Set(["app.open", "reminder.set", "media.control", "system.status", "files.search", "files.list", "files.read"]);
+const KNOWN = new Set(["app.open", "reminder.set", "media.control", "system.status", "files.search", "files.list", "files.read", "clipboard.read", "clipboard.write"]);
 const isUnknown = (s: Step) => !KNOWN.has(s.capability);
 const either =
   (...tests: Array<(s: Step) => boolean>) =>
@@ -110,17 +111,19 @@ const CLAIMS: readonly Claim[] = [
   {
     kind: "other",
     by: either(isUnknown),
-    pattern: re(`${FIRST}(?:sent|emailed|messaged|texted|deleted|closed|moved|renamed|saved|copied|pasted|installed|uninstalled|downloaded|uploaded|locked|restarted|rebooted|shut down|booked|ordered|posted|typed|clicked|cancell?ed|emptied)\\b`),
+    pattern: re(`${FIRST}(?:sent|emailed|messaged|texted|deleted|closed|moved|renamed|saved|pasted|installed|uninstalled|downloaded|uploaded|locked|restarted|rebooted|shut down|booked|ordered|posted|typed|clicked|cancell?ed|emptied)\\b`),
   },
-  { kind: "other", by: either(isUnknown), pattern: re(`${WILL}(?:send|email|message|delete|close|move|rename|save|copy|install|uninstall|download|upload|lock|restart|shut down|book|order|post|cancel)\\b`) },
+  { kind: "other", by: either(isUnknown), pattern: re(`${WILL}(?:send|email|message|delete|close|move|rename|save|install|uninstall|download|upload|lock|restart|shut down|book|order|post|cancel)\\b`) },
   {
     kind: "other",
     state: true,
     by: either(isUnknown),
-    pattern: re(String.raw`\b(?:e-?mail|message|mail|file|folder|app|window|screenshot|wi-?fi|bluetooth|timer|reminder|alarm)s?\b.*(?:${STATE})(?:sent|deleted|closed|moved|renamed|saved|copied|installed|uninstalled|downloaded|uploaded|cancell?ed|turned (?:on|off))\b`),
+    pattern: re(String.raw`\b(?:e-?mail|message|mail|file|folder|app|window|screenshot|wi-?fi|bluetooth|timer|reminder|alarm)s?\b.*(?:${STATE})(?:sent|deleted|closed|moved|renamed|saved|installed|uninstalled|downloaded|uploaded|cancell?ed|turned (?:on|off))\b`),
   },
-  { kind: "other", by: either(isUnknown), pattern: re(`\\b(?:bhej|delete|hata|save|copy|install|download|close|lock|restart|cancel)\\s+${PAST}|(?:भेज|डिलीट|हटा|सेव|कॉपी|इंस्टॉल|डाउनलोड)${D_PAST}`) },
+  { kind: "other", by: either(isUnknown), pattern: re(`\\b(?:bhej|delete|hata|save|install|download|close|lock|restart|cancel)\\s+${PAST}|(?:भेज|डिलीट|हटा|सेव|इंस्टॉल|डाउनलोड)${D_PAST}`) },
   { kind: "other", by: either(isUnknown, QUIET), pattern: re(`\\bband\\s+${PAST}|बंद${D_PAST}`) },
+  // clipboard.write
+  { kind: "other", by: isCopy, pattern: re(`${FIRST}copied\\b|${WILL}copy\\b|${STATE}copied\\b|\\bcopy\\s+${PAST}|कॉपी${D_PAST}`) },
   // A bare "Done." claims whatever was asked.
   { kind: "task", by: () => true, pattern: re(String.raw`^(?:(?:ok|okay|all|it's|it is|sab|kaam|haan)\s+)*(?:done|completed|ho\s+ga?ya|kar\s+diya)(?:\s+hai)?$|^(?:(?:काम|सब|हाँ)\s*)*(?:हो\s*गया|कर\s*दिया)(?:\s*है)?$`) },
 ];

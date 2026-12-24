@@ -50,6 +50,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
           return { did: "Looked in the folder", didnt: "Didn't look in the folder" };
         case "files.read":
           return { did: "Read the file", didnt: "Didn't read the file" };
+        case "clipboard.read":
+          return { did: "Read your clipboard", didnt: "Didn't read your clipboard" };
+        case "clipboard.write":
+          return { did: "Copied it", didnt: "Didn't copy it" };
         default:
           return { did: `Ran ${step.capability}`, didnt: `Didn't run ${step.capability}` };
       }
@@ -77,6 +81,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       parse_timeout: "reading it took too long",
       encrypted: "it's password protected",
       no_text: "it has no text in it",
+      clipboard_failed: "Windows didn't allow it",
+      clipboard_not_text: "there's something other than text on it",
       folder_not_found: "there's no such folder",
       invalid_input: "it isn't something in Documents, Downloads or Desktop",
     },
@@ -105,6 +111,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
           return { did: "Folder dekha", didnt: "Folder nahi dekha" };
         case "files.read":
           return { did: "File padhi", didnt: "File nahi padhi" };
+        case "clipboard.read":
+          return { did: "Clipboard padha", didnt: "Clipboard nahi padha" };
+        case "clipboard.write":
+          return { did: "Copy kiya", didnt: "Copy nahi kiya" };
         default:
           return { did: `${step.capability} chalaya`, didnt: `${step.capability} nahi chalaya` };
       }
@@ -132,6 +142,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       parse_timeout: "padhne mein bahut time lag raha tha",
       encrypted: "ispar password laga hai",
       no_text: "isme koi text nahi hai",
+      clipboard_failed: "Windows ne ise nahi hone diya",
+      clipboard_not_text: "usme text nahi hai",
       folder_not_found: "aisa koi folder nahi hai",
       invalid_input: "ye Documents, Downloads ya Desktop mein nahi mila",
     },
@@ -160,6 +172,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
           return { did: "फ़ोल्डर देखा", didnt: "फ़ोल्डर नहीं देखा" };
         case "files.read":
           return { did: "फ़ाइल पढ़ी", didnt: "फ़ाइल नहीं पढ़ी" };
+        case "clipboard.read":
+          return { did: "क्लिपबोर्ड पढ़ा", didnt: "क्लिपबोर्ड नहीं पढ़ा" };
+        case "clipboard.write":
+          return { did: "कॉपी किया", didnt: "कॉपी नहीं किया" };
         default:
           return { did: `${step.capability} चलाया`, didnt: `${step.capability} नहीं चलाया` };
       }
@@ -187,6 +203,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       parse_timeout: "पढ़ने में बहुत समय लग रहा था",
       encrypted: "इस पर पासवर्ड लगा है",
       no_text: "इसमें कोई टेक्स्ट नहीं है",
+      clipboard_failed: "Windows ने ऐसा नहीं होने दिया",
+      clipboard_not_text: "उसमें टेक्स्ट नहीं है",
       folder_not_found: "ऐसा कोई फ़ोल्डर नहीं है",
       invalid_input: "यह Documents, Downloads या Desktop में नहीं मिला",
     },

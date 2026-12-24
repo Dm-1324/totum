@@ -35,6 +35,8 @@ Files are only ever inside Documents, Downloads and Desktop, named like `Downloa
 | `files.search` (name, type, age) | 0 | app `totum-user-files` | names only; 20 results by default; untrusted | done |
 | `files.list` (one folder) | 0 | folder | links never followed; untrusted | done |
 | `files.read` (text, PDF, .docx) | 0 | the file's folder | 10 MB and 30 page caps, first 8000 characters; PDF/.docx in a worker with a 15 s limit; untrusted | done |
+| `clipboard.read` | 0 | app `windows-clipboard` | untrusted | done |
+| `clipboard.write` | 1 | app `windows-clipboard` | log keeps the size only; undo from memory, not after a restart or over an image | done |
 
 ## Stage 1: must have
 
@@ -42,8 +44,6 @@ Files are only ever inside Documents, Downloads and Desktop, named like `Downloa
 | --- | --- | --- | --- |
 | `context.active` (app, window title, selection, focused file) | 0 | 4 | planned |
 | `screen.capture` (active window) | 0 | 4 | planned |
-| `clipboard.read` | 0 | 4 | planned |
-| `clipboard.write` | 1 | 4 | planned |
 | `files.write` (automatic backup) | 1 | 5 | planned |
 | `shell.execute` (PowerShell, scoped folder) | 2 | 5 | planned |
 | `email.draft` (Gmail, Outlook) | 1 | 7 | planned |

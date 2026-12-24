@@ -33,16 +33,22 @@ export interface ExecResult {
 const noWindows: ExecResult = { ok: false, stdout: "", stderr: "SystemRoot is not set to an absolute path" };
 
 /** Runs `program(windowsDir)` with `args`. Fails without running when the Windows folder is unknown. */
-export function runProgram(program: (dir: string) => string, args: readonly string[], timeoutMs = 10_000): Promise<ExecResult> {
+/** `input`, when given, is written to the program's stdin. */
+export function runProgram(program: (dir: string) => string, args: readonly string[], timeoutMs = 10_000, input?: string): Promise<ExecResult> {
   const dir = windowsDir();
   if (!dir) return Promise.resolve(noWindows);
   return new Promise((resolve) => {
-    execFile(
+    const child = execFile(
       program(dir),
       args,
       { cwd: system32(dir), env: childEnv(), timeout: timeoutMs, windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
       (error, stdout, stderr) => resolve({ ok: error === null, stdout: String(stdout), stderr: String(stderr) }),
     );
+    if (input !== undefined) {
+      // A program that ended early closes the pipe; its result already says so.
+      child.stdin?.on("error", () => {});
+      child.stdin?.end(input);
+    }
   });
 }
 

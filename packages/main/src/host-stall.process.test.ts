@@ -8,8 +8,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { build } from "vite";
-import { docxFile, pdfFile } from "../../host/src/document.fixture.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const mainDir = join(import.meta.dirname, "..");
@@ -65,6 +65,12 @@ beforeAll(async () => {
   mkdirSync(programs, { recursive: true });
   for (let i = 0; i < 600; i++) writeFileSync(join(programs, `App ${i}.lnk`), shortcut(1278));
 
+  // Host's test files, bundled: main's own sources may not import them.
+  await bundle(join(mainDir, "..", "host", "src", "document.fixture.ts"), join(work, "fixtures"), "fixtures.mjs");
+  const { docxFile, pdfFile } = (await import(pathToFileURL(join(work, "fixtures", "fixtures.mjs")).href)) as {
+    docxFile: (xml: string) => Buffer;
+    pdfFile: (pages: string[]) => Buffer;
+  };
   const downloads = join(work, "Downloads");
   mkdirSync(downloads);
   writeFileSync(join(downloads, "plan.pdf"), pdfFile(["Lantern night"]));

@@ -54,6 +54,8 @@ const MISSING: readonly Missing[] = [
   },
   {
     asks: [re("files?|folders?|photos?|documents?|downloads", "फाइल|फ़ाइल|फोल्डर|फ़ोल्डर|फोटो|फ़ोटो"), re("delete|remove|move|rename|copy|hata\\w*|mita\\w*", "डिलीट|हटा|मिटा|कॉपी")],
+    // "copy that document summary" means the clipboard.
+    not: /\b(?:summary|summari\w*|text|clipboard|answer|reply)\b|सारांश|टेक्स्ट|क्लिपबोर्ड|जवाब/iu,
     words: { english: "delete, move or rename files", hinglish: "File delete, move ya rename karna", hindi: "फ़ाइल डिलीट, मूव या रीनेम करना" },
     app: "File Explorer",
   },

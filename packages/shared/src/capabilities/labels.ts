@@ -15,6 +15,8 @@ const LABELS: Record<string, Words> = {
   "files.search": { english: "Searching your files", hinglish: "Files dhoondh raha hoon", hindi: "फ़ाइलें ढूँढ रहा हूँ" },
   "files.list": { english: "Looking in a folder", hinglish: "Folder dekh raha hoon", hindi: "फ़ोल्डर देख रहा हूँ" },
   "files.read": { english: "Reading a file", hinglish: "File padh raha hoon", hindi: "फ़ाइल पढ़ रहा हूँ" },
+  "clipboard.read": { english: "Reading your clipboard", hinglish: "Clipboard padh raha hoon", hindi: "क्लिपबोर्ड पढ़ रहा हूँ" },
+  "clipboard.write": { english: "Copying", hinglish: "Copy ho raha hai", hindi: "कॉपी हो रहा है" },
 };
 
 const OTHER: Words = { english: "Working", hinglish: "Kaam ho raha hai", hindi: "काम हो रहा है" };
@@ -32,6 +34,8 @@ const ABILITIES: Record<string, Words> = {
   "files.search": { english: "find files in Documents, Downloads and Desktop", hinglish: "Documents, Downloads aur Desktop mein files dhoondhna", hindi: "Documents, Downloads और Desktop में फ़ाइलें ढूँढना" },
   "files.list": { english: "list folders", hinglish: "folder dikhana", hindi: "फ़ोल्डर दिखाना" },
   "files.read": { english: "read PDFs, Word and text files", hinglish: "PDF, Word aur text files padhna", hindi: "PDF, Word और टेक्स्ट फ़ाइलें पढ़ना" },
+  "clipboard.read": { english: "read your clipboard", hinglish: "clipboard padhna", hindi: "क्लिपबोर्ड पढ़ना" },
+  "clipboard.write": { english: "copy text for you", hinglish: "text copy karna", hindi: "टेक्स्ट कॉपी करना" },
 };
 
 /** What a capability lets Totum do, or undefined if nobody wrote words for it. */
@@ -81,6 +85,16 @@ const ASKS: Record<string, AskText> = {
     english: { title: "Read files here?", about: "Sends the text of files in this folder and below to the model." },
     hinglish: { title: "Yahan ki files padhu?", about: "Is folder ki files ka text model ko bhejta hai." },
     hindi: { title: "यहाँ की फ़ाइलें पढ़ूँ?", about: "इस फ़ोल्डर की फ़ाइलों का टेक्स्ट मॉडल को भेजता है।" },
+  },
+  "clipboard.read": {
+    english: { title: "Read your clipboard?", about: "Sends the text you copied to the model." },
+    hinglish: { title: "Clipboard padhu?", about: "Aapka copy kiya hua text model ko bhejta hai." },
+    hindi: { title: "क्लिपबोर्ड पढ़ूँ?", about: "आपका कॉपी किया टेक्स्ट मॉडल को भेजता है।" },
+  },
+  "clipboard.write": {
+    english: { title: "Copy to your clipboard?", about: "Replaces what you copied last." },
+    hinglish: { title: "Clipboard mein copy karu?", about: "Pichhla copy kiya hua hat jayega." },
+    hindi: { title: "क्लिपबोर्ड में कॉपी करूँ?", about: "पिछला कॉपी किया हुआ हट जाएगा।" },
   },
 };
 
