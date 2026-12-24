@@ -36,6 +36,14 @@ describe("documentParser", () => {
     expect(await parse(type, Buffer.from("not a document"), signal)).toEqual({ ok: false, code: "parse_failed" });
   }, 30_000);
 
+  it("kills a parser that makes host's memory balloon", async () => {
+    const stuck = join(mkdtempSync(join(tmpdir(), "totum-parse-")), "stuck.mjs");
+    writeFileSync(stuck, "for (;;) {}");
+    let used = 0;
+    const result = await documentParser(stuck, 5_000, () => (used += 600 * 1024 * 1024))(".pdf", Buffer.alloc(1), signal);
+    expect(result).toEqual({ ok: false, code: "file_too_big" });
+  });
+
   it("kills a parser that hangs, without blocking host", async () => {
     const stuck = join(mkdtempSync(join(tmpdir(), "totum-parse-")), "stuck.mjs");
     writeFileSync(stuck, "for (;;) {}");

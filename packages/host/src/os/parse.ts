@@ -9,6 +9,12 @@ import type { ParseJob, Parsed } from "./parse-worker.js";
 export const PARSE_TIMEOUT_MS = 15_000;
 export const MAX_PAGES = 30;
 const MAX_HEAP_MB = 256;
+/**
+ * The heap limit doesn't count buffers (what a decompression bomb fills), so the
+ * whole process is watched too and the worker killed if it grows this much.
+ */
+const MAX_GROWTH_BYTES = 512 * 1024 * 1024;
+const WATCH_MS = 50;
 
 export type ParseOutcome = Parsed | { ok: false; code: "parse_timeout" | "stopped" };
 export type DocumentParser = (type: ParseJob["type"], bytes: Uint8Array, signal: StopSignal) => Promise<ParseOutcome>;
@@ -19,7 +25,11 @@ function workerFile(): string {
   return existsSync(built) ? built : join(import.meta.dirname, "parse-worker.ts");
 }
 
-export function documentParser(file: string = workerFile(), timeoutMs = PARSE_TIMEOUT_MS): DocumentParser {
+export function documentParser(
+  file: string = workerFile(),
+  timeoutMs = PARSE_TIMEOUT_MS,
+  memory: () => number = () => process.memoryUsage.rss(),
+): DocumentParser {
   return (type, bytes, signal) =>
     new Promise((resolve) => {
       if (signal.aborted) return resolve({ ok: false, code: "stopped" });
@@ -30,10 +40,15 @@ export function documentParser(file: string = workerFile(), timeoutMs = PARSE_TI
         if (done) return;
         done = true;
         clearTimeout(timer);
+        clearInterval(watch);
         void worker?.terminate();
         resolve(outcome);
       };
       const timer = setTimeout(() => finish({ ok: false, code: "parse_timeout" }), timeoutMs);
+      const limit = memory() + MAX_GROWTH_BYTES;
+      const watch = setInterval(() => {
+        if (memory() > limit) finish({ ok: false, code: "file_too_big" });
+      }, WATCH_MS);
       try {
         worker = new Worker(file, { workerData: job, resourceLimits: { maxOldGenerationSizeMb: MAX_HEAP_MB } });
       } catch {
