@@ -42,13 +42,14 @@ const ABILITIES: Record<string, Words> = {
 export const abilityWords = (capability: string, language: ReplyLanguage = "english"): string | undefined =>
   Object.hasOwn(ABILITIES, capability) ? ABILITIES[capability]![language] : undefined;
 
-/** What a grant question says: a title in plain words, and one short line about it. */
+/** What a permission question says: a title in plain words, and one short line about it. */
 export interface AskWords {
   title: string;
   about: string;
 }
 
-type AskText = Record<ReplyLanguage, { title: string | ((target: string) => string); about: string }>;
+/** `exact` titles an approval, which shows the one thing it does, when that reads better. */
+type AskText = Record<ReplyLanguage, { title: string | ((target: string) => string); exact?: string; about: string }>;
 
 const ASKS: Record<string, AskText> = {
   "system.status": {
@@ -67,9 +68,9 @@ const ASKS: Record<string, AskText> = {
     hindi: { title: "मीडिया कंट्रोल करूँ?", about: "वॉल्यूम बदलता है, म्यूट, प्ले, पॉज़ और स्किप करता है।" },
   },
   "reminder.set": {
-    english: { title: "Set reminders?", about: "Shows a Windows notification when one is due." },
-    hinglish: { title: "Reminder lagau?", about: "Time hone par Windows notification dikhata hai." },
-    hindi: { title: "रिमाइंडर लगाऊँ?", about: "समय होने पर Windows नोटिफिकेशन दिखाता है।" },
+    english: { title: "Set reminders?", exact: "Set this reminder?", about: "Shows a Windows notification when one is due." },
+    hinglish: { title: "Reminder lagau?", exact: "Ye reminder lagau?", about: "Time hone par Windows notification dikhata hai." },
+    hindi: { title: "रिमाइंडर लगाऊँ?", exact: "यह रिमाइंडर लगाऊँ?", about: "समय होने पर Windows नोटिफिकेशन दिखाता है।" },
   },
   "files.search": {
     english: { title: "Search your files?", about: "Reads file names in Documents, Downloads and Desktop, not what's inside." },
@@ -82,9 +83,9 @@ const ASKS: Record<string, AskText> = {
     hindi: { title: "यह फ़ोल्डर देखूँ?", about: "इसमें फ़ाइलों के नाम देखता है, अंदर क्या है नहीं।" },
   },
   "files.read": {
-    english: { title: "Read files here?", about: "Sends the text of files in this folder and below to the model." },
-    hinglish: { title: "Yahan ki files padhu?", about: "Is folder ki files ka text model ko bhejta hai." },
-    hindi: { title: "यहाँ की फ़ाइलें पढ़ूँ?", about: "इस फ़ोल्डर की फ़ाइलों का टेक्स्ट मॉडल को भेजता है।" },
+    english: { title: (file) => `Read ${file}?`, about: "Sends the text of files in this folder and below to the model." },
+    hinglish: { title: (file) => `${file} padhu?`, about: "Is folder ki files ka text model ko bhejta hai." },
+    hindi: { title: (file) => `${file} पढ़ूँ?`, about: "इस फ़ोल्डर की फ़ाइलों का टेक्स्ट मॉडल को भेजता है।" },
   },
   "clipboard.read": {
     english: { title: "Read your clipboard?", about: "Sends the text you copied to the model." },
@@ -92,16 +93,22 @@ const ASKS: Record<string, AskText> = {
     hindi: { title: "क्लिपबोर्ड पढ़ूँ?", about: "आपका कॉपी किया टेक्स्ट मॉडल को भेजता है।" },
   },
   "clipboard.write": {
-    english: { title: "Copy to your clipboard?", about: "Replaces what you copied last." },
-    hinglish: { title: "Clipboard mein copy karu?", about: "Pichhla copy kiya hua hat jayega." },
-    hindi: { title: "क्लिपबोर्ड में कॉपी करूँ?", about: "पिछला कॉपी किया हुआ हट जाएगा।" },
+    english: { title: "Copy to your clipboard?", exact: "Copy this?", about: "Replaces what you copied last." },
+    hinglish: { title: "Clipboard mein copy karu?", exact: "Ise copy karu?", about: "Pichhla copy kiya hua hat jayega." },
+    hindi: { title: "क्लिपबोर्ड में कॉपी करूँ?", exact: "इसे कॉपी करूँ?", about: "पिछला कॉपी किया हुआ हट जाएगा।" },
   },
 };
 
-/** Words for a grant question, or undefined for a capability without any (or an app without its name). */
-export function askWords(capability: string, target: string | undefined, language: ReplyLanguage = "english"): AskWords | undefined {
+/** Words for a permission question, or undefined for a capability without any (or an app without its name). */
+export function askWords(
+  capability: string,
+  target: string | undefined,
+  language: ReplyLanguage = "english",
+  kind: "grant" | "approval" = "grant",
+): AskWords | undefined {
   if (!Object.hasOwn(ASKS, capability)) return undefined;
-  const { title, about } = ASKS[capability]![language];
+  const { title, exact, about } = ASKS[capability]![language];
+  if (kind === "approval" && exact) return { title: exact, about };
   if (typeof title === "string") return { title, about };
   return target ? { title: title(target), about } : undefined;
 }

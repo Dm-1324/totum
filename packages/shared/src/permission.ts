@@ -70,6 +70,8 @@ export const PermissionAsk = z.discriminatedUnion("kind", [
       scope: Scope,
       /** `describe(input)`: the exact command, path, recipient or content. */
       action: AskText,
+      /** As in a grant question: the name of the one thing this acts on. Titles the dialog. */
+      target: z.string().min(1).max(MAX_TARGET_LENGTH).optional(),
       /**
        * No grant covers this call yet: approving also grants the capability this scope for the
        * session, so the user is asked once (ADR 0014). The dialog must say so.

@@ -75,6 +75,7 @@ export function filesRead(folders: UserFolders, parse: DocumentParser = document
       if (!found) throw new Error("not a file inside Documents, Downloads or Desktop");
       return { kind: "folder", path: win32.dirname(found.real) };
     },
+    targetName: (input) => win32.basename(folders.locate(input.path)?.real ?? input.path),
     describe: (input) => `Read the text of ${folders.locate(input.path)?.real ?? input.path} and send it to the model`,
     async run(input, { signal }): Promise<Result<FilesReadOutput>> {
       const found = file(input.path);

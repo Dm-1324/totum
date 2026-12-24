@@ -1,11 +1,12 @@
-// The fixed words around a permission question, in the user's language. Approvals
-// use the English ones: the exact action they show is written by host in English.
+// The fixed words around a permission question, in the user's language. The exact
+// action an approval shows is written by host, in English.
 import type { GrantLifetime, ReplyLanguage, Tier } from "@totum/shared";
 import { lifetimeLabel, tierLabel } from "../format.js";
 
 export interface ApprovalWords {
   /** Title for a capability with no words of its own. */
   allow: (capability: string) => string;
+  run: (capability: string) => string;
   untrusted: string;
   hidden: string;
   /** Under text that needs scrolling. */
@@ -18,6 +19,9 @@ export interface ApprovalWords {
   refuse: string;
   allowFor: (lifetime: GrantLifetime) => string;
   hint: string;
+  reject: string;
+  approve: string;
+  approveHint: string;
 }
 
 const HINGLISH_TIERS: Record<Tier, string> = {
@@ -36,6 +40,7 @@ const HINDI_TIERS: Record<Tier, string> = {
 export const APPROVAL_WORDS: Record<ReplyLanguage, ApprovalWords> = {
   english: {
     allow: (capability) => `Allow ${capability}?`,
+    run: (capability) => `Run ${capability}?`,
     untrusted: "This step was suggested by content Totum read, not by you.",
     hidden: "This text has hidden characters, shown as [U+…].",
     lines: (count, readAll) => `${count} lines. ${readAll ? "You've reached the end." : "Scroll to the end first."}`,
@@ -46,31 +51,42 @@ export const APPROVAL_WORDS: Record<ReplyLanguage, ApprovalWords> = {
     refuse: "Don't allow",
     allowFor: (lifetime) => (lifetime === "always" ? "Always allow" : `Allow (${lifetimeLabel(lifetime).toLowerCase()})`),
     hint: "Enter and Esc don't allow. Only a click allows.",
+    reject: "Reject",
+    approve: "Approve",
+    approveHint: "Enter and Esc both reject. Only a click on Approve runs it.",
   },
   hinglish: {
     allow: (capability) => `${capability} allow karein?`,
+    run: (capability) => `${capability} chalaun?`,
     untrusted: "Ye step Totum ke padhe hue content se aaya hai, aapse nahi.",
     hidden: "Is text mein chhupe characters hain, [U+…] ki tarah dikhaye gaye.",
     lines: (count, readAll) => `${count} lines. ${readAll ? "Aap end tak pahunch gaye." : "Pehle end tak scroll karo."}`,
     tier: (tier) => HINGLISH_TIERS[tier],
     logged: "Log mein likha jayega",
     askedByYou: "Aapne kaha · log mein likha jayega",
-    grantsSession: "Approve karne se ye Totum band hone tak yahan allow rahega.",
+    grantsSession: "Haan karne se ye Totum band hone tak yahan allow rahega.",
     refuse: "Mat karo",
     allowFor: (lifetime) => (lifetime === "always" ? "Hamesha allow" : "Allow (is session)"),
     hint: "Enter aur Esc se allow nahi hota. Sirf click se hota hai.",
+    reject: "Mat karo",
+    approve: "Haan, karo",
+    approveHint: "Enter aur Esc se nahi hota. Sirf \"Haan, karo\" par click se hota hai.",
   },
   hindi: {
     allow: (capability) => `${capability} की अनुमति दें?`,
+    run: (capability) => `${capability} चलाऊँ?`,
     untrusted: "यह स्टेप Totum के पढ़े हुए कंटेंट से आया है, आपसे नहीं।",
     hidden: "इस टेक्स्ट में छिपे अक्षर हैं, [U+…] की तरह दिखाए गए।",
     lines: (count, readAll) => `${count} लाइनें। ${readAll ? "आप अंत तक पहुँच गए।" : "पहले अंत तक स्क्रॉल करें।"}`,
     tier: (tier) => HINDI_TIERS[tier],
     logged: "लॉग में लिखा जाएगा",
     askedByYou: "आपने कहा · लॉग में लिखा जाएगा",
-    grantsSession: "मंज़ूरी देने से Totum बंद होने तक यहाँ इसकी अनुमति रहेगी।",
+    grantsSession: "हाँ करने से Totum बंद होने तक यहाँ इसकी अनुमति रहेगी।",
     refuse: "अनुमति न दें",
     allowFor: (lifetime) => (lifetime === "always" ? "हमेशा अनुमति दें" : "अनुमति दें (यह सेशन)"),
     hint: "Enter और Esc से अनुमति नहीं मिलती। सिर्फ़ क्लिक से मिलती है।",
+    reject: "मत करो",
+    approve: "हाँ, करो",
+    approveHint: "Enter और Esc से नहीं होता। सिर्फ़ \"हाँ, करो\" पर क्लिक से होता है।",
   },
 };

@@ -240,6 +240,7 @@ export class PermissionEngine {
           tier,
           scope,
           action,
+          ...(target ? { target: clip(target, MAX_TARGET_LENGTH) } : {}),
           ...(needsGrant ? { grantsSession: true as const } : {}),
           shapedByUntrusted: call.shapedByUntrusted,
         });

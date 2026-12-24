@@ -126,6 +126,27 @@ describe("IslandApproval", () => {
     expect(onDecide.mock.calls).toEqual([[ASK_2, { decision: "approve" }]]);
   });
 
+  it.each([
+    ["files.read", "a.pdf", undefined, "Read a.pdf?", ["Reject", "Approve"]],
+    ["files.read", "a.pdf", "hinglish", "a.pdf padhu?", ["Mat karo", "Haan, karo"]],
+    ["files.read", "a.pdf", "hindi", "a.pdf पढ़ूँ?", ["मत करो", "हाँ, करो"]],
+    ["clipboard.write", undefined, undefined, "Copy this?", ["Reject", "Approve"]],
+    ["clipboard.write", undefined, "hinglish", "Ise copy karu?", ["Mat karo", "Haan, karo"]],
+    ["app.open", "Terminal", undefined, "Open Terminal?", ["Reject", "Approve"]],
+  ] as const)("titles an approval in plain words: %s %s (%s)", (capability, target, language, title, buttons) => {
+    setup(approvalAsk({ capability, ...(target ? { target } : {}) }), { language });
+    expect(screen.getByRole("heading").textContent).toBe(title);
+    expect(screen.getByRole("alertdialog").textContent).not.toContain(capability);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(buttons);
+    expect(screen.getByLabelText("Action").textContent).toBe("Delete every note.");
+  });
+
+  it("writes out hidden characters in a file's name, title included", () => {
+    setup(approvalAsk({ capability: "files.read", target: "a\u202Efdp.exe" }));
+    expect(screen.getByRole("heading").textContent).toBe("Read a[U+202E]fdp.exe?");
+    expect(screen.queryByText(/hidden characters/)).not.toBeNull();
+  });
+
   it("doesn't mention a grant when one already covers the step", () => {
     setup();
     expect(screen.queryByText(/also allows/)).toBeNull();

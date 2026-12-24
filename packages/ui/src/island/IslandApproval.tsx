@@ -16,7 +16,6 @@ import { Eyes } from "./Eyes.js";
 import { useReducedMotion } from "./useReducedMotion.js";
 import "./island.css";
 
-const APPROVAL_HINT = "Enter and Esc both reject. Only a click on Approve runs it.";
 /** Rounding and font metrics can leave a few px over; a hidden line is ~19 px. */
 const OVERFLOW_SLACK_PX = 4;
 
@@ -27,7 +26,7 @@ export interface IslandApprovalProps {
   askId: string;
   /** Exactly what host asked. */
   ask: UiPermissionAsk["ask"];
-  /** The user's language, for a grant question. Default English. */
+  /** The user's language, for the fixed words. Default English. */
   language?: ReplyLanguage | undefined;
   /** Why the last answer didn't go through. */
   error?: string | undefined;
@@ -76,14 +75,16 @@ function Question({
   const titleId = useId();
   const bodyId = useId();
 
-  const words = APPROVAL_WORDS[ask.kind === "grant" ? language : "english"];
-  const target = ask.kind === "grant" && ask.target ? visibleText(ask.target) : undefined;
-  const plain = ask.kind === "grant" ? askWords(ask.capability, target?.text, language) : undefined;
-  const title = ask.kind === "approval" ? `Run ${ask.capability}?` : (plain?.title ?? words.allow(ask.capability));
+  const words = APPROVAL_WORDS[language];
+  const target = ask.target ? visibleText(ask.target) : undefined;
+  const plain = askWords(ask.capability, target?.text, language, ask.kind);
+  const title = plain?.title ?? (ask.kind === "approval" ? words.run : words.allow)(ask.capability);
   // A grant shows what it acts on, or in short what it does; the model's description
   // only for a capability nobody wrote words for.
   const detail = ask.kind === "approval" ? visibleText(ask.action) : (target ?? visibleText(plain?.about ?? ask.summary));
-  const about = target && (plain?.about ?? visibleText(ask.kind === "grant" ? ask.summary : "").text);
+  // An approval's exact action says it all, unless it grants more than that one step.
+  const about =
+    ask.kind === "approval" ? ask.grantsSession && plain?.about : target && (plain?.about ?? visibleText(ask.summary).text);
   const scope = visibleText(scopeLabel(ask.scope));
 
   const decide = useCallback(
@@ -209,7 +210,7 @@ function Question({
         </div>
         {about && <p className="totum-approval-cue">{about}</p>}
         {ask.kind === "approval" && ask.grantsSession && <p className="totum-approval-cue">{words.grantsSession}</p>}
-        {(detail.hidden || scope.hidden) && <p className="totum-approval-cue">{words.hidden}</p>}
+        {(detail.hidden || scope.hidden || target?.hidden) && <p className="totum-approval-cue">{words.hidden}</p>}
         {needsScroll && (
           <p className="totum-approval-cue">
             {words.lines(detail.text.split("\n").length, readAll)}
@@ -240,7 +241,7 @@ function Question({
           onClick={() => decide({ decision: "deny" })}
           disabled={disabled}
         >
-          {ask.kind === "approval" ? "Reject" : words.refuse}
+          {ask.kind === "approval" ? words.reject : words.refuse}
         </button>
         {ask.kind === "approval" ? (
           <button
@@ -250,7 +251,7 @@ function Question({
             onClick={(event) => onAllow(event, { decision: "approve" })}
             disabled={disabled || !readAll}
           >
-            Approve
+            {words.approve}
           </button>
         ) : (
           ask.lifetimes.map((lifetime) => (
@@ -268,7 +269,7 @@ function Question({
         )}
       </div>
 
-      <div className="totum-approval-hint">{ask.kind === "approval" ? APPROVAL_HINT : words.hint}</div>
+      <div className="totum-approval-hint">{ask.kind === "approval" ? words.approveHint : words.hint}</div>
     </div>
   );
 }

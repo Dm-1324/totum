@@ -53,6 +53,14 @@ describe("files.read", () => {
     expect(await read("Downloads\\broken.pdf")).toMatchObject({ ok: false, code: "parse_failed", untrusted: false });
   }, 30_000);
 
+  it("names the file in the question", async () => {
+    const f = makeEngine({ capabilities: () => [erase(filesRead(s.folders))], fs: s.fs });
+    const user = scriptedUser([deny, deny]);
+    await f.engine.call(call("files.read", { path: "downloads/notes.txt" }), user.ask);
+    await f.engine.call(call("files.read", { path: "downloads/notes.txt" }, { shapedByUntrusted: true }), user.ask);
+    expect(user.asks).toMatchObject([{ kind: "grant", target: "notes.txt" }, { kind: "approval", target: "notes.txt" }]);
+  });
+
   it("cuts long text and says so", async () => {
     s.write("Downloads/long.md", "a".repeat(20_000));
     expect(await read("Downloads\\long.md")).toMatchObject({ ok: true, output: { truncated: true, text: "a".repeat(8_000) } });
