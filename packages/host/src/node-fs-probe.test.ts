@@ -25,6 +25,21 @@ describe("assertLocalLinks", () => {
     expect(() => assertLocalLinks("C:\\U\\a", chain.probe)).toThrow();
   });
 
+  it("resolves a relative link against where its parent really is, not where it was named", () => {
+    // C:\U\a -> C:\V\deep\b -> C:\W\dir; the link inside is relative to C:\W\dir.
+    const d = disk({
+      "C:\\U\\a": "C:\\V\\deep\\b",
+      "C:\\V\\deep\\b": "C:\\W\\dir",
+      "C:\\W\\dir\\rel": "..\\share",
+      "C:\\W\\share": "\\\\attacker\\share",
+    });
+    expect(() => assertLocalLinks("C:\\U\\a\\rel\\x", d.probe)).toThrow(/off this computer/);
+  });
+
+  it("returns the path with links replaced", () => {
+    expect(assertLocalLinks("C:\\U\\a\\x", disk({ "C:\\U\\a": "..\\b" }).probe)).toBe("C:\\b\\x");
+  });
+
   it("gives up on a loop", () => {
     expect(() => assertLocalLinks("C:\\U\\a", disk({ "C:\\U\\a": "C:\\U\\a" }).probe)).toThrow();
   });

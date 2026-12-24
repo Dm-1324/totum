@@ -20,9 +20,10 @@ const refused = () => Object.assign(new Error("a link leads off this computer"),
  * Throws unless every link on the way to `path` points at a local `C:\...`
  * path. Following a link to a network share (even to resolve it) makes Windows
  * connect there and offer the user's credentials, so each link is read, never
- * followed, before anything goes past it.
+ * followed, before anything goes past it. Returns the path with every link
+ * replaced by its target, which is what may then be resolved or opened.
  */
-export function assertLocalLinks(path: string, probe: LinkProbe = links, depth = 0): void {
+export function assertLocalLinks(path: string, probe: LinkProbe = links, depth = 0): string {
   if (depth > MAX_LINK_DEPTH || normalizeFolder(path) === undefined) throw refused();
   const resolved = win32.resolve(path);
   let current = win32.parse(resolved).root;
@@ -31,16 +32,16 @@ export function assertLocalLinks(path: string, probe: LinkProbe = links, depth =
     if (!probe.isLink(current)) continue;
     // `\\?\C:\...` is a local path written long; `\\?\UNC\...` stays refused.
     const target = probe.target(current).replace(/^\\\\\?\\(?=[a-zA-Z]:\\)/, "");
-    current = win32.resolve(win32.dirname(current), target);
-    assertLocalLinks(current, probe, depth + 1);
+    // The parent has no links left in it, so a relative target resolves as Windows would.
+    current = assertLocalLinks(win32.resolve(win32.dirname(current), target), probe, depth + 1);
   }
+  return current;
 }
 
 /** The real file system for canonicalFolder: native realpath (follows junctions), lstat that doesn't follow links. */
 export const nodeFsProbe: PathProbe = {
   realpath: (path) => {
-    assertLocalLinks(path);
-    return realpathSync.native(path);
+    return realpathSync.native(assertLocalLinks(path));
   },
   exists: (path) => lstatSync(path, { throwIfNoEntry: false }) !== undefined,
 };
