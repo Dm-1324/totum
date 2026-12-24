@@ -15,6 +15,7 @@ import {
   type Scope,
   type StopSignal,
 } from "@totum/shared";
+import { CallRefused } from "../refusal.js";
 import type { UserFolders } from "../user-folders.js";
 
 /** Searching all three folders is one grant; it reads names, never contents. */
@@ -100,7 +101,9 @@ export function filesList(folders: UserFolders): Capability<FilesListInput, File
     // Throwing (outside the three folders, or missing) makes the engine refuse before asking anything.
     scopeOf: (input): Scope => {
       const found = folders.locate(input.folder);
-      if (!found) throw new Error("not a folder inside Documents, Downloads or Desktop");
+      if (!found) {
+        throw new CallRefused("folder_not_found", "There is no such folder in Documents, Downloads or Desktop.", "Use files_search to find it.");
+      }
       return { kind: "folder", path: found.real };
     },
     describe: (input) => `List the files in ${folders.locate(input.folder)?.real ?? input.folder}`,

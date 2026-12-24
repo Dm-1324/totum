@@ -80,7 +80,7 @@ describe("files.list", () => {
     "refuses %s without asking",
     async (folder) => {
       const user = scriptedUser([]);
-      expect(await list(folder, engine(), user)).toMatchObject({ ok: false, code: "invalid_input" });
+      expect(await list(folder, engine(), user)).toMatchObject({ ok: false, code: "folder_not_found" });
       expect(user.asks).toEqual([]);
     },
   );

@@ -8,6 +8,7 @@ import { win32 } from "node:path";
 import { type Capability, type FilesReadInput, type FilesReadOutput, filesReadSpec, MAX_READ_CHARS, type Result, type Scope } from "@totum/shared";
 import { nodeFsProbe } from "../node-fs-probe.js";
 import { type DocumentParser, documentParser } from "../os/parse.js";
+import { CallRefused, NO_SUCH_FILE } from "../refusal.js";
 import type { UserFolders } from "../user-folders.js";
 
 /** Bigger files aren't read at all. */
@@ -23,6 +24,9 @@ const PARSE_FAILURES = {
   file_too_big: ["That file is too big to read.", "Tell the user; offer to open it instead."],
   stopped: ["The task was stopped.", "Don't continue the task."],
 } as const;
+
+const typeOf = (path: string) => win32.extname(path).toLowerCase();
+const documentType = (path: string) => DOCUMENT_TYPES.find((type) => type === typeOf(path));
 
 const refuse = (code: string, message: string, hint: string) => ({ ok: false, code, message, hint, untrusted: false }) as const;
 const changed = refuse("changed_since_asked", "That file changed while Totum was opening it, so it wasn't read.", "Ask the user whether to try again.");
@@ -72,7 +76,10 @@ export function filesRead(folders: UserFolders, parse: DocumentParser = document
     // The grant is for the folder the file really is in.
     scopeOf: (input): Scope => {
       const found = file(input.path);
-      if (!found) throw new Error("not a file inside Documents, Downloads or Desktop");
+      if (!found) throw NO_SUCH_FILE();
+      if (!documentType(found.real) && !TEXT_TYPES.has(typeOf(found.real))) {
+        throw new CallRefused("unsupported_type", "Totum can't read that kind of file.", "It reads .txt, .md, .csv, .json, .pdf and .docx. Tell the user.");
+      }
       return { kind: "folder", path: win32.dirname(found.real) };
     },
     targetName: (input) => win32.basename(folders.locate(input.path)?.real ?? input.path),
@@ -80,11 +87,7 @@ export function filesRead(folders: UserFolders, parse: DocumentParser = document
     async run(input, { signal }): Promise<Result<FilesReadOutput>> {
       const found = file(input.path);
       if (!found) return refuse("file_not_found", "That file isn't there.", "Use files_search to find it.");
-      const type = win32.extname(found.real).toLowerCase();
-      const document = DOCUMENT_TYPES.find((t) => t === type);
-      if (!document && !TEXT_TYPES.has(type)) {
-        return refuse("unsupported_type", "Totum can't read that kind of file.", "It reads .txt, .md, .csv, .json, .pdf and .docx. Tell the user.");
-      }
+      const document = documentType(found.real);
       try {
         const bytes = await contents(found.real);
         if (!Buffer.isBuffer(bytes)) return bytes;

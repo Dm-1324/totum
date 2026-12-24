@@ -74,24 +74,31 @@ describe("files.read", () => {
   it.each([
     ["Downloads\\huge.txt", Buffer.alloc(MAX_FILE_BYTES + 1, "a"), "file_too_big"],
     ["Downloads\\binary.txt", Buffer.from([1, 0, 2]), "unsupported_type"],
-    ["Downloads\\tool.exe", "MZ", "unsupported_type"],
   ])("refuses %s", async (path, content, code) => {
     s.write(path.replace("\\", "/"), content);
     expect(await read(path)).toMatchObject({ ok: false, code, untrusted: false });
+  });
+
+  it("refuses a type it can't read without asking anything", async () => {
+    s.write("Downloads/tool.exe", "MZ");
+    const f = makeEngine({ capabilities: () => [erase(filesRead(s.folders))], fs: s.fs });
+    const user = scriptedUser([]);
+    expect(await f.engine.call(call("files.read", { path: "Downloads\\tool.exe" }), user.ask)).toMatchObject({ code: "unsupported_type" });
+    expect(user.asks).toEqual([]);
   });
 
   it.each(["Downloads", "Documents", "Downloads\\folder"])("asks nothing for %s, which is a folder", async (path) => {
     s.write("Downloads/folder/a.txt");
     const f = makeEngine({ capabilities: () => [erase(filesRead(s.folders))], fs: s.fs });
     const user = scriptedUser([]);
-    expect(await f.engine.call(call("files.read", { path }), user.ask)).toMatchObject({ ok: false, code: "invalid_input" });
+    expect(await f.engine.call(call("files.read", { path }), user.ask)).toMatchObject({ ok: false, code: "file_not_found" });
     expect(user.asks).toEqual([]);
   });
 
   it("refuses a path through a link that leaves the three folders", async () => {
     s.write("Secret/key.txt", "secret");
     s.link("Downloads/shortcut", join(s.home, "Secret"));
-    expect(await read("Downloads\\shortcut\\key.txt")).toMatchObject({ ok: false, code: "invalid_input" });
+    expect(await read("Downloads\\shortcut\\key.txt")).toMatchObject({ ok: false, code: "file_not_found" });
   });
 });
 

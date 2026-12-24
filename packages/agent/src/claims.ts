@@ -15,6 +15,9 @@ export interface Step {
   code?: string;
 }
 
+/** `Downloads\report.pdf` -> `report.pdf`. */
+export const baseName = (path: unknown): string => (typeof path === "string" ? (path.split(/[\\/]/).at(-1) ?? "") : "");
+
 /** What a sentence claimed, in fixed words fit for the model and the user. */
 export type ClaimKind = "app" | "reminder" | "media" | "other" | "task";
 
@@ -51,14 +54,15 @@ interface Claim {
   by: (step: Step) => boolean;
 }
 
-const isApp = (s: Step) => s.capability === "app.open";
+/** An app or a file: "report.pdf is open" is claimed in the same words. */
+const isApp = (s: Step) => s.capability === "app.open" || s.capability === "files.open";
 const isReminder = (s: Step) => s.capability === "reminder.set";
 const isCopy = (s: Step) => s.capability === "clipboard.write";
 const media =
   (...actions: string[]) =>
   (s: Step) =>
     s.capability === "media.control" && actions.includes(String(s.input["action"]));
-const KNOWN = new Set(["app.open", "reminder.set", "media.control", "system.status", "files.search", "files.list", "files.read", "clipboard.read", "clipboard.write"]);
+const KNOWN = new Set(["app.open", "reminder.set", "media.control", "system.status", "files.search", "files.list", "files.read", "clipboard.read", "clipboard.write", "files.open"]);
 const isUnknown = (s: Step) => !KNOWN.has(s.capability);
 const either =
   (...tests: Array<(s: Step) => boolean>) =>
@@ -203,7 +207,7 @@ export function checkClaims(reply: string, steps: readonly Step[], userText: str
   const bad = new Map<number, Set<ClaimKind>>();
   const mark = (i: number, kind: ClaimKind) => bad.set(i, (bad.get(i) ?? new Set<ClaimKind>()).add(kind));
 
-  const nameOf = (s: Step) => words(String(s.input["name"] ?? ""));
+  const nameOf = (s: Step) => words(s.capability === "files.open" ? baseName(s.input["path"]) : String(s.input["name"] ?? ""));
   const opened = succeeded.filter(isApp).map(nameOf);
   const refused = steps.filter((s) => isApp(s) && !s.ok).map(nameOf);
   const asked = [...words(userText), ...refused.flat()];

@@ -96,3 +96,19 @@ export const filesReadSpec: CapabilitySpec<FilesReadInput, FilesReadOutput> = {
   input: FilesReadInput,
   output: FilesReadOutput,
 };
+
+export const FilesOpenInput = z.object({ path: UserPath }).strict();
+export type FilesOpenInput = z.infer<typeof FilesOpenInput>;
+
+export const FilesOpenOutput = z.object({ opened: z.string().min(1).max(500) }).strict();
+export type FilesOpenOutput = z.infer<typeof FilesOpenOutput>;
+
+export const filesOpenSpec: CapabilitySpec<FilesOpenInput, FilesOpenOutput> = {
+  id: "files.open",
+  tier: 1,
+  description:
+    "Opens a document, picture, song or video from Documents, Downloads or Desktop in its usual app, for the user to look at. " +
+    'To learn what is in a file use files_read. Use the path files_search gave. Example: {"path":"Downloads\\\\report.pdf"}',
+  input: FilesOpenInput,
+  output: FilesOpenOutput,
+};

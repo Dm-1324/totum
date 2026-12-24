@@ -12,6 +12,7 @@ describe("checkInability", () => {
   it.each([
     ["I can't read its contents directly.", "files.read"],
     ["I’m unable to open the PDF.", "files.read"],
+    ["I can't open the PDF.", "files.open"],
     ["I don't have access to your files.", "files.search"],
     ["Unfortunately, I cannot search your computer.", "files.search"],
     ["Main PDF nahi padh sakta.", "files.read"],

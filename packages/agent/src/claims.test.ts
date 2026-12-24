@@ -129,3 +129,13 @@ describe("checkClaims: the clipboard", () => {
     expect(checkClaims(reply, [{ capability: "clipboard.write", input: { text: "x" }, ok: true }], "copy that summary").unsupported).toEqual([]);
   });
 });
+
+describe("checkClaims: opening a file", () => {
+  const file = (ok: boolean): Step => ({ capability: "files.open", input: { path: "Downloads\\report.pdf" }, ok });
+  it("takes a real files.open as proof, and needs one", () => {
+    expect(unsupported("I've opened report.pdf.", [file(true)], "open the report")).toEqual([]);
+    expect(unsupported("The report is now open.", [file(true)], "open the report")).toEqual([]);
+    expect(unsupported("I've opened report.pdf.", [file(false)], "open the report")).toEqual(["app"]);
+    expect(unsupported("I've opened report.pdf.", [], "open the report")).toEqual(["app"]);
+  });
+});

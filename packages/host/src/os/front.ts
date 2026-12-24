@@ -15,8 +15,8 @@ export const FRONT_MS = 4_000;
 /** The helper ends itself after this. */
 const WATCH_SECONDS = 15;
 
-/** What was launched, so its window can be told from others. */
-export type FrontTarget = { kind: "lnk"; path: string } | { kind: "packaged"; appId: string };
+/** What was launched, so its window can be told from others. `any`: a file, whichever app opens it. */
+export type FrontTarget = { kind: "lnk"; path: string } | { kind: "packaged"; appId: string } | { kind: "any" };
 
 const CSHARP = String.raw`
 using System;

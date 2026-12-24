@@ -17,6 +17,7 @@ const LABELS: Record<string, Words> = {
   "files.read": { english: "Reading a file", hinglish: "File padh raha hoon", hindi: "फ़ाइल पढ़ रहा हूँ" },
   "clipboard.read": { english: "Reading your clipboard", hinglish: "Clipboard padh raha hoon", hindi: "क्लिपबोर्ड पढ़ रहा हूँ" },
   "clipboard.write": { english: "Copying", hinglish: "Copy ho raha hai", hindi: "कॉपी हो रहा है" },
+  "files.open": { english: "Opening a file", hinglish: "File khul rahi hai", hindi: "फ़ाइल खुल रही है" },
 };
 
 const OTHER: Words = { english: "Working", hinglish: "Kaam ho raha hai", hindi: "काम हो रहा है" };
@@ -36,6 +37,7 @@ const ABILITIES: Record<string, Words> = {
   "files.read": { english: "read PDFs, Word and text files", hinglish: "PDF, Word aur text files padhna", hindi: "PDF, Word और टेक्स्ट फ़ाइलें पढ़ना" },
   "clipboard.read": { english: "read your clipboard", hinglish: "clipboard padhna", hindi: "क्लिपबोर्ड पढ़ना" },
   "clipboard.write": { english: "copy text for you", hinglish: "text copy karna", hindi: "टेक्स्ट कॉपी करना" },
+  "files.open": { english: "open files", hinglish: "files kholna", hindi: "फ़ाइलें खोलना" },
 };
 
 /** What a capability lets Totum do, or undefined if nobody wrote words for it. */
@@ -96,6 +98,11 @@ const ASKS: Record<string, AskText> = {
     english: { title: "Copy to your clipboard?", exact: "Copy this?", about: "Replaces what you copied last." },
     hinglish: { title: "Clipboard mein copy karu?", exact: "Ise copy karu?", about: "Pichhla copy kiya hua hat jayega." },
     hindi: { title: "क्लिपबोर्ड में कॉपी करूँ?", exact: "इसे कॉपी करूँ?", about: "पिछला कॉपी किया हुआ हट जाएगा।" },
+  },
+  "files.open": {
+    english: { title: (file) => `Open ${file}?`, about: "Opens documents, pictures, music and video from this folder and below." },
+    hinglish: { title: (file) => `${file} kholu?`, about: "Is folder se documents, pictures, music aur video kholta hai." },
+    hindi: { title: (file) => `${file} खोलूँ?`, about: "इस फ़ोल्डर से डॉक्यूमेंट, तस्वीरें, संगीत और वीडियो खोलता है।" },
   },
 };
 

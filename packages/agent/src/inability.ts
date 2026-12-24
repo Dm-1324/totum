@@ -31,6 +31,8 @@ interface Tool {
   not?: RegExp;
 }
 
+const OPENS = re("open|khol\\w*", "खोल");
+
 const TOOLS: Record<string, Tool> = {
   "files.read": {
     asks: [
@@ -39,6 +41,7 @@ const TOOLS: Record<string, Tool> = {
     ],
     not: ELSEWHERE,
   },
+  "files.open": { asks: [OPENS, re(FILE, D_FILE)], not: ELSEWHERE },
   "files.search": {
     asks: [re("search|find|locate|look for|browse|access|dhoo?ndh\\w*|khoj\\w*", "ढूँढ|ढूंढ|खोज"), re(`${FILE}|downloads|desktop|computer|pc`, `${D_FILE}|कंप्यूटर`)],
     not: ELSEWHERE,
@@ -92,7 +95,11 @@ export function checkInability(reply: string, steps: readonly Step[], tools: rea
         if (not?.test(clause)) return false;
         return asks.every((p) => p.test(clause)) || (capability === "files.read" && found && READS_IT.test(clause));
       });
-      if (id) return void denied.add(id);
+      if (!id) continue;
+      denied.add(id);
+      // "I can't open the PDF" may be about reading it or showing it: name both.
+      if (id === "files.read" && OPENS.test(clause) && untried.includes("files.open")) denied.add("files.open");
+      return false;
     }
     return true;
   });

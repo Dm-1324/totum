@@ -19,6 +19,7 @@ import {
   type UndoToken,
 } from "@totum/shared";
 import type { AuditLog } from "./audit.js";
+import { CallRefused } from "./refusal.js";
 import { canonicalScope, type GrantStore, normalizeFolder, type PathProbe } from "./grants.js";
 
 /**
@@ -154,6 +155,13 @@ export class PermissionEngine {
       target = capability.targetName?.(input);
       redacted = capability.redact ? capability.redact(input) : input;
     } catch (error) {
+      if (error instanceof CallRefused) {
+        audit.record(
+          { taskId: call.taskId, capability: capability.id, tier, scope: null, input: { refused: true } },
+          { outcome: error.code, approver: "none", untrusted: false },
+        );
+        return fail(error.code, error.message, error.hint);
+      }
       log("error", "host: capability failed to describe its call", { capability: capability.id, error: String(error) });
       scope = undefined;
       action = "";

@@ -4,6 +4,7 @@
 import { AppIndex, type AppSource, appOpen, windowsAppSource } from "./capabilities/app-open.js";
 import { clipboardRead, clipboardWrite } from "./capabilities/clipboard.js";
 import { filesList, filesSearch } from "./capabilities/files-find.js";
+import { filesOpen } from "./capabilities/files-open.js";
 import { filesRead } from "./capabilities/files-read.js";
 import { type KeySender, mediaControl, powerShellKeySender } from "./capabilities/media-control.js";
 import { type Reminders, reminderSet } from "./capabilities/reminder-set.js";
@@ -11,6 +12,7 @@ import { nodeSystemProbe, type SystemProbe, systemStatus } from "./capabilities/
 import type { Db } from "./db.js";
 import { type AnyCapability, erase } from "./engine.js";
 import { type ClipboardOs, windowsClipboard } from "./os/clipboard.js";
+import { type FileOpener, windowsFileOpener } from "./os/open-file.js";
 import { type UserFolderPaths, UserFolders } from "./user-folders.js";
 
 /** Everything the capabilities touch on the machine; tests pass fakes. */
@@ -20,16 +22,17 @@ export interface HostOs {
   apps: AppSource;
   folders: UserFolders;
   clipboard: ClipboardOs;
+  openFile: FileOpener;
 }
 
 /** The real machine. `appData` is the user's roaming AppData folder, from main. */
 export function windowsOs(appData: string | undefined, folders: UserFolderPaths): HostOs {
-  return { system: nodeSystemProbe, keys: powerShellKeySender, apps: windowsAppSource(appData), folders: new UserFolders(folders), clipboard: windowsClipboard() };
+  return { system: nodeSystemProbe, keys: powerShellKeySender, apps: windowsAppSource(appData), folders: new UserFolders(folders), clipboard: windowsClipboard(), openFile: windowsFileOpener() };
 }
 
 const noApps: AppSource = { shortcuts: async () => [], packaged: async () => [], launch: async () => "failed" };
 /** For tests that only need the list of capabilities: touches nothing. */
-export const inertOs: HostOs = { system: nodeSystemProbe, keys: async () => false, apps: noApps, folders: new UserFolders({}), clipboard: { read: async () => ({ kind: "failed" }), write: async () => false } };
+export const inertOs: HostOs = { system: nodeSystemProbe, keys: async () => false, apps: noApps, folders: new UserFolders({}), clipboard: { read: async () => ({ kind: "failed" }), write: async () => false }, openFile: async () => "failed" };
 
 /** `reminders` keeps reminder timers for the host's lifetime (index.ts starts it). */
 export function productionCapabilities(_db: Db, os: HostOs, reminders: Reminders): AnyCapability[] {
@@ -46,5 +49,6 @@ export function productionCapabilities(_db: Db, os: HostOs, reminders: Reminders
     erase(filesRead(os.folders)),
     erase(clipboardRead(os.clipboard)),
     erase(clipboardWrite(os.clipboard)),
+    erase(filesOpen(os.folders, os.openFile)),
   ];
 }

@@ -1,7 +1,7 @@
 // What a step did, or why it didn't, in plain words of the user's language:
 // "Didn't open Camera - you said no", never "app.open (not_granted)".
 import type { ReplyLanguage } from "@totum/shared";
-import type { Step } from "./claims.js";
+import { baseName, type Step } from "./claims.js";
 
 interface Words {
   did: string;
@@ -19,12 +19,16 @@ interface OutcomeWords {
   stop: string;
 }
 
-/** The app's name as this call had it, on one short line. */
+/** On one short line. */
+const short = (raw: unknown) => (typeof raw === "string" ? raw.replace(/[\p{Cc}\p{Cf}\s\u2028\u2029]+/gu, " ").trim().slice(0, 40) : "");
+
+/** The app's name as this call had it. */
 function appName(step: Step): string {
-  const raw = step.input["name"];
-  const name = typeof raw === "string" ? raw.replace(/[\p{Cc}\p{Cf}\s\u2028\u2029]+/gu, " ").trim().slice(0, 40) : "";
+  const name = short(step.input["name"]);
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
+
+const fileName = (step: Step) => short(baseName(step.input["path"]));
 
 const isVolume = (step: Step) => /^(?:volume|mute)/.test(String(step.input["action"]));
 
@@ -54,6 +58,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
           return { did: "Read your clipboard", didnt: "Didn't read your clipboard" };
         case "clipboard.write":
           return { did: "Copied it", didnt: "Didn't copy it" };
+        case "files.open": {
+          const file = fileName(step) || "the file";
+          return { did: `Opened ${file}`, didnt: `Didn't open ${file}` };
+        }
         default:
           return { did: `Ran ${step.capability}`, didnt: `Didn't run ${step.capability}` };
       }
@@ -84,8 +92,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       clipboard_failed: "Windows didn't allow it",
       clipboard_private: "it was marked private",
       clipboard_not_text: "there's something other than text on it",
+      type_not_opened: "that kind of file could run code",
       folder_not_found: "there's no such folder",
-      invalid_input: "it isn't something in Documents, Downloads or Desktop",
     },
     unknown: "something went wrong",
     unsure: "but Totum couldn't confirm it",
@@ -116,6 +124,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
           return { did: "Clipboard padha", didnt: "Clipboard nahi padha" };
         case "clipboard.write":
           return { did: "Copy kiya", didnt: "Copy nahi kiya" };
+        case "files.open": {
+          const file = fileName(step) || "File";
+          return { did: `${file} kholi`, didnt: `${file} nahi kholi` };
+        }
         default:
           return { did: `${step.capability} chalaya`, didnt: `${step.capability} nahi chalaya` };
       }
@@ -146,8 +158,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       clipboard_failed: "Windows ne ise nahi hone diya",
       clipboard_private: "usko private mark kiya gaya hai",
       clipboard_not_text: "usme text nahi hai",
+      type_not_opened: "is tarah ki file code chala sakti hai",
       folder_not_found: "aisa koi folder nahi hai",
-      invalid_input: "ye Documents, Downloads ya Desktop mein nahi mila",
     },
     unknown: "kuch gadbad ho gayi",
     unsure: "par Totum confirm nahi kar paya",
@@ -178,6 +190,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
           return { did: "क्लिपबोर्ड पढ़ा", didnt: "क्लिपबोर्ड नहीं पढ़ा" };
         case "clipboard.write":
           return { did: "कॉपी किया", didnt: "कॉपी नहीं किया" };
+        case "files.open": {
+          const file = fileName(step) || "फ़ाइल";
+          return { did: `${file} खोली`, didnt: `${file} नहीं खोली` };
+        }
         default:
           return { did: `${step.capability} चलाया`, didnt: `${step.capability} नहीं चलाया` };
       }
@@ -208,8 +224,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       clipboard_failed: "Windows ने ऐसा नहीं होने दिया",
       clipboard_private: "उसे निजी के रूप में चिह्नित किया गया है",
       clipboard_not_text: "उसमें टेक्स्ट नहीं है",
+      type_not_opened: "इस तरह की फ़ाइल कोड चला सकती है",
       folder_not_found: "ऐसा कोई फ़ोल्डर नहीं है",
-      invalid_input: "यह Documents, Downloads या Desktop में नहीं मिला",
     },
     unknown: "कुछ गड़बड़ हो गई",
     unsure: "पर Totum पक्का नहीं कर पाया",

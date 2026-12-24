@@ -172,7 +172,7 @@ export class Conversation {
             if (kind === "other") return false;
             // A bare "Done." after a failed step, or for something Totum can't do, is already answered.
             if (kind === "task") return failures === "" && !unable;
-            if (steps.some((s) => !s.ok && s.capability === CAPABILITY_OF[kind])) return false;
+            if (steps.some((s) => !s.ok && CAPABILITY_OF[kind].includes(s.capability))) return false;
             return beyond.missing.length === 0 || REQUESTS[kind].test(userText);
           });
           const untried = missing.length > 0 ? say.untried(missing.map((kind) => say.kinds[kind]).join(", ")) : "";
@@ -270,12 +270,12 @@ function stable(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
-const CAPABILITY_OF: Record<ClaimKind, string | undefined> = {
-  app: "app.open",
-  reminder: "reminder.set",
-  media: "media.control",
-  other: undefined,
-  task: undefined,
+const CAPABILITY_OF: Record<ClaimKind, readonly string[]> = {
+  app: ["app.open", "files.open"],
+  reminder: ["reminder.set"],
+  media: ["media.control"],
+  other: [],
+  task: [],
 };
 
 const UNASKED =
