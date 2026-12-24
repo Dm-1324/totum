@@ -6,7 +6,7 @@ The handoff note between Claude Code sessions. Read it first; update it last
 ## Current state
 
 - **Milestone 5 (MVP scope) closed 2026-12-25** (`docs/plans/m5.md`, ADRs 0013-0016) with MVP-day Session D (spoken replies). Live checks passed that day: find + summarise a PDF, copy, `files.open`, `context.active`, spoken reply stopped with Esc.
-- Last full run (2026-12-25): 1,261 tests green (shared 154, host 420, agent 338, ui 137, main 212); typecheck and lint clean. Boundary review: one blocker (folder grants reached subfolders), fixed after the live checks; the rest is listed below.
+- Last full run (2026-12-25): 1,273 tests green (shared 154, host 432, agent 338, ui 137, main 212); typecheck and lint clean. Boundary review: one blocker (folder grants reached subfolders), fixed after the live checks; the rest is listed below.
 - **Files** (`host/src/capabilities/files-*.ts`): Documents, Downloads, Desktop only; links off the computer refused; PDF and .docx parsed in a killable worker. A folder grant is that folder only (ADR 0016).
 - **Permissions:** a step needing a grant and an approval asks once, granting for the session (ADR 0014). `CallRefused` fails impossible calls before any question. Scope and `describe()` are re-checked right before `run`. Untrusted results taint the conversation: every later call asks.
 - **Agent** (`agent/src/loop.ts`): 10 steps; one retry for a bad tool call and one for a false reply: claimed actions (`claims.ts`), denied abilities (`inability.ts`), PC state answered from memory (`live.ts`). New conversation or Stop restarts it (memory and taint reset).
@@ -39,13 +39,12 @@ The handoff note between Claude Code sessions. Read it first; update it last
 - **The exact-action line of an approval (tier 2/3 and shaped steps) is still English**; titles, cues and buttons follow the user's language.
 - From the 2026-12-25 review, not fixed:
   - `engine.ts`: a call refused before asking logs `{ refused: true }`, not which file. Store the redacted input.
-  - `os/clipboard.ts`: the private marker and the text are read in separate clipboard accesses; use one data object.
   - `os/active-window.ts`: Totum's path goes to PowerShell as raw UTF-8, so a non-ASCII install path may not be skipped; send base64.
   - "Tier 1 · can be undone" (`format.ts`, `approval-words.ts`) is untrue for `files.open` and `app.open`.
   - Guessed file names can be probed without a grant ("no such file", "type not opened"); accept and note in ADR 0013, or change.
   - `files-read.ts`: no test reaches the file-swap check (`changed_since_asked`).
 - `files.search` seemed to take ~25 s live: the walk is ~30 ms; the wait was the next model call on NIM's free tier (~30 s).
-- Esc stops speech only while the island has focus. `supervisor.process.test.ts` (5 s limit) times out if all suites run at once.
+- Esc stops speech only while the island has focus. `supervisor.process.test.ts` (5 s limit) times out if all suites run at once; `host-db.process.test.ts` sometimes fails deleting its temp folder (Windows still holds the database), a rerun passes.
 - A hung host is noticed only by timeouts; a ping from main would catch it.
 - **Milestone 9 (hardening):** approving without a pointer (screen readers); DPAPI for `TOTUM_MODEL_KEY`; a full `.lnk` parser for app.open; volume undo via Core Audio; `test.danger` text can understate what runs; undo tokens skip redaction; rejected approvals have no same-action memory. Packaging: no DevTools in production, the installer's AppUserModelId.
 - A new capability needs words in `shared/capabilities/labels.ts`, `agent/outcomes.ts`, `phrases.ts`, `claims.ts`, `inability.ts`, and its entry removed from `missing.ts`; `live.ts` too if it reads PC state.

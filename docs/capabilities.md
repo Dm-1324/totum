@@ -37,7 +37,7 @@ Files are only ever inside Documents, Downloads and Desktop, named like `Downloa
 | `files.read` (text, PDF, .docx) | 0 | the file's folder | 10 MB and 30 page caps, first 8000 characters; PDF/.docx in a worker with a 15 s limit; untrusted | done |
 | `files.open` (default app) | 1 | the file's folder | listed document, picture, music and video types only, the rest refused unasked; no undo | done |
 | `context.active` (app, window title) | 0 | app `windows-active-window` | read on call; skips Totum's own windows; titles untrusted | done |
-| `clipboard.read` | 0 | app `windows-clipboard` | untrusted; refuses what a password manager marked private | done |
+| `clipboard.read` | 0 | app `windows-clipboard` | untrusted; refuses what a password manager marked private, checked again after reading | done |
 | `clipboard.write` | 1 | app `windows-clipboard` | log keeps the size only; undo from memory, not after a restart or over an image | done |
 
 ## Stage 1: must have

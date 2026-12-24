@@ -11,6 +11,7 @@ export type ClipState =
   | { kind: "other" }
   /** Marked by its app as not to be kept or shared (password managers do): never read. */
   | { kind: "private" }
+  /** Windows refused, or the clipboard kept changing while it was read. */
   | { kind: "failed" };
 
 export interface ClipboardOs {
@@ -20,7 +21,13 @@ export interface ClipboardOs {
 
 const MAX_KEPT_CHARS = 500_000;
 
-const PREAMBLE = "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.Windows.Forms; $c = [System.Windows.Forms.Clipboard]; ";
+const STOP = "$ErrorActionPreference = 'Stop'; ";
+const FORMS = "Add-Type -AssemblyName System.Windows.Forms; $c = [System.Windows.Forms.Clipboard]; ";
+/** What the read script reads from; the race tests swap in a fake with the same names. */
+export const CLIPBOARD_SOURCE =
+  FORMS +
+  `Add-Type -Namespace Totum -Name Clip -MemberDefinition '[DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();'; ` +
+  "function Get-Sequence { [Totum.Clip]::GetClipboardSequenceNumber() }; ";
 /**
  * Whether the data object `$d` carries one of the markers Windows and password
  * managers use for secrets. A history or cloud flag that isn't clearly "yes" counts.
@@ -31,15 +38,29 @@ export const IS_PRIVATE =
   "foreach ($f in 'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard') { if ($d.GetDataPresent($f)) { " +
   "$v = $d.GetData($f); if (-not ($v -is [IO.MemoryStream] -and $v.Length -ge 4 -and [BitConverter]::ToInt32($v.ToArray(), 0) -ne 0)) { return $true } } }; " +
   "return $false }; ";
+/**
+ * Windows numbers every clipboard change. Text is returned only if nothing changed
+ * from before the marker check until after a second one; otherwise it is dropped
+ * and read again. Several tries, as an app that renders its text late also counts
+ * as a change. A number of 0 means Windows won't say, so nothing is read.
+ */
 const READ =
-  PREAMBLE +
+  STOP +
+  CLIPBOARD_SOURCE +
   IS_PRIVATE +
-  "if (Test-Private $c::GetDataObject()) { 'private' } elseif ($c::ContainsText()) { $t = $c::GetText(); $k = 'text'; " +
+  "$answer = 'changing'; foreach ($try in 1..5) { " +
+  "$before = Get-Sequence; if ($before -eq 0) { break }; " +
+  "$d = $c::GetDataObject(); if (Test-Private $d) { $answer = 'private'; break }; " +
+  "if ($c::ContainsText()) { $t = $c::GetText(); $k = 'text'; " +
   `if ($t.Length -gt ${MAX_KEPT_CHARS}) { $t = $t.Substring(0, ${MAX_KEPT_CHARS}); $k = 'big' }; ` +
-  "$k + ':' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($t)) } " +
-  "elseif ($c::GetDataObject().GetFormats().Count -eq 0) { 'empty' } else { 'other' }";
+  "$now = $k + ':' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($t)) } " +
+  "elseif ($d.GetFormats().Count -eq 0) { $now = 'empty' } else { $now = 'other' }; " +
+  "$d = $c::GetDataObject(); if (Test-Private $d) { $answer = 'private'; break }; " +
+  "if ((Get-Sequence) -eq $before) { $answer = $now; break }; " +
+  "Start-Sleep -Milliseconds 50 }; $answer";
 const WRITE =
-  PREAMBLE +
+  STOP +
+  FORMS +
   "$t = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd())); " +
   "if ($t.Length -eq 0) { $c::Clear() } else { $c::SetText($t) }";
 
