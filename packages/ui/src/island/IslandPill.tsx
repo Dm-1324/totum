@@ -66,14 +66,24 @@ const DEFAULT_ARIA_LABELS: Record<CompactIslandState, string> = {
   approved: "Approved",
 };
 
+export type PillRing = "none" | "teal" | "teal-soft";
+
 export interface IslandPillProps {
   state: IslandState;
   /** A question was set aside: amber eyes until it's answered. */
   needsYou?: boolean | undefined;
   /** The `done` result is a failure or refusal: neutral eyes, not the happy arcs. */
   failed?: boolean | undefined;
-  /** Height of the expanded views (`ask`, `open`) when their content needs more than the design's. */
+  /** Explicit width override (`"auto"` sizes to fit content, e.g. live voice transcripts). */
+  width?: number | "auto" | undefined;
+  /** Height override (for expanded views or taller voice pills). */
   height?: number | undefined;
+  /** Border radius override in pixels. */
+  radius?: number | undefined;
+  /** Subtle outer ring highlight. Use teal only when the mic is open. */
+  ring?: PillRing | undefined;
+  /** Extra CSS class on the pill shell. */
+  className?: string | undefined;
   /** Current step text shown in `act` state. */
   stepText?: string | undefined;
   /** Optional compact step counter shown in `act` state, e.g. "2/4". */
@@ -87,8 +97,10 @@ export interface IslandPillProps {
   onClick?: (() => void) | undefined;
   /** Accessible label for the compact pill button. */
   ariaLabel?: string | undefined;
-  /** Content rendered inside the pill when `state` is `"ask"` or `"open"`. */
+  /** Content rendered inside the pill when `state` is `"ask"` or `"open"`, or when `customCompact` is set. */
   children?: ReactNode;
+  /** When true, renders `children` directly inside the pill shell (used by voice island variants). */
+  customCompact?: boolean | undefined;
 }
 
 function isCompactState(state: IslandState): state is CompactIslandState {
@@ -127,7 +139,11 @@ export function IslandPill({
   state,
   needsYou = false,
   failed = false,
+  width,
   height,
+  radius,
+  ring = "none",
+  className,
   stepText,
   stepProgress,
   resultText,
@@ -137,19 +153,29 @@ export function IslandPill({
   onClick,
   ariaLabel,
   children,
+  customCompact = false,
 }: IslandPillProps) {
   const isReducedMotion = useReducedMotion(reducedMotion);
   const size = PILL_SIZES[state];
   const compact = isCompactState(state);
   const lineText = state === "act" ? stepText : state === "done" ? resultText : undefined;
 
+  const resolvedWidth = width === undefined ? `${size.width}px` : width === "auto" ? "auto" : `${width}px`;
+  const resolvedHeight =
+    height !== undefined && (state === "ask" || state === "open" || customCompact) ? height : size.height;
+  const resolvedRadius = radius ?? size.radius;
+
   const pillStyle: CSSProperties = {
-    width: `${size.width}px`,
-    borderRadius: `${size.radius}px`,
-    height: `${(state === "ask" || state === "open" ? height : undefined) ?? size.height}px`,
+    width: resolvedWidth,
+    borderRadius: `${resolvedRadius}px`,
+    height: `${resolvedHeight}px`,
   };
 
-  const pillClass = ["totum-pill", compact ? "" : "totum-pill-expanded"].filter(Boolean).join(" ");
+  const ringClass =
+    ring === "teal" ? "totum-pill-ring-teal" : ring === "teal-soft" ? "totum-pill-ring-teal-soft" : "";
+  const pillClass = ["totum-pill", compact ? "" : "totum-pill-expanded", ringClass, className ?? ""]
+    .filter(Boolean)
+    .join(" ");
   const enterClass = isReducedMotion ? "" : "totum-pill-in";
   const barClass = ["totum-pill-bar", isReducedMotion ? "" : "totum-wave"].filter(Boolean).join(" ");
 
@@ -158,10 +184,26 @@ export function IslandPill({
       className={pillClass}
       data-testid="totum-pill"
       data-state={state}
+      data-ring={ring}
       data-reduced-motion={isReducedMotion ? "true" : "false"}
       style={pillStyle}
     >
-      {compact ? (
+      {customCompact ? (
+        onClick ? (
+          <button
+            type="button"
+            className="totum-pill-row totum-pill-row-custom"
+            onClick={onClick}
+            aria-label={ariaLabel ?? (compact ? DEFAULT_ARIA_LABELS[state] : undefined)}
+          >
+            {children}
+          </button>
+        ) : (
+          <div className="totum-pill-row totum-pill-row-custom" aria-label={ariaLabel}>
+            {children}
+          </div>
+        )
+      ) : compact ? (
         <button
           type="button"
           className="totum-pill-row"

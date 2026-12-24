@@ -1,0 +1,138 @@
+/* Shared dark settings page layout and sidebar nav.
+ * Design source: docs/design/voice/VoiceSettings.dc.html and docs/design/brain/Memory.dc.html.
+ */
+
+.totum-settings-shell {
+  min-height: 100%;
+  background: var(--totum-island-bg);
+  color: var(--totum-text-primary);
+  font-family: var(--totum-font-sans);
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.totum-settings-nav {
+  flex: 1 1 240px;
+  max-width: 260px;
+  min-width: 220px;
+  background: #111217;
+  border-right: 1px solid #1f2127;
+  box-sizing: border-box;
+  padding: 20px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.totum-settings-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 16px;
+}
+
+.totum-settings-eyes-pill {
+  height: 26px;
+  padding: 0 9px;
+  background: #000000;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+}
+
+.totum-settings-brand-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--totum-text-primary);
+}
+
+.totum-settings-nav-item {
+  min-height: 40px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--totum-text-secondary);
+  text-align: left;
+  font-family: var(--totum-font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.totum-settings-nav-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--totum-text-primary);
+}
+
+.totum-settings-nav-item[aria-current="page"] {
+  background: var(--totum-panel-bg);
+  color: var(--totum-text-primary);
+  font-weight: 600;
+}
+
+.totum-settings-nav-item:focus-visible {
+  outline: 2px solid var(--totum-teal);
+  outline-offset: -2px;
+}
+
+.totum-settings-main {
+  flex: 999 1 560px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 36px 40px 40px;
+  display: flex;
+  justify-content: center;
+}
+
+.totum-settings-col {
+  width: 100%;
+  max-width: 860px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.totum-settings-col-wide {
+  max-width: 880px;
+  gap: 20px;
+}
+
+.totum-settings-h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--totum-text-primary);
+}
+
+.totum-settings-lead {
+  margin: 6px 0 0;
+  font-size: 14.5px;
+  color: var(--totum-text-muted);
+}
+
+.totum-settings-card {
+  background: #111217;
+  border: 1px solid #1f2127;
+  border-radius: 18px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.totum-settings-h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--totum-text-primary);
+}
+
+.totum-settings-divider {
+  border-top: 1px solid #1f2127;
+}
