@@ -3,7 +3,7 @@
 // stays open until the user answers it, stops the task, or its process goes
 // away: it never expires (ADR 0011). With no window to ask in, it answers
 // `timeout`. It never decides anything: host's engine does. See docs/plans/m2.md slice 4.
-import type { Log, PermissionAsk, PermissionDecision, UiErrorCode, UiPermissionAsk } from "@totum/shared";
+import type { Log, PermissionAsk, PermissionDecision, ReplyLanguage, UiErrorCode, UiPermissionAsk } from "@totum/shared";
 
 /** An approving answer sooner than this after the question appeared is ignored (double-click guard). */
 export const MIN_SHOWN_MS = 500;
@@ -52,12 +52,27 @@ export class PermissionBroker {
   /** Tasks the user stopped: a question of theirs still on the way is refused unseen. */
   readonly #stopped = new Set<string>();
 
+  /** What each task's user writes in, so its questions use the same words. Newest 100. */
+  readonly #languages = new Map<string, ReplyLanguage>();
+
   constructor(options: BrokerOptions) {
     this.#o = options;
   }
 
   get openCount(): number {
     return this.#open.size;
+  }
+
+  /** The language of this task's questions. */
+  speak(taskId: string, language: ReplyLanguage): void {
+    this.#languages.delete(taskId); // re-insert: newest last
+    this.#languages.set(taskId, language);
+    if (this.#languages.size > 100) this.#languages.delete(this.#languages.keys().next().value!);
+  }
+
+  #payload(id: string, ask: PermissionAsk): UiPermissionAsk {
+    const language = this.#languages.get(ask.taskId);
+    return { id, ask, ...(language ? { language } : {}) };
   }
 
   /** Host asked something. */
@@ -70,7 +85,7 @@ export class PermissionBroker {
       this.#o.answer(id, { decision: "deny" });
       return;
     }
-    if (!this.#o.show({ id, ask })) {
+    if (!this.#o.show(this.#payload(id, ask))) {
       this.#o.log("warn", "main: no window to ask the user in; answering timeout", { id });
       this.#o.answer(id, { decision: "timeout" });
       return;
@@ -134,7 +149,7 @@ export class PermissionBroker {
   reshow(): void {
     for (const [id, open] of this.#open) {
       open.openedAt = this.#now();
-      this.#o.show({ id, ask: open.ask });
+      this.#o.show(this.#payload(id, open.ask));
     }
   }
 

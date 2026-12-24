@@ -31,6 +31,7 @@ import {
   type Log,
   PermissionAnswerRequest,
   type PermissionAnswerReply,
+  type ReplyLanguage,
   type Schema,
   type UiErrorCode,
 } from "@totum/shared";
@@ -83,6 +84,8 @@ export function relayCapabilityRequest(
     log: Log;
     /** Shows the user what the task is doing, in fixed words. */
     step?: (label: string) => void;
+    /** The language the user is asked in, should this call need a question. */
+    speak?: (taskId: string, language: ReplyLanguage) => void;
   },
 ): void {
   const { agent, host, taint, log } = deps;
@@ -99,6 +102,7 @@ export function relayCapabilityRequest(
     return;
   }
   deps.step?.(capabilityLabel(message.call.capability, message.language).doing);
+  if (message.language) deps.speak?.(taskId, message.language);
   const shapedByUntrusted = message.call.shapedByUntrusted || taint.tainted;
   void host.call({ ...message.call, taskId, shapedByUntrusted }).then((result) => {
     // Mark before the agent can see the content and act on it.

@@ -1,4 +1,4 @@
-import type { PermissionDecision, UiPermissionAsk } from "@totum/shared";
+import { askWords, type PermissionDecision, type ReplyLanguage, type UiPermissionAsk } from "@totum/shared";
 import {
   useCallback,
   useEffect,
@@ -9,18 +9,16 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
-import { lifetimeLabel, scopeLabel, tierLabel } from "../format.js";
+import { scopeLabel } from "../format.js";
 import { visibleText } from "../visible.js";
+import { APPROVAL_WORDS } from "./approval-words.js";
 import { Eyes } from "./Eyes.js";
 import { useReducedMotion } from "./useReducedMotion.js";
 import "./island.css";
 
-const UNTRUSTED_NOTE = "This step was suggested by content Totum read, not by you.";
-const HIDDEN_NOTE = "This text has hidden characters, shown as [U+…].";
 const APPROVAL_HINT = "Enter and Esc both reject. Only a click on Approve runs it.";
 /** Rounding and font metrics can leave a few px over; a hidden line is ~19 px. */
 const OVERFLOW_SLACK_PX = 4;
-const GRANT_HINT = "Enter and Esc don't allow. Only a click allows.";
 
 const atEnd = (box: HTMLElement) => box.scrollHeight - box.clientHeight - box.scrollTop < OVERFLOW_SLACK_PX;
 
@@ -29,6 +27,8 @@ export interface IslandApprovalProps {
   askId: string;
   /** Exactly what host asked. */
   ask: UiPermissionAsk["ask"];
+  /** The user's language, for a grant question. Default English. */
+  language?: ReplyLanguage | undefined;
   /** Why the last answer didn't go through. */
   error?: string | undefined;
   /** True while an answer is being sent. */
@@ -54,6 +54,7 @@ export function IslandApproval(props: IslandApprovalProps) {
 function Question({
   askId,
   ask,
+  language = "english",
   error,
   disabled = false,
   lookX = 0,
@@ -75,7 +76,14 @@ function Question({
   const titleId = useId();
   const bodyId = useId();
 
-  const detail = visibleText(ask.kind === "approval" ? ask.action : ask.summary);
+  const words = APPROVAL_WORDS[ask.kind === "grant" ? language : "english"];
+  const target = ask.kind === "grant" && ask.target ? visibleText(ask.target) : undefined;
+  const plain = ask.kind === "grant" ? askWords(ask.capability, target?.text, language) : undefined;
+  const title = ask.kind === "approval" ? `Run ${ask.capability}?` : (plain?.title ?? words.allow(ask.capability));
+  // A grant shows what it acts on, or in short what it does; the model's description
+  // only for a capability nobody wrote words for.
+  const detail = ask.kind === "approval" ? visibleText(ask.action) : (target ?? visibleText(plain?.about ?? ask.summary));
+  const about = target && (plain?.about ?? visibleText(ask.kind === "grant" ? ask.summary : "").text);
   const scope = visibleText(scopeLabel(ask.scope));
 
   const decide = useCallback(
@@ -176,21 +184,21 @@ function Question({
       <div className="totum-approval-head">
         <Eyes mood="ask" lookX={lookX} lookY={lookY} reducedMotion={isReducedMotion} />
         <h2 id={titleId} className="totum-approval-title">
-          {ask.kind === "approval" ? "Run" : "Allow"} {ask.capability}?
+          {title}
         </h2>
       </div>
 
       <div id={bodyId}>
         {ask.shapedByUntrusted && (
           <p className="totum-approval-warning" role="note">
-            {UNTRUSTED_NOTE}
+            {words.untrusted}
           </p>
         )}
         <div className="totum-approval-box">
           <pre
             ref={boxRef}
             className="totum-approval-action"
-            aria-label={ask.kind === "approval" ? "Action" : "What it does"}
+            aria-label={ask.kind === "approval" ? "Action" : target ? "Opens or uses" : "What it does"}
             onScroll={onScroll}
           >
             {detail.text}
@@ -199,20 +207,21 @@ function Question({
             {scope.text}
           </div>
         </div>
-        {(detail.hidden || scope.hidden) && <p className="totum-approval-cue">{HIDDEN_NOTE}</p>}
+        {about && <p className="totum-approval-cue">{about}</p>}
+        {(detail.hidden || scope.hidden) && <p className="totum-approval-cue">{words.hidden}</p>}
         {needsScroll && (
           <p className="totum-approval-cue">
-            {detail.text.split("\n").length} lines. {readAll ? "You've reached the end." : "Scroll to the end first."}
+            {words.lines(detail.text.split("\n").length, readAll)}
           </p>
         )}
       </div>
 
       <div className="totum-approval-meta">
         <span className="totum-approval-tier" data-testid="totum-approval-tier">
-          {tierLabel(ask.tier)}
+          {words.tier(ask.tier)}
         </span>
         <span className="totum-approval-note">
-          {ask.shapedByUntrusted ? "Will be logged" : "Asked by you · will be logged"}
+          {ask.shapedByUntrusted ? words.logged : words.askedByYou}
         </span>
       </div>
 
@@ -230,7 +239,7 @@ function Question({
           onClick={() => decide({ decision: "deny" })}
           disabled={disabled}
         >
-          {ask.kind === "approval" ? "Reject" : "Don't allow"}
+          {ask.kind === "approval" ? "Reject" : words.refuse}
         </button>
         {ask.kind === "approval" ? (
           <button
@@ -252,13 +261,13 @@ function Question({
               onClick={(event) => onAllow(event, { decision: "allow", lifetime })}
               disabled={disabled || !readAll}
             >
-              {lifetime === "always" ? "Always allow" : `Allow (${lifetimeLabel(lifetime).toLowerCase()})`}
+              {words.allowFor(lifetime)}
             </button>
           ))
         )}
       </div>
 
-      <div className="totum-approval-hint">{ask.kind === "approval" ? APPROVAL_HINT : GRANT_HINT}</div>
+      <div className="totum-approval-hint">{ask.kind === "approval" ? APPROVAL_HINT : words.hint}</div>
     </div>
   );
 }

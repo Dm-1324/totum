@@ -83,7 +83,7 @@ describe("app.open", () => {
     const user = scriptedUser([allowSession]);
     await s.f.engine.call(call("app.open", { name: "vs code" }), user.ask);
     const vsCode = s.index.entries.find((e) => e.name === "Visual Studio Code");
-    expect(user.asks[0]).toMatchObject({ kind: "grant", scope: { kind: "app", app: vsCode && "path" in vsCode ? vsCode.path : "?" } });
+    expect(user.asks[0]).toMatchObject({ kind: "grant", target: "Visual Studio Code", scope: { kind: "app", app: vsCode && "path" in vsCode ? vsCode.path : "?" } });
     const capability = appOpen(s.index, s.source);
     expect(capability.describe({ name: "Notepad" })).toBe(`Open "Notepad" from your Start menu (installed app ${NOTEPAD_ID})`);
     expect(s.index.match("vscode")).toEqual([]); // initials need the space: "vs code"

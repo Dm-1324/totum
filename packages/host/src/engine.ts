@@ -9,6 +9,7 @@ import {
   type GrantLifetime,
   type Log,
   MAX_ACTION_LENGTH,
+  MAX_TARGET_LENGTH,
   type PermissionAsk,
   type PermissionDecision,
   type Result,
@@ -144,11 +145,13 @@ export class PermissionEngine {
 
     let scope: Scope | undefined;
     let action: string;
+    let target: string | undefined;
     let redacted: unknown;
     try {
       scope = canonicalScope(capability.scopeOf(input), this.options.fs);
       // Never shortened: the user must see everything that will run.
       action = capability.describe(input);
+      target = capability.targetName?.(input);
       redacted = capability.redact ? capability.redact(input) : input;
     } catch (error) {
       log("error", "host: capability failed to describe its call", { capability: capability.id, error: String(error) });
@@ -207,7 +210,7 @@ export class PermissionEngine {
     if (signal.aborted) return finish(fail("stopped", "The task was stopped before this ran.", "Don't continue the task."), "none");
     let approver: "user" | "grant" = "grant";
     if (!grants.has(capability.id, scope)) {
-      const granted = await this.askGrant(capability, tier, scope, call, ask);
+      const granted = await this.askGrant(capability, tier, scope, target, call, ask);
       if (!granted.ok) return finish(granted, "none");
       approver = "user";
     }
@@ -362,6 +365,7 @@ export class PermissionEngine {
     capability: AnyCapability,
     tier: Tier,
     scope: Scope,
+    target: string | undefined,
     call: CapabilityCall,
     ask: Ask,
   ): Promise<{ ok: true } | Failure> {
@@ -395,6 +399,7 @@ export class PermissionEngine {
       tier,
       scope,
       summary: clip(capability.description, MAX_SUMMARY),
+      ...(target ? { target: clip(target, MAX_TARGET_LENGTH) } : {}),
       lifetimes,
       shapedByUntrusted: call.shapedByUntrusted,
     });

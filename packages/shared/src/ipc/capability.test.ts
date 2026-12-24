@@ -52,6 +52,7 @@ const samples: Array<[string, z.ZodType, Record<string, unknown>]> = [
   ["HostQueryMessage", HostQueryMessage, { type: "host.query", id, origin: "ui", query: { kind: "audit.undo", entryId: 3 } }],
   ["HostQueryReplyMessage", HostQueryReplyMessage, { type: "host.reply", id, reply: { kind: "grants.revoke" } }],
   ["UiPermissionAsk", UiPermissionAsk, { id, ask: approval }],
+  ["UiPermissionAsk in a language", UiPermissionAsk, { id, ask: { ...grant, target: "Camera" }, language: "hinglish" }],
   ["PermissionAnswerRequest", PermissionAnswerRequest, { id, decision: { decision: "allow", lifetime: "session" } }],
   ["AuditUndoRequest", AuditUndoRequest, { entryId: 1 }],
   ["GrantsRevokeRequest", GrantsRevokeRequest, { capability: "test.echo", scope: { kind: "app", app: "x" } }],
@@ -83,6 +84,13 @@ describe("capability routes", () => {
     expect(MainToAgent.safeParse({ type: "permission.ask", id, ask: approval }).success).toBe(false);
     expect(MainToHost.safeParse({ type: "permission.ask", id, ask: approval }).success).toBe(false);
     expect(HostToMain.safeParse({ type: "permission.answer", id, decision: { decision: "approve" } }).success).toBe(false);
+  });
+
+  it("rejects an unknown language, and an empty or overlong target", () => {
+    expect(UiPermissionAsk.safeParse({ id, ask: grant, language: "french" }).success).toBe(false);
+    for (const target of ["", "a".repeat(201)]) {
+      expect(PermissionAskMessage.safeParse({ type: "permission.ask", id, ask: { ...grant, target } }).success).toBe(false);
+    }
   });
 
   it("rejects a grant ask without lifetimes, or with an unknown one", () => {

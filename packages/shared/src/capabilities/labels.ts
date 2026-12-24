@@ -20,5 +20,44 @@ export const capabilityLabel = (capability: string, language: ReplyLanguage = "e
   doing: (Object.hasOwn(LABELS, capability) ? LABELS[capability]! : OTHER)[language],
 });
 
+/** What a grant question says: a title in plain words, and one short line about it. */
+export interface AskWords {
+  title: string;
+  about: string;
+}
+
+type AskText = Record<ReplyLanguage, { title: string | ((target: string) => string); about: string }>;
+
+const ASKS: Record<string, AskText> = {
+  "system.status": {
+    english: { title: "Check this computer?", about: "Reads battery, CPU, memory, disk space and uptime." },
+    hinglish: { title: "Computer check karu?", about: "Battery, CPU, memory, disk space aur uptime dekhta hai." },
+    hindi: { title: "कंप्यूटर चेक करूँ?", about: "बैटरी, CPU, मेमोरी, डिस्क स्पेस और अपटाइम देखता है।" },
+  },
+  "app.open": {
+    english: { title: (app) => `Open ${app}?`, about: "Opens this app from your Start menu." },
+    hinglish: { title: (app) => `${app} kholu?`, about: "Start menu se ye app kholta hai." },
+    hindi: { title: (app) => `${app} खोलूँ?`, about: "स्टार्ट मेन्यू से यह ऐप खोलता है।" },
+  },
+  "media.control": {
+    english: { title: "Use media controls?", about: "Changes the volume, mutes, plays, pauses and skips." },
+    hinglish: { title: "Media control karu?", about: "Volume badalta hai, mute, play, pause aur skip karta hai." },
+    hindi: { title: "मीडिया कंट्रोल करूँ?", about: "वॉल्यूम बदलता है, म्यूट, प्ले, पॉज़ और स्किप करता है।" },
+  },
+  "reminder.set": {
+    english: { title: "Set reminders?", about: "Shows a Windows notification when one is due." },
+    hinglish: { title: "Reminder lagau?", about: "Time hone par Windows notification dikhata hai." },
+    hindi: { title: "रिमाइंडर लगाऊँ?", about: "समय होने पर Windows नोटिफिकेशन दिखाता है।" },
+  },
+};
+
+/** Words for a grant question, or undefined for a capability without any (or an app without its name). */
+export function askWords(capability: string, target: string | undefined, language: ReplyLanguage = "english"): AskWords | undefined {
+  if (!Object.hasOwn(ASKS, capability)) return undefined;
+  const { title, about } = ASKS[capability]![language];
+  if (typeof title === "string") return { title, about };
+  return target ? { title: title(target), about } : undefined;
+}
+
 /** Starts the line of a reply that says what didn't happen; the pill shows that line. */
 export const NOT_DONE: Words = { english: "Not done:", hinglish: "Nahi hua:", hindi: "नहीं हुआ:" };

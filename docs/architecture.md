@@ -72,6 +72,7 @@ interface Capability<I, O> {
   input: ZodSchema<I>;        // validated before anything runs
   scopeOf(input: I): Scope;   // folder / app / account it touches
   describe(input: I): string; // plain words for the approval dialog
+  targetName?(input: I): string | undefined; // names that target in the grant question (ADR 0012)
   run(input: I, ctx: RunContext): Promise<Result<O>>;
   verify?(input: I, out: O): Promise<boolean>;
   undo?(record: AuditEntry): Promise<void>;  // required for tier 1

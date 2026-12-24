@@ -221,6 +221,34 @@ describe("IslandApproval", () => {
     expect(onDecide.mock.calls).toEqual([[ASK_1, { decision: "allow", lifetime: "always" }]]);
   });
 
+  it.each([
+    [undefined, "Open Camera?", "Opens this app from your Start menu.", ["Don't allow", "Allow (this session)", "Always allow"]],
+    ["hinglish", "Camera kholu?", "Start menu se ye app kholta hai.", ["Mat karo", "Allow (is session)", "Hamesha allow"]],
+    ["hindi", "Camera खोलूँ?", "स्टार्ट मेन्यू से यह ऐप खोलता है।", ["अनुमति न दें", "अनुमति दें (यह सेशन)", "हमेशा अनुमति दें"]],
+  ] as const)("says in plain words what a grant opens (%s)", (language, title, about, buttons) => {
+    const app = "Microsoft.WindowsCamera_8wekyb3d8bbwe!App";
+    const summary = `Use for 'notepad khol do'. Example input: {"name":"notepad"}`;
+    setup(grantAsk({ capability: "app.open", scope: { kind: "app", app }, target: "Camera", summary }), { language });
+    expect(screen.getByRole("heading").textContent).toBe(title);
+    expect(screen.getByLabelText("Opens or uses").textContent).toBe("Camera");
+    expect(screen.getByLabelText("Scope").textContent).toBe(`App ${app}`);
+    expect(screen.queryByText(about)).not.toBeNull();
+    expect(screen.getByRole("alertdialog").textContent).not.toMatch(/notepad|app\.open/);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(buttons);
+  });
+
+  it("says in short what a grant without a target covers", () => {
+    setup(grantAsk({ capability: "media.control", summary: "Presses a media key" }));
+    expect(screen.getByRole("heading").textContent).toBe("Use media controls?");
+    expect(screen.getByLabelText("What it does").textContent).toBe("Changes the volume, mutes, plays, pauses and skips.");
+  });
+
+  it("writes out hidden characters in an app's name, title included", () => {
+    setup(grantAsk({ capability: "app.open", target: "Cam\u202Eera" }));
+    expect(screen.getByRole("heading").textContent).toBe("Open Cam[U+202E]era?");
+    expect(screen.queryByText(/hidden characters/)).not.toBeNull();
+  });
+
   it("offers no Always when host didn't", () => {
     setup(grantAsk({ lifetimes: ["session"] }));
     expect(screen.queryByRole("button", { name: "Always allow" })).toBeNull();

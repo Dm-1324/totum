@@ -34,6 +34,7 @@ describe("PermissionEngine: grant prompts", () => {
       tier: 0,
       scope: { kind: "app", app: "totum-test" },
     });
+    expect(user.asks[0]).not.toHaveProperty("target");
     expect(PermissionAsk.parse(user.asks[0])).toEqual(user.asks[0]);
   });
 

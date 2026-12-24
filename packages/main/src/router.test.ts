@@ -359,6 +359,7 @@ describe("the island's step line", () => {
     ["hindi", "ऐप खुल रहा है"],
   ] as const)("is in the task's language (%s), which host never sees", (language, label) => {
     const steps: string[] = [];
+    const spoken: string[][] = [];
     const calls: unknown[] = [];
     const call = { capability: "app.open", input: { name: "notepad" }, shapedByUntrusted: false };
     relayCapabilityRequest(
@@ -369,9 +370,11 @@ describe("the island's step line", () => {
         taint: new AgentTaint(),
         log: () => {},
         step: (text) => steps.push(text),
+        speak: (...said) => spoken.push(said),
       },
     );
     expect(steps).toEqual([label]);
+    expect(spoken).toEqual(language ? [["t1", language]] : []);
     expect(calls).toEqual([{ ...call, taskId: "t1" }]);
   });
 });

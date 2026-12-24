@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { capabilityLabel } from "../capabilities/labels.js";
+import { PRODUCTION_CAPABILITY_SPECS } from "../capabilities/index.js";
+import { askWords, capabilityLabel, REPLY_LANGUAGES } from "../capabilities/labels.js";
 import { HostTaskStop, HostToMain } from "./host.js";
 import { AskShownRequest, HotkeyStatusReply, HotkeyStatusRequest, IslandLook, IslandSizeRequest, IslandStep, TaskStopRequest } from "./island.js";
 
@@ -26,6 +27,24 @@ describe("island messages", () => {
     expect(capabilityLabel("constructor").doing).toBe("Working");
     expect(capabilityLabel("app.open", "hinglish").doing).toBe("App khul raha hai");
     expect(capabilityLabel("app.open", "hindi").doing).toBe("ऐप खुल रहा है");
+  });
+});
+
+describe("askWords", () => {
+  it("has words in every language for every capability that ships", () => {
+    for (const { id } of PRODUCTION_CAPABILITY_SPECS) {
+      for (const language of REPLY_LANGUAGES) {
+        const words = askWords(id, "Camera", language);
+        expect(words?.title, `${id} ${language}`).toMatch(/\?$/);
+        expect(words?.about.length).toBeLessThan(80);
+      }
+    }
+  });
+
+  it("names the app, and has nothing to say without one or for an unknown capability", () => {
+    expect(askWords("app.open", "Camera")?.title).toBe("Open Camera?");
+    expect(askWords("app.open", undefined)).toBeUndefined();
+    expect(askWords("constructor", "x")).toBeUndefined();
   });
 });
 

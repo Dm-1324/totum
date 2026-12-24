@@ -37,6 +37,9 @@ export const MAX_ACTION_LENGTH = 16_000;
 /** Plain words for a dialog: what will run, on what, in full. */
 export const AskText = z.string().min(1).max(MAX_ACTION_LENGTH);
 
+/** Longest target name a grant question carries. */
+export const MAX_TARGET_LENGTH = 200;
+
 /** The host asks the user: may this capability touch this scope (grant), or may this exact call run (approval)? */
 export const PermissionAsk = z.discriminatedUnion("kind", [
   z
@@ -48,6 +51,11 @@ export const PermissionAsk = z.discriminatedUnion("kind", [
       scope: Scope,
       /** What the capability does, from its spec. */
       summary: MessageText,
+      /**
+       * The name of the one thing this call acts on, as host resolved it (e.g. the app). Other
+       * programs choose such names: show it with the scope, which is what the grant covers.
+       */
+      target: z.string().min(1).max(MAX_TARGET_LENGTH).optional(),
       /** Lifetimes the user may pick. Never `always` for tier 2/3 or untrusted-shaped calls. */
       lifetimes: z.array(GrantLifetime).min(1).max(2),
       shapedByUntrusted: z.boolean(),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { REPLY_LANGUAGES } from "../capabilities/labels.js";
 import { AuditEntry, CapabilityId, Grant, Scope } from "../capability.js";
 import { PermissionAsk, PermissionDecision } from "../permission.js";
 import { CapabilityResult } from "./capability.js";
@@ -7,7 +8,10 @@ import { MessageId, MessageText } from "./common.js";
 // Route: main <-> ui through the preload bridge. Channel names in constants.ts.
 
 // main -> ui event: show this question. `id` is main's; answer with it.
-export const UiPermissionAsk = z.object({ id: MessageId, ask: PermissionAsk }).strict();
+// `language` is the task's, as the agent sent it with the call: it only picks fixed words.
+export const UiPermissionAsk = z
+  .object({ id: MessageId, ask: PermissionAsk, language: z.enum(REPLY_LANGUAGES).optional() })
+  .strict();
 export type UiPermissionAsk = z.infer<typeof UiPermissionAsk>;
 
 // main -> ui event: that question is over (answered elsewhere, expired, host restarted).

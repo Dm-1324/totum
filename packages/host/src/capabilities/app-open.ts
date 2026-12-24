@@ -228,6 +228,7 @@ export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenI
       // Unresolved: a key no real target can have, so a grant on model text never covers a program.
       return { kind: "app", app: entry ? targetOf(entry) : `name:${input.name}` };
     },
+    targetName: (input) => resolve(input)?.name ?? input.name,
     // Installers, terminals, the registry editor and admin shortcuts ask every time (ADR 0009).
     tierOf: (input) => (resolve(input)?.risk ? 2 : 1),
     describe: (input) => {

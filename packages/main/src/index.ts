@@ -79,6 +79,7 @@ const agentClient = new AgentClient({
       taint,
       log,
       step: (label) => void toIsland(ISLAND_STEP, { label }),
+      speak: (taskId, language) => broker.speak(taskId, language),
     }),
   onCapabilityRefused: (message) => relayCapabilityRefused(message, { agent: agentClient, host: hostClient }),
   // A timed-out task may still be running in the agent: replace it so it can't act later.

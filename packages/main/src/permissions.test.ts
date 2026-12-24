@@ -121,6 +121,17 @@ describe("PermissionBroker", () => {
     expect(answers).toHaveLength(1);
   });
 
+  it("shows a task's questions in its language, after a reload too", () => {
+    const { broker, shown } = setup();
+    broker.speak(grantAsk.taskId, "hinglish");
+    broker.open("a1", grantAsk);
+    broker.open("a2", { ...grantAsk, taskId: "another" });
+    broker.reshow();
+    const first = { id: "a1", ask: grantAsk, language: "hinglish" };
+    const second = { id: "a2", ask: { ...grantAsk, taskId: "another" } };
+    expect(shown).toEqual([first, second, first, second]);
+  });
+
   it("refuses an answer the question doesn't allow, and keeps it open", () => {
     const { broker, answers } = setup();
     broker.open("a1", sessionOnly);

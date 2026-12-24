@@ -147,6 +147,11 @@ export interface Capability<I, O> extends CapabilitySpec<I, O> {
   tierOf?(input: I): Tier;
   /** Plain words for the approval dialog: the exact command, path, recipient or account. */
   describe(input: I): string;
+  /**
+   * The name of the one thing `scopeOf` points at, when the scope alone is hard to read
+   * (ADR 0012), e.g. "Camera" for a packaged app id. Titles the grant question.
+   */
+  targetName?(input: I): string | undefined;
   run(input: I, ctx: RunContext): Promise<Result<O>>;
   verify?(input: I, output: O): Promise<boolean>;
   /** Required for tier 1. Refuses (ok: false) if the state changed since the call. */
