@@ -75,7 +75,7 @@ The handoff note between Claude Code sessions. Read it first; update it last
   the audit log. Log them if it matters.
 - **Stop loses the conversation** (M4): it restarts the agent so nothing of the task keeps running.
 - Full-screen hiding is all-displays (Windows says only that a full-screen app is running).
-- The "ask" row in Recent exists only after clicking away from a question (set aside).
+- Questions never expire or shrink by themselves (ADR 0011); there is no "later", only Reject.
 - Approval dialog has no Edit yet; planned for M5.
 - Trim URLs from agent console logs (`agent-window.ts`).
 - Dev: agent code changes need an app restart. `agent-sandbox.test.ts` launches Electron (~10 s).

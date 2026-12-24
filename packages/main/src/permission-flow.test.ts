@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentClient, DEFAULT_TIMEOUT_MS } from "./agent-client.js";
 import { handleChatSend } from "./chat.js";
 import { HostClient } from "./host-client.js";
-import { ASK_EXPIRY_MS, PermissionBroker } from "./permissions.js";
+import { PermissionBroker } from "./permissions.js";
 import { handleAuditList, handlePermissionAnswer, relayCapabilityRequest, AgentTaint, type UiDeps } from "./router.js";
 import type { SenderInfo, TrustedRenderer } from "./sender.js";
 
@@ -76,7 +76,10 @@ function world() {
       return true;
     },
     closed: (id) => closed.push(id),
-    hold: () => agentClient.hold(),
+    hold: () => {
+      const releases = [agentClient.hold(), hostClient.hold()];
+      return () => releases.forEach((release) => release());
+    },
     log,
     minShownMs: 0,
   });
@@ -180,17 +183,20 @@ describe("permission flow: a tier-2 call blocks until approved", () => {
     expect(w.host.grants.list()).toEqual([]);
   });
 
-  it("no answer for 5 minutes: approval_timeout, nothing runs, the dialog closes", async () => {
+  it("a question left for an hour is still open, and can still be answered", async () => {
     const w = world();
     w.host.db.exec("insert into test_notes (text) values ('keep')");
     const reply = w.chat(danger);
     await flush();
     w.answer({ decision: "allow", lifetime: "session" });
     await flush();
-    await vi.advanceTimersByTimeAsync(ASK_EXPIRY_MS);
-    expect(await w.result(await reply)).toMatchObject({ ok: false, code: "approval_timeout" });
-    expect(w.closed).toEqual([w.shown[1]!.id]);
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(w.closed).toEqual([]);
     expect(w.notes()).toBe(1);
+    expect(w.answer({ decision: "approve" })).toEqual({ ok: true });
+    await flush();
+    expect(await w.result(await reply)).toMatchObject({ ok: true });
+    expect(w.notes()).toBe(0);
   });
 });
 

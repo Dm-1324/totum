@@ -1,10 +1,10 @@
 // The PermissionBroker: main's part in asking the user. It shows host's
-// questions in the trusted window, passes answers back, and answers
-// `timeout` itself when there's no window or nobody answers in time. It never
-// decides anything: host's engine does. See docs/plans/m2.md slice 4.
+// questions in the trusted window, passes answers back. A question
+// stays open until the user answers it, stops the task, or its process goes
+// away: it never expires (ADR 0011). With no window to ask in, it answers
+// `timeout`. It never decides anything: host's engine does. See docs/plans/m2.md slice 4.
 import type { Log, PermissionAsk, PermissionDecision, UiErrorCode, UiPermissionAsk } from "@totum/shared";
 
-export const ASK_EXPIRY_MS = 5 * 60_000;
 /** An approving answer sooner than this after the question appeared is ignored (double-click guard). */
 export const MIN_SHOWN_MS = 500;
 
@@ -15,10 +15,9 @@ export interface BrokerOptions {
   show: (payload: UiPermissionAsk) => boolean;
   /** Tells the window a question is over without its answer. */
   closed: (id: string) => void;
-  /** Pauses the agent's chat timeout while the user decides; returns the release. */
+  /** Pauses the agent's and host's request timeouts while the user decides; returns the release. */
   hold: () => () => void;
   log: Log;
-  expiryMs?: number;
   /** Overrides MIN_SHOWN_MS (tests). */
   minShownMs?: number;
   /** Clock in ms (tests). */
@@ -28,7 +27,6 @@ export interface BrokerOptions {
 interface OpenAsk {
   openedAt: number;
   ask: PermissionAsk;
-  timer: ReturnType<typeof setTimeout>;
   release: () => void;
 }
 
@@ -77,13 +75,7 @@ export class PermissionBroker {
       this.#o.answer(id, { decision: "timeout" });
       return;
     }
-    const timer = setTimeout(() => {
-      this.#o.log("warn", "main: permission ask expired", { id });
-      this.#close(id);
-      this.#o.closed(id);
-      this.#o.answer(id, { decision: "timeout" });
-    }, this.#o.expiryMs ?? ASK_EXPIRY_MS);
-    this.#open.set(id, { openedAt: this.#now(), ask, timer, release: this.#o.hold() });
+    this.#open.set(id, { openedAt: this.#now(), ask, release: this.#o.hold() });
   }
 
   /**
@@ -157,7 +149,6 @@ export class PermissionBroker {
   #close(id: string): void {
     const open = this.#open.get(id);
     if (!open) return;
-    clearTimeout(open.timer);
     open.release();
     this.#open.delete(id);
   }

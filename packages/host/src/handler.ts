@@ -28,8 +28,6 @@ export function readyMessage(): HostToMain {
   return { type: "host.ready" };
 }
 
-/** Main expires asks after 5 minutes; this backstop only matters if main never answers. */
-export const ASK_BACKSTOP_MS = 6 * 60_000;
 /** Most audit entries the UI gets at once. */
 export const AUDIT_PAGE = 200;
 
@@ -54,7 +52,6 @@ export interface HostHandlerDeps {
   post: (message: HostToMain) => void;
   log: Log;
   newId?: () => string;
-  askBackstopMs?: number;
 }
 
 const clipText = (text: string) => (text.length > MAX_TEXT_LENGTH ? text.slice(0, MAX_TEXT_LENGTH - 1) + "…" : text);
@@ -75,7 +72,7 @@ export function toWire(result: Result<unknown>): CapabilityResult {
 
 export class HostHandler {
   readonly #deps: HostHandlerDeps;
-  readonly #asks = new Map<string, { resolve: (d: PermissionDecision) => void; timer: ReturnType<typeof setTimeout> }>();
+  readonly #asks = new Map<string, (d: PermissionDecision) => void>();
   readonly #newId: () => string;
   /** One per task seen, so Stop also reaches calls still on their way. Newest 100. */
   readonly #tasks = new Map<string, AbortController>();
@@ -195,25 +192,23 @@ export class HostHandler {
     return result;
   }
 
-  /** The engine's way to ask the user: one permission.ask per question, answered by id. */
+  /**
+   * The engine's way to ask the user: one permission.ask per question, answered by id.
+   * No time limit (ADR 0011): main answers for a stopped task, and host doesn't outlive main.
+   */
   readonly #ask = (ask: PermissionAsk): Promise<PermissionDecision> => {
     const id = this.#newId();
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        this.#deps.log("warn", "host: no answer to a permission ask; treating it as a timeout", { id });
-        this.#settle(id, { decision: "timeout" });
-      }, this.#deps.askBackstopMs ?? ASK_BACKSTOP_MS);
-      this.#asks.set(id, { resolve, timer });
+      this.#asks.set(id, resolve);
       this.#deps.post({ type: "permission.ask", id, ask });
     });
   };
 
   #settle(id: string, decision: PermissionDecision): void {
-    const open = this.#asks.get(id);
-    if (!open) return;
-    clearTimeout(open.timer);
+    const resolve = this.#asks.get(id);
+    if (!resolve) return;
     this.#asks.delete(id);
-    open.resolve(decision);
+    resolve(decision);
   }
 
   async #query(query: HostQuery): Promise<HostQueryReply> {

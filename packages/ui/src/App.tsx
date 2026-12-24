@@ -1,10 +1,10 @@
-import { type AuditEntry, capabilityLabel, IslandLook, IslandStep, type PermissionDecision, type TotumApi } from "@totum/shared";
+import { type AuditEntry, IslandLook, IslandStep, type PermissionDecision, type TotumApi } from "@totum/shared";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { IslandApproval } from "./island/IslandApproval.js";
 import { IslandOpen, type OpenReply } from "./island/IslandOpen.js";
 import { IslandPill, PILL_SIZES } from "./island/IslandPill.js";
 import { islandState } from "./island/island-state.js";
-import { RECENT_LIMIT, recentItems, type SessionTask } from "./island/recent.js";
+import { recentItems, type SessionTask } from "./island/recent.js";
 import type { PermissionAsks } from "./permission-asks.js";
 
 export const APPROVED_MS = 800;
@@ -46,15 +46,12 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   const openRef = useRef(open);
   openRef.current = open;
   const busyRef = useRef(false);
-  /** The question the user clicked away from; it waits as amber eyes. */
-  const [asideId, setAsideId] = useState<string | undefined>();
   const [session, setSession] = useState<readonly SessionTask[]>([]);
   const [entries, setEntries] = useState<readonly AuditEntry[]>([]);
   const [startedAt] = useState(() => Date.now());
   const nextTask = useRef(0);
 
-  const waiting = first !== undefined && first.id === asideId;
-  const state = islandState({ asking: first !== undefined && !waiting, approved, open, busy, step, done: done !== undefined });
+  const state = islandState({ asking: first !== undefined, approved, open, busy, step, done: done !== undefined });
 
   useEffect(() => {
     const offs = [
@@ -74,24 +71,20 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
     return () => offs.forEach((off) => off());
   }, [api]);
 
-  // Clicking away or Escape puts the open view back into the pill. Clicking
-  // away from a question sets it aside; it answers nothing.
+  // Clicking away or Escape puts the open view back into the pill. A question
+  // stays up: an app coming to the front must not put it away unanswered.
   useEffect(() => {
     const collapse = () => setOpen(false);
-    const onBlur = () => {
-      setOpen(false);
-      setAsideId(asks.current()[0]?.id);
-    };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) collapse();
     };
-    window.addEventListener("blur", onBlur);
+    window.addEventListener("blur", collapse);
     window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("blur", collapse);
       window.removeEventListener("keydown", onKey);
     };
-  }, [asks]);
+  }, []);
 
   useEffect(() => {
     if (!approved) return;
@@ -231,17 +224,12 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   );
 
   const current = first && answering?.id === first.id ? answering : undefined;
-  const recent = state === "open" ? recentItems(session, entries, startedAt, Date.now()) : [];
-  const items = waiting
-    ? [{ id: first.id, text: `${capabilityLabel(first.ask.capability).doing}: waiting for you`, needsYou: true }, ...recent]
-    : recent;
-  const rows = items.slice(0, RECENT_LIMIT);
+  const rows = state === "open" ? recentItems(session, entries, startedAt, Date.now()) : [];
 
   return (
     <div className="totum-stage">
       <IslandPill
         state={state}
-        needsYou={waiting}
         height={height}
         stepText={step}
         resultText={done && resultLine(done)}
@@ -270,10 +258,6 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
               embedded
               maxHeight={maxHeight}
               items={rows}
-              onReview={() => {
-                setAsideId(undefined);
-                setOpen(false);
-              }}
               reply={reply}
             notice={notice}
               busy={busy}

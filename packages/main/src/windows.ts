@@ -55,8 +55,10 @@ export function createIslandWindow(): UiWindow {
   return island;
 }
 
-export function createLogWindow(): UiWindow {
-  return uiWindow({ width: 760, height: 520, title: "Totum log", autoHideMenuBar: true }, "#log");
+export const LOG_SIZE = { width: 760, height: 520 };
+
+export function createLogWindow(bounds: Electron.Rectangle): UiWindow {
+  return uiWindow({ ...bounds, title: "Totum log", autoHideMenuBar: true }, "#log");
 }
 
 /** A 16x16 pill with two eyes, drawn here so there is no image file to ship. */

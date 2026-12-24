@@ -62,6 +62,14 @@ export function pillRect(display: Display, size: IslandSize): Rect {
   return { x: area.x + Math.round((area.width - size.width) / 2), y: area.y + TOP_MARGIN, ...size };
 }
 
+/** A window of `size` centred on `display`, no larger than its work area. */
+export function centredOn(display: Display, size: IslandSize): Rect {
+  const area = display.workArea;
+  const width = Math.min(size.width, area.width);
+  const height = Math.min(size.height, area.height);
+  return { x: area.x + Math.round((area.width - width) / 2), y: area.y + Math.round((area.height - height) / 2), width, height };
+}
+
 export const isInside = (p: Point, r: Rect): boolean =>
   p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
 
@@ -117,6 +125,22 @@ export class IslandController {
     this.tick();
   }
 
+  /** Moves the island, whatever its size, to the display the user is on: a new question, or a summons. */
+  toCursor(): void {
+    const { window, cursor, displayNearest } = this.#deps;
+    if (window.isDestroyed()) return;
+    const display = displayNearest(cursor());
+    if (display.id !== this.#display.id) this.#moveTo(display);
+  }
+
+  #moveTo(display: Display): void {
+    this.#display = display;
+    const bounds = islandBounds(display, this.#size);
+    this.#deps.window.setBounds(bounds);
+    // Again: with another scale factor, Windows resizes the window as it crosses over.
+    this.#deps.window.setBounds(bounds);
+  }
+
   /** Follows the cursor: which display, whether clicks pass through, where the eyes look. */
   tick(): void {
     const { window, cursor, displayNearest } = this.#deps;
@@ -135,10 +159,7 @@ export class IslandController {
     // An expanded island (a question, the open view) stays where the user is reading it.
     const moved = display.id !== this.#display.id && this.#size.height <= REST_SIZE.height;
     const changed = display.id === this.#display.id && !sameRect(display.workArea, this.#display.workArea);
-    if (moved || changed) {
-      this.#display = display;
-      window.setBounds(islandBounds(display, this.#size));
-    }
+    if (moved || changed) this.#moveTo(display);
     const pill = pillRect(this.#display, this.#size);
     this.#setIgnoring(!isInside(point, pill));
     const look = lookAt(point, pill);

@@ -8,7 +8,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 
 let modelResult: ModelResult = { ok: true, reply: { text: "hi", toolCalls: [], usage: { promptTokens: 12, completionTokens: 3 } } };
 
-function setup(options: { askBackstopMs?: number } = {}) {
+function setup() {
   const f = makeEngine();
   const posted: HostToMainT[] = [];
   let next = 100;
@@ -20,7 +20,6 @@ function setup(options: { askBackstopMs?: number } = {}) {
     log: (level, message) => f.logs.push({ level, message }),
     post: (m) => posted.push(m),
     newId: () => id(next++),
-    ...options,
   });
   return { ...f, handler, posted };
 }
@@ -81,13 +80,14 @@ describe("host handler", () => {
     expect(logs.filter((l) => l.message.includes("unknown or finished ask"))).toHaveLength(2);
   });
 
-  it("treats a never-answered ask as a timeout after the backstop", async () => {
+  it("keeps an unanswered ask open, however long it takes", async () => {
     vi.useFakeTimers();
     try {
-      const { handler, posted } = setup({ askBackstopMs: 1000 });
+      const { handler, posted } = setup();
       handler.handle(request(1, "test.echo", { text: "hi" }));
-      await vi.advanceTimersByTimeAsync(1001);
-      expect(posted[1]).toMatchObject({ type: "capability.result", result: { ok: false, code: "not_granted" } });
+      await vi.advanceTimersByTimeAsync(24 * 60 * 60_000);
+      expect(posted).toHaveLength(1);
+      expect(handler.openAsks).toBe(1);
     } finally {
       vi.useRealTimers();
     }

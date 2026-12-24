@@ -1,6 +1,6 @@
 import type { PermissionAsk, PermissionDecision, UiPermissionAsk } from "@totum/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ASK_EXPIRY_MS, decisionFits, MIN_SHOWN_MS, PermissionBroker } from "./permissions.js";
+import { decisionFits, MIN_SHOWN_MS, PermissionBroker } from "./permissions.js";
 
 const grantAsk: PermissionAsk = {
   kind: "grant",
@@ -143,16 +143,14 @@ describe("PermissionBroker", () => {
     expect(broker.openCount).toBe(0);
   });
 
-  it("expires a question after 5 minutes: timeout to host, closed to the window", () => {
+  it("never closes a question by itself, however long it waits", () => {
     const { broker, answers, closed, holds } = setup();
     broker.open("a1", approvalAsk);
-    vi.advanceTimersByTime(ASK_EXPIRY_MS - 1);
+    vi.advanceTimersByTime(24 * 60 * 60_000);
     expect(answers).toEqual([]);
-    vi.advanceTimersByTime(1);
-    expect(answers).toEqual([["a1", { decision: "timeout" }]]);
-    expect(closed).toEqual(["a1"]);
-    expect(holds()).toBe(0);
-    expect(broker.answer("a1", { decision: "approve" })).toBe("unknown_ask");
+    expect(closed).toEqual([]);
+    expect(holds()).toBe(1);
+    expect(broker.answer("a1", { decision: "approve" })).toBeUndefined();
   });
 
   it("drops every question when host goes down, without answering a dead host", () => {
@@ -163,8 +161,6 @@ describe("PermissionBroker", () => {
     expect(closed).toEqual(["a1", "a2"]);
     expect(answers).toEqual([]);
     expect(holds()).toBe(0);
-    vi.advanceTimersByTime(ASK_EXPIRY_MS);
-    expect(answers).toEqual([]);
   });
 
   it("shows open questions again after a reload", () => {

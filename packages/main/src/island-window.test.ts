@@ -1,6 +1,6 @@
 import { ISLAND_LOOK } from "@totum/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Display, IslandController, islandBounds, lookAt, pillRect, type Point, type Rect, SHRINK_DELAY_MS } from "./island-window.js";
+import { centredOn, type Display, IslandController, islandBounds, lookAt, pillRect, type Point, type Rect, SHRINK_DELAY_MS } from "./island-window.js";
 
 const main: Display = { id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
 const second: Display = { id: 2, workArea: { x: 1920, y: 0, width: 1280, height: 984 } };
@@ -71,6 +71,26 @@ describe("island window", () => {
     const before = bounds.length;
     move({ x: 100, y: 500 });
     expect(bounds).toHaveLength(before);
+  });
+
+  it("goes to the cursor's display for a question or a summons, even while expanded", () => {
+    const { controller, bounds, move } = setup();
+    controller.resize({ width: 600, height: 276 });
+    move({ x: 2500, y: 500 });
+    expect(bounds.at(-1)).toMatchObject({ x: 628 }); // still where it was being read
+    controller.toCursor();
+    expect(bounds.at(-1)).toEqual({ x: 1920 + 308, y: 0, width: 664, height: 330 });
+    controller.resize({ width: 360, height: 168 }); // the question's own size, same display
+    expect(bounds.at(-1)).toMatchObject({ x: 1920 + 308 });
+    const before = bounds.length;
+    controller.toCursor();
+    expect(bounds).toHaveLength(before);
+  });
+
+  it("centres the Log window on a display, displays left of the main one too", () => {
+    expect(centredOn(second, { width: 760, height: 520 })).toEqual({ x: 2180, y: 232, width: 760, height: 520 });
+    const left: Display = { id: 3, workArea: { x: -1280, y: 0, width: 1280, height: 400 } };
+    expect(centredOn(left, { width: 760, height: 520 })).toEqual({ x: -1020, y: 0, width: 760, height: 400 });
   });
 
   it("hides while told to and comes back without taking focus", () => {

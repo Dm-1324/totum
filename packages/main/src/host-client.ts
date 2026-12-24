@@ -31,7 +31,7 @@ export interface HostClientOptions {
   /** Host went down; its open asks are void. */
   onDown?: () => void;
   newId?: () => string;
-  /** A call may wait minutes on the user, so this only catches a stuck host. */
+  /** Catches a stuck host. Doesn't run while the user is answering a question (`hold`). */
   callTimeoutMs?: number;
   queryTimeoutMs?: number;
   modelTimeoutMs?: number;
@@ -47,7 +47,9 @@ export type QueryOutcome = { ok: true; reply: HostQueryReply } | { ok: false; me
 interface Waiting<T> {
   settle: (value: T) => void;
   fail: (message: string) => T;
-  timer: ReturnType<typeof setTimeout>;
+  /** Undefined while held. */
+  timer: ReturnType<typeof setTimeout> | undefined;
+  startTimer: () => ReturnType<typeof setTimeout>;
   /** For queries: the reply must be of the same kind. */
   kind?: HostQuery["kind"];
 }
@@ -67,6 +69,7 @@ export class HostClient {
   readonly #queries = new Map<string, Waiting<QueryOutcome>>();
   readonly #o: HostClientOptions;
   readonly #newId: () => string;
+  #holds = 0;
   #downReason: string | undefined = "Totum's host is starting. Try again in a moment.";
 
   constructor(options: HostClientOptions) {
@@ -99,6 +102,25 @@ export class HostClient {
     return this.#wait(this.#calls, id, this.#o.callTimeoutMs ?? CALL_TIMEOUT_MS, unavailable, undefined, () =>
       this.#o.post({ type: "capability.request", id, origin: "agent", call }),
     );
+  }
+
+  /**
+   * Stops call timeouts while a question is open: host is waiting on the user, not
+   * stuck. Calls get their full timeout again once the last hold is released.
+   */
+  hold(): () => void {
+    if (this.#holds++ === 0) {
+      for (const waiting of this.#calls.values()) {
+        clearTimeout(waiting.timer);
+        waiting.timer = undefined;
+      }
+    }
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (--this.#holds === 0) for (const waiting of this.#calls.values()) waiting.timer ??= waiting.startTimer();
+    };
   }
 
   /** Asks host's model provider, for the task `taskId`. Never rejects. */
@@ -191,11 +213,13 @@ export class HostClient {
     post: () => boolean,
   ): Promise<T> {
     return new Promise<T>((settle) => {
-      const timer = setTimeout(() => {
-        this.#o.log("warn", "main: host request timed out", { id, timeoutMs });
-        this.#finish(map, id, fail("Totum's host didn't answer in time."));
-      }, timeoutMs);
-      const waiting: Waiting<T> = { settle, fail, timer };
+      const startTimer = () =>
+        setTimeout(() => {
+          this.#o.log("warn", "main: host request timed out", { id, timeoutMs });
+          this.#finish(map, id, fail("Totum's host didn't answer in time."));
+        }, timeoutMs);
+      const held = this.#holds > 0 && (map as unknown) === this.#calls;
+      const waiting: Waiting<T> = { settle, fail, startTimer, timer: held ? undefined : startTimer() };
       if (kind !== undefined) waiting.kind = kind;
       map.set(id, waiting);
       if (!post()) this.#finish(map, id, fail("Totum's host isn't running. Try again in a moment."));

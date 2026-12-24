@@ -29,6 +29,22 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe("HostClient: calls", () => {
+  it("doesn't time a call out while the user has a question open, then gives it its full time", async () => {
+    const { client } = setup();
+    let settled: unknown;
+    void client.call(call).then((r) => (settled = r));
+    const release = client.hold();
+    void client.call(call); // made while held: waits too
+    await vi.advanceTimersByTimeAsync(CALL_TIMEOUT_MS * 3);
+    expect(client.pendingCount).toBe(2);
+    release();
+    await vi.advanceTimersByTimeAsync(CALL_TIMEOUT_MS - 1);
+    expect(settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toMatchObject({ ok: false, code: "host_unavailable" });
+    expect(client.pendingCount).toBe(0);
+  });
+
   it("posts a capability.request with origin agent and resolves with the matching result", async () => {
     const { client, posted } = setup();
     const result = client.call(call);

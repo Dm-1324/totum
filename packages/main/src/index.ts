@@ -36,7 +36,7 @@ import { createAgentChild } from "./agent-window.js";
 import { handleChatReset, handleChatSend } from "./chat.js";
 import { HostClient } from "./host-client.js";
 import { DEFAULT_HOTKEY, registerHotkey, type HotkeyStatus } from "./hotkey.js";
-import { IslandController, REST_SIZE } from "./island-window.js";
+import { centredOn, IslandController, REST_SIZE } from "./island-window.js";
 import { PermissionBroker } from "./permissions.js";
 import {
   abandonTask,
@@ -62,7 +62,7 @@ import {
 import type { SenderInfo, TrustedRenderer } from "./sender.js";
 import { Supervisor } from "./supervisor.js";
 import { forkUtility } from "./utility.js";
-import { createIslandWindow, createLogWindow, createTray, type UiWindow } from "./windows.js";
+import { createIslandWindow, createLogWindow, createTray, LOG_SIZE, type UiWindow } from "./windows.js";
 
 
 const log: Log = (level, message, data) => console[level](message, data ?? "");
@@ -111,9 +111,19 @@ const broker = new PermissionBroker({
   answer: (id, decision) => {
     if (!hostClient.answer(id, decision)) log("warn", "main: host gone before the user's answer arrived", { id });
   },
-  show: (payload) => toIsland(PERMISSION_ASK, payload),
+  show: (payload) => {
+    if (!island || island.window.isDestroyed()) return false;
+    // A new question appears where the user is; a queued one stays where they are reading.
+    if (broker.openCount === 0) controller?.toCursor();
+    // Still loading: the question waits, and did-finish-load shows it (reshow).
+    toIsland(PERMISSION_ASK, payload);
+    return true;
+  },
   closed: (id) => void toIsland(PERMISSION_CLOSED, { id }),
-  hold: () => agentClient.hold(),
+  hold: () => {
+    const releases = [agentClient.hold(), hostClient.hold()];
+    return () => releases.forEach((release) => release());
+  },
   log,
 });
 
@@ -200,14 +210,25 @@ function showIsland(): void {
 function openIsland(): void {
   if (!island || island.window.isDestroyed()) return;
   summoned = true;
+  controller?.toCursor();
   island.window.show();
   island.window.focus();
   toIsland(ISLAND_OPEN, {});
 }
 
 function openLogWindow(): void {
-  if (logView && !logView.window.isDestroyed()) return logView.window.focus();
-  logView = createLogWindow();
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  if (logView && !logView.window.isDestroyed()) {
+    const { window } = logView;
+    if (window.isMinimized()) window.restore();
+    // Already open on another monitor: bring it to the one the user is on.
+    if (screen.getDisplayMatching(window.getBounds()).id !== display.id) {
+      window.unmaximize();
+      window.setBounds(centredOn(display, LOG_SIZE));
+    }
+    return window.focus();
+  }
+  logView = createLogWindow(centredOn(display, LOG_SIZE));
   logView.window.on("closed", () => (logView = undefined));
 }
 
