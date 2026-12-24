@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Totum voice settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#0B0B0F}
+a{color:#7CF2D5}a:hover{color:#B5F8E7}
+@keyframes totumBlink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(0.1)}}
+.totum-blink{animation:totumBlink 5s infinite;transform-origin:center}
+@media (prefers-reduced-motion: reduce){.totum-blink{animation:none}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+</style>
+</helmet>
+<div style="min-height: 1080px; background: #0B0B0F; color: #FFFFFF; font-family: Inter, sans-serif; display: flex; flex-wrap: wrap">
+
+<nav aria-label="Settings" style="flex: 1 1 240px; max-width: 260px; min-width: 220px; background: #111217; border-right: 1px solid #1F2127; box-sizing: border-box; padding: 20px 12px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px">
+<div style="height: 26px; padding: 0 9px; background: #000000; border-radius: 13px; display: flex; align-items: center">
+<dc-import name="Eyes" mood="rest" scale="0.55" bg="transparent" hint-size="33px,16px"></dc-import>
+</div>
+<div style="font-size: 16px; font-weight: 700">Settings</div>
+</div>
+<a href="#" style="min-height: 40px; display: flex; align-items: center; padding: 0 12px; border-radius: 10px; color: #E8E8EC; text-decoration: none; font-size: 14px">General</a>
+<a href="#" aria-current="page" style="min-height: 40px; display: flex; align-items: center; padding: 0 12px; border-radius: 10px; background: #1C1D22; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 600">Voice</a>
+<a href="Memory.dc.html" style="min-height: 40px; display: flex; align-items: center; padding: 0 12px; border-radius: 10px; color: #E8E8EC; text-decoration: none; font-size: 14px">Memory</a>
+<a href="#" style="min-height: 40px; display: flex; align-items: center; padding: 0 12px; border-radius: 10px; color: #E8E8EC; text-decoration: none; font-size: 14px">Model and privacy</a>
+<a href="#" style="min-height: 40px; display: flex; align-items: center; padding: 0 12px; border-radius: 10px; color: #E8E8EC; text-decoration: none; font-size: 14px">Permissions and log</a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 36px 40px 40px; display: flex; justify-content: center">
+<div style="width: 100%; max-width: 860px; display: flex; flex-direction: column; gap: 22px">
+<div>
+<h1 style="margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em">Voice</h1>
+<p style="margin: 6px 0 0; font-size: 14.5px; color: #A9AEB7">All listening and speaking runs on this laptop. Nothing is recorded or sent.</p>
+</div>
+
+<section aria-labelledby="vs-wake" style="background: #111217; border: 1px solid #1F2127; border-radius: 18px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<h2 id="vs-wake" style="margin: 0; font-size: 16px; font-weight: 700">Wake Totum</h2>
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; cursor: pointer">
+<span><span style="display: block; font-size: 15px; font-weight: 600">"Hey Totum"</span><span style="display: block; font-size: 13px; color: #A9AEB7">Say it any time the mic isn't muted</span></span>
+<input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #7CF2D5">
+</label>
+<div style="border-top: 1px solid #1F2127"></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 260px">
+<label for="vs-phrase" style="font-size: 15px; font-weight: 600">Your own phrase</label>
+<input id="vs-phrase" type="text" value="Oye Totum" style="height: 42px; box-sizing: border-box; border-radius: 10px; border: 1px solid #2A2C33; background: #0B0B0F; color: #FFFFFF; padding: 0 12px; font: 400 14px Inter, sans-serif; max-width: 320px">
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="display: flex; gap: 6px" role="img" aria-label="Recorded 2 of 3 times">
+<div style="width: 10px; height: 10px; border-radius: 5px; background: #7CF2D5"></div>
+<div style="width: 10px; height: 10px; border-radius: 5px; background: #7CF2D5"></div>
+<div style="width: 10px; height: 10px; border-radius: 5px; background: #2A2C33"></div>
+</div>
+<button type="button" style="height: 42px; padding: 0 16px; border-radius: 21px; border: none; background: #7CF2D5; color: #0B0B0F; font: 600 14px Inter, sans-serif; cursor: pointer">Say it once more</button>
+</div>
+</div>
+<div style="border-top: 1px solid #1F2127"></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px">
+<label for="vs-clap" style="cursor: pointer"><span style="display: block; font-size: 15px; font-weight: 600">Double clap</span><span style="display: block; font-size: 13px; color: #A9AEB7">Two quick claps, like a light switch</span></label>
+<div style="display: flex; align-items: center; gap: 14px">
+<button type="button" style="height: 38px; padding: 0 14px; border-radius: 19px; border: 1px solid #2A2C33; background: transparent; color: #E8E8EC; font: 500 13px Inter, sans-serif; cursor: pointer">Test it</button>
+<input id="vs-clap" type="checkbox" style="width: 20px; height: 20px; accent-color: #7CF2D5">
+</div>
+</div>
+</section>
+
+<section aria-labelledby="vs-keys" style="background: #111217; border: 1px solid #1F2127; border-radius: 18px; padding: 20px 22px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<h2 id="vs-keys" style="margin: 0; font-size: 16px; font-weight: 700; grid-column: 1 / -1">Keys</h2>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-size: 13px; color: #A9AEB7">Hold to talk</div><div style="font-size: 15px; font-weight: 600; background: #1C1D22; border-radius: 10px; padding: 10px 12px">Ctrl + Space</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-size: 13px; color: #A9AEB7">Hold to dictate</div><div style="font-size: 15px; font-weight: 600; background: #1C1D22; border-radius: 10px; padding: 10px 12px">Right Alt</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-size: 13px; color: #A9AEB7">Mute everything</div><div style="font-size: 15px; font-weight: 600; background: #1C1D22; border-radius: 10px; padding: 10px 12px">Ctrl + Shift + M</div></div>
+</section>
+
+<section aria-labelledby="vs-voice" style="background: #111217; border: 1px solid #1F2127; border-radius: 18px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<h2 id="vs-voice" style="margin: 0; font-size: 16px; font-weight: 700">Totum's voice</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<button type="button" aria-pressed="true" style="text-align: left; padding: 14px; border-radius: 14px; border: 1px solid #7CF2D5; background: #14201D; color: #FFFFFF; font: 400 14px Inter, sans-serif; cursor: pointer; display: flex; flex-direction: column; gap: 4px">
+<span style="font-weight: 600; font-size: 15px">Kabir</span><span style="color: #A9AEB7; font-size: 13px">Hindi, Hinglish and English</span><span style="color: #7CF2D5; font-size: 13px">Play sample</span>
+</button>
+<button type="button" aria-pressed="false" style="text-align: left; padding: 14px; border-radius: 14px; border: 1px solid #2A2C33; background: #0B0B0F; color: #FFFFFF; font: 400 14px Inter, sans-serif; cursor: pointer; display: flex; flex-direction: column; gap: 4px">
+<span style="font-weight: 600; font-size: 15px">Aria</span><span style="color: #A9AEB7; font-size: 13px">English</span><span style="color: #7CF2D5; font-size: 13px">Play sample</span>
+</button>
+<button type="button" aria-pressed="false" style="text-align: left; padding: 14px; border-radius: 14px; border: 1px solid #2A2C33; background: #0B0B0F; color: #FFFFFF; font: 400 14px Inter, sans-serif; cursor: pointer; display: flex; flex-direction: column; gap: 4px">
+<span style="font-weight: 600; font-size: 15px">Windows voice</span><span style="color: #A9AEB7; font-size: 13px">Backup, always available</span><span style="color: #7CF2D5; font-size: 13px">Play sample</span>
+</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #A9AEB7">Speed: 1.0x<input type="range" min="0.8" max="1.3" step="0.05" value="1" style="accent-color: #7CF2D5"></label>
+<label style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #A9AEB7">Keep listening after a reply: 8 s<input type="range" min="0" max="15" step="1" value="8" style="accent-color: #7CF2D5"></label>
+</div>
+<label style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer">
+<span><span style="display: block; font-size: 15px; font-weight: 600">Stop talking when I talk</span><span style="display: block; font-size: 13px; color: #A9AEB7">Interrupt Totum just by speaking</span></span>
+<input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #7CF2D5">
+</label>
+</section>
+
+<section aria-labelledby="vs-lang" style="background: #111217; border: 1px solid #1F2127; border-radius: 18px; padding: 20px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div>
+<h2 id="vs-lang" style="margin: 0; font-size: 16px; font-weight: 700">Language</h2>
+<div style="font-size: 13px; color: #A9AEB7; margin-top: 4px">Totum answers in the language you spoke, sentence by sentence.</div>
+</div>
+<div role="radiogroup" aria-labelledby="vs-lang" style="display: flex; gap: 6px; background: #0B0B0F; border: 1px solid #2A2C33; border-radius: 12px; padding: 4px">
+<button type="button" role="radio" aria-checked="true" style="height: 36px; padding: 0 14px; border-radius: 9px; border: none; background: #1C1D22; color: #FFFFFF; font: 600 13px Inter, sans-serif; cursor: pointer">Auto</button>
+<button type="button" role="radio" aria-checked="false" style="height: 36px; padding: 0 14px; border-radius: 9px; border: none; background: transparent; color: #A9AEB7; font: 500 13px Inter, sans-serif; cursor: pointer">English only</button>
+<button type="button" role="radio" aria-checked="false" style="height: 36px; padding: 0 14px; border-radius: 9px; border: none; background: transparent; color: #A9AEB7; font: 500 13px Inter, sans-serif; cursor: pointer">Hindi / Hinglish</button>
+</div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
