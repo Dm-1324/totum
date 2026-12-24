@@ -26,10 +26,13 @@ const cases = [
 describe.each(cases)("$id (tier $tier)", ({ id, input, scope, tier }) => {
   const needsApproval = tier >= 2;
 
-  it("without a grant, fails with not_granted and a hint", async () => {
+  /** One question covers grant and approval (ADR 0014); refusing it is refusing the step. */
+  const refused = needsApproval ? "rejected" : "not_granted";
+
+  it("without a grant, refusing fails with a hint", async () => {
     const f = makeEngine();
     const result = await f.engine.call(call(id, input), scriptedUser([deny]).ask);
-    expect(result).toMatchObject({ ok: false, code: "not_granted", hint: expect.any(String) });
+    expect(result).toMatchObject({ ok: false, code: refused, hint: expect.any(String) });
   });
 
   it("a grant for a different scope doesn't count", async () => {
@@ -37,20 +40,20 @@ describe.each(cases)("$id (tier $tier)", ({ id, input, scope, tier }) => {
     f.grants.add({ capability: id, scope: { kind: "app", app: "something-else" }, lifetime: "session" });
     const user = scriptedUser([deny]);
     const result = await f.engine.call(call(id, input), user.ask);
-    expect(result).toMatchObject({ ok: false, code: "not_granted" });
-    expect(user.asks[0]).toMatchObject({ kind: "grant", scope });
+    expect(result).toMatchObject({ ok: false, code: refused });
+    expect(user.asks[0]).toMatchObject({ kind: needsApproval ? "approval" : "grant", scope });
   });
 
   it("a grant for a different capability doesn't count", async () => {
     const f = makeEngine();
     f.grants.add({ capability: id === "test.echo" ? "test.note" : "test.echo", scope, lifetime: "session" });
     const result = await f.engine.call(call(id, input), scriptedUser([deny]).ask);
-    expect(result).toMatchObject({ ok: false, code: "not_granted" });
+    expect(result).toMatchObject({ ok: false, code: refused });
   });
 
   it("writes an audit entry with capability, scope, input, result and approver", async () => {
     const f = makeEngine();
-    const user = scriptedUser(needsApproval ? [allowSession, approve] : [allowSession]);
+    const user = scriptedUser(needsApproval ? [approve] : [allowSession]);
     const result = await f.engine.call(call(id, input, { taskId: "task-audit" }), user.ask);
     expect(result.ok).toBe(true);
     expect(f.audit.list()).toEqual([
@@ -178,24 +181,24 @@ describe("test.danger", () => {
   it("clears every note, verifies, and says how many in the approval", async () => {
     const f = makeEngine();
     f.db.exec("insert into test_notes (text) values ('a'), ('b')");
-    const user = scriptedUser([allowSession, approve]);
+    const user = scriptedUser([approve]);
     const result = await f.engine.call(call("test.danger", {}), user.ask);
     expect(result).toEqual({ ok: true, output: { cleared: 2 }, untrusted: false });
     expect(count(f, "test_notes")).toBe(0);
-    expect(user.asks[1]).toMatchObject({ kind: "approval", action: expect.stringContaining("Delete all 2 notes") });
+    expect(user.asks[0]).toMatchObject({ kind: "approval", action: expect.stringContaining("Delete all 2 notes") });
   });
 });
 
 describe("test.send", () => {
   it("queues the message locally and verifies it; the approval shows recipient and content", async () => {
     const f = makeEngine();
-    const user = scriptedUser([allowSession, approve]);
+    const user = scriptedUser([approve]);
     const result = await f.engine.call(call("test.send", { to: "a@example.com", body: "Lunch at 1?" }), user.ask);
     expect(result).toEqual({ ok: true, output: { queued: true }, untrusted: false });
     expect(f.db.prepare("select recipient, body from test_outbox").all()).toEqual([
       { recipient: "a@example.com", body: "Lunch at 1?" },
     ]);
-    const approval = user.asks[1];
+    const approval = user.asks[0];
     expect(approval).toMatchObject({ kind: "approval", tier: 3 });
     expect(approval?.kind === "approval" && approval.action).toMatch(/totum-test-outbox.*a@example\.com.*Lunch at 1\?/);
   });

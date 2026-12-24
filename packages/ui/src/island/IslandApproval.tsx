@@ -208,6 +208,7 @@ function Question({
           </div>
         </div>
         {about && <p className="totum-approval-cue">{about}</p>}
+        {ask.kind === "approval" && ask.grantsSession && <p className="totum-approval-cue">{words.grantsSession}</p>}
         {(detail.hidden || scope.hidden) && <p className="totum-approval-cue">{words.hidden}</p>}
         {needsScroll && (
           <p className="totum-approval-cue">

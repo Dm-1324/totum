@@ -150,7 +150,7 @@ describe("/call end to end", () => {
   it("blocks a tier-2 call until approved, and a reject runs nothing", async () => {
     const w = world();
     w.host.db.exec("insert into test_notes (text) values ('a')");
-    const reply = await w.chat("/call test.danger {}", allowSession, { decision: "deny" });
+    const reply = await w.chat("/call test.danger {}", { decision: "deny" });
     expect(reply).toMatch(/^test\.danger failed: rejected\n/);
     expect(w.host.db.prepare("select count(*) as n from test_notes").get()?.["n"]).toBe(1);
   });

@@ -114,6 +114,23 @@ describe("IslandApproval", () => {
     expect(screen.getByRole("note").textContent).toMatch(/content Totum read/);
   });
 
+  it("one question for grant and approval: exact action, says it grants, no Always, only a click approves", () => {
+    const { onDecide } = setup(approvalAsk({ grantsSession: true, shapedByUntrusted: true, tier: 0 }));
+    expect(screen.getByLabelText("Action").textContent).toBe("Delete every note.");
+    expect(screen.queryByText("Approving also allows this here until Totum closes.")).not.toBeNull();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Reject", "Approve"]);
+    expect(document.activeElement).toBe(button("Reject"));
+    fireEvent.click(button("Approve"));
+    expect(onDecide).not.toHaveBeenCalled();
+    click(button("Approve"));
+    expect(onDecide.mock.calls).toEqual([[ASK_2, { decision: "approve" }]]);
+  });
+
+  it("doesn't mention a grant when one already covers the step", () => {
+    setup();
+    expect(screen.queryByText(/also allows/)).toBeNull();
+  });
+
   it("writes out hidden and bidi characters", () => {
     setup(approvalAsk({ action: "del a\u202Etxt.exe\u200B\r\nnext\u0007" }));
     expect(screen.getByLabelText("Action").textContent).toBe("del a[U+202E]txt.exe[U+200B]\nnext[U+0007]");

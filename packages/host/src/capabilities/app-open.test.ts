@@ -291,15 +291,13 @@ describe("app.open: risky entries ask every time (ADR 0009)", () => {
     "%s needs approval even with an always grant; rejecting launches nothing",
     async (name) => {
       const w = await world();
-      const user = scriptedUser([allowSession, deny]);
+      const user = scriptedUser([deny]);
       expect(await w.f.engine.call(call("app.open", { name }), user.ask)).toMatchObject({ ok: false, code: "rejected" });
-      expect(user.asks.map((a) => [a.kind, a.tier])).toEqual([
-        ["grant", 2],
-        ["approval", 2],
-      ]);
-      expect(user.asks[0]).toMatchObject({ lifetimes: ["session"] }); // never "always" for tier 2
+      expect(user.asks).toMatchObject([{ kind: "approval", tier: 2 }]);
       expect(w.launched).toEqual([]);
 
+      const scope = user.asks[0]!.scope;
+      w.f.grants.add({ capability: "app.open", scope, lifetime: "always" });
       const again = scriptedUser([approve]);
       expect(await w.f.engine.call(call("app.open", { name }), again.ask)).toMatchObject({ ok: true });
       expect(again.asks).toEqual([expect.objectContaining({ kind: "approval" })]);
@@ -309,9 +307,9 @@ describe("app.open: risky entries ask every time (ADR 0009)", () => {
 
   it("says why in the approval text", async () => {
     const w = await world();
-    const user = scriptedUser([allowSession, deny]);
+    const user = scriptedUser([deny]);
     await w.f.engine.call(call("app.open", { name: "command prompt" }), user.ask);
-    expect(user.asks[1]).toMatchObject({ kind: "approval", action: expect.stringMatching(/Asks every time: terminal or shell$/) });
+    expect(user.asks[0]).toMatchObject({ kind: "approval", action: expect.stringMatching(/Asks every time: terminal or shell$/) });
   });
 
   it("keeps ordinary apps at tier 1: one grant, then no questions", async () => {

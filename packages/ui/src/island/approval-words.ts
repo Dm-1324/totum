@@ -13,6 +13,8 @@ export interface ApprovalWords {
   tier: (tier: Tier) => string;
   logged: string;
   askedByYou: string;
+  /** Approving also grants this for the session. */
+  grantsSession: string;
   refuse: string;
   allowFor: (lifetime: GrantLifetime) => string;
   hint: string;
@@ -40,6 +42,7 @@ export const APPROVAL_WORDS: Record<ReplyLanguage, ApprovalWords> = {
     tier: tierLabel,
     logged: "Will be logged",
     askedByYou: "Asked by you · will be logged",
+    grantsSession: "Approving also allows this here until Totum closes.",
     refuse: "Don't allow",
     allowFor: (lifetime) => (lifetime === "always" ? "Always allow" : `Allow (${lifetimeLabel(lifetime).toLowerCase()})`),
     hint: "Enter and Esc don't allow. Only a click allows.",
@@ -52,6 +55,7 @@ export const APPROVAL_WORDS: Record<ReplyLanguage, ApprovalWords> = {
     tier: (tier) => HINGLISH_TIERS[tier],
     logged: "Log mein likha jayega",
     askedByYou: "Aapne kaha · log mein likha jayega",
+    grantsSession: "Approve karne se ye Totum band hone tak yahan allow rahega.",
     refuse: "Mat karo",
     allowFor: (lifetime) => (lifetime === "always" ? "Hamesha allow" : "Allow (is session)"),
     hint: "Enter aur Esc se allow nahi hota. Sirf click se hota hai.",
@@ -64,6 +68,7 @@ export const APPROVAL_WORDS: Record<ReplyLanguage, ApprovalWords> = {
     tier: (tier) => HINDI_TIERS[tier],
     logged: "लॉग में लिखा जाएगा",
     askedByYou: "आपने कहा · लॉग में लिखा जाएगा",
+    grantsSession: "मंज़ूरी देने से Totum बंद होने तक यहाँ इसकी अनुमति रहेगी।",
     refuse: "अनुमति न दें",
     allowFor: (lifetime) => (lifetime === "always" ? "हमेशा अनुमति दें" : "अनुमति दें (यह सेशन)"),
     hint: "Enter और Esc से अनुमति नहीं मिलती। सिर्फ़ क्लिक से मिलती है।",

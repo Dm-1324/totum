@@ -136,12 +136,8 @@ describe("permission flow: a tier-2 call blocks until approved", () => {
     });
 
     await flush();
-    expect(w.shown.map((s) => s.ask.kind)).toEqual(["grant"]);
-    expect(w.answer({ decision: "allow", lifetime: "session" })).toEqual({ ok: true });
-
-    await flush();
-    expect(w.shown.map((s) => s.ask.kind)).toEqual(["grant", "approval"]);
-    expect(w.shown[1]!.ask).toMatchObject({ capability: "test.danger", action: expect.stringContaining("Delete all 2") });
+    expect(w.shown.map((s) => s.ask.kind)).toEqual(["approval"]);
+    expect(w.shown[0]!.ask).toMatchObject({ grantsSession: true, capability: "test.danger", action: expect.stringContaining("Delete all 2") });
 
     // Blocked: nothing ran, the row is pending, and the chat outlives its 10 s timeout.
     await vi.advanceTimersByTimeAsync(DEFAULT_TIMEOUT_MS * 3);
@@ -161,8 +157,6 @@ describe("permission flow: a tier-2 call blocks until approved", () => {
     w.host.db.exec("insert into test_notes (text) values ('keep')");
     const reply = w.chat(danger);
     await flush();
-    w.answer({ decision: "allow", lifetime: "session" });
-    await flush();
     w.answer({ decision: "deny" });
     await flush();
     expect(await w.result(await reply)).toMatchObject({ ok: false, code: "rejected" });
@@ -173,9 +167,9 @@ describe("permission flow: a tier-2 call blocks until approved", () => {
     const w = world();
     void w.chat(danger);
     await flush();
-    expect(w.answer({ decision: "allow", lifetime: "session" }, OTHER)).toMatchObject({ ok: false, code: "untrusted_sender" });
+    expect(w.answer({ decision: "approve" }, OTHER)).toMatchObject({ ok: false, code: "untrusted_sender" });
     expect(w.answer({ decision: "allow", lifetime: "always" })).toMatchObject({ ok: false, code: "invalid_request" });
-    expect(w.answer({ decision: "approve" })).toMatchObject({ ok: false, code: "invalid_request" });
+    expect(w.answer({ decision: "allow", lifetime: "session" })).toMatchObject({ ok: false, code: "invalid_request" });
     expect(handlePermissionAnswer(OURS, { id: crypto.randomUUID(), decision: { decision: "deny" } }, w.ui)).toMatchObject({
       ok: false,
       code: "unknown_ask",
@@ -187,8 +181,6 @@ describe("permission flow: a tier-2 call blocks until approved", () => {
     const w = world();
     w.host.db.exec("insert into test_notes (text) values ('keep')");
     const reply = w.chat(danger);
-    await flush();
-    w.answer({ decision: "allow", lifetime: "session" });
     await flush();
     await vi.advanceTimersByTimeAsync(60 * 60_000);
     expect(w.closed).toEqual([]);
@@ -208,7 +200,7 @@ describe("permission flow: every call appears in the log", () => {
       { call: { capability: "test.note", input: { text: "x" }, shapedByUntrusted: false }, answers: [{ decision: "deny" }], code: "not_granted" },
       { call: { capability: "test.echo", input: { nope: 1 }, shapedByUntrusted: false }, answers: [], code: "invalid_input" },
       { call: { capability: "files.nuke", input: {}, shapedByUntrusted: false }, answers: [], code: "unknown_capability" },
-      { call: danger, answers: [{ decision: "allow", lifetime: "session" }, { decision: "deny" }], code: "rejected" },
+      { call: danger, answers: [{ decision: "deny" }], code: "rejected" },
       { call: danger, answers: [{ decision: "approve" }], code: "ok" },
     ];
     for (const { call, answers, code } of calls) {

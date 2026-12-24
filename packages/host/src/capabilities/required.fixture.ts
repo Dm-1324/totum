@@ -56,7 +56,8 @@ export function requiredCapabilityTests(c: RequiredCase): void {
       const g = engine();
       const shaped = scriptedUser([deny]);
       await g.engine.call(call(c.id, c.input, { shapedByUntrusted: true }), shaped.ask);
-      expect(shaped.asks[0]).toMatchObject({ kind: "grant", lifetimes: ["session"], shapedByUntrusted: true });
+      expect(shaped.asks).toMatchObject([{ kind: "approval", grantsSession: true, scope: c.scope, shapedByUntrusted: true }]);
+      expect(g.grants.list()).toEqual([]);
     });
 
     it("a grant for another scope doesn't count", async () => {

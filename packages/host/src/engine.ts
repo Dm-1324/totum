@@ -1,6 +1,6 @@
 // The permission engine: the one path from a capability call to `run`.
 // validate -> scope -> grant (ask if missing) -> approval (tier 2/3 or
-// untrusted-shaped) -> pending audit row -> run -> verify -> finish the row.
+// untrusted-shaped; one question for both when both are missing, ADR 0014) -> pending audit row -> run -> verify -> finish the row.
 // See .claude/rules/host.md and ADR 0005 for the rules enforced here.
 import {
   type Capability,
@@ -209,13 +209,19 @@ export class PermissionEngine {
     // Already stopped: ask nothing.
     if (signal.aborted) return finish(fail("stopped", "The task was stopped before this ran.", "Don't continue the task."), "none");
     let approver: "user" | "grant" = "grant";
-    if (!grants.has(capability.id, scope)) {
+    const needsApproval = tier >= 2 || call.shapedByUntrusted;
+    const needsGrant = !grants.has(capability.id, scope);
+    if (needsGrant && !needsApproval) {
       const granted = await this.askGrant(capability, tier, scope, target, call, ask);
       if (!granted.ok) return finish(granted, "none");
       approver = "user";
     }
 
-    if (tier >= 2 || call.shapedByUntrusted) {
+    if (needsApproval) {
+      // The approval also gives the missing grant, within the same limits as a grant question.
+      const grantKey = `${capability.id} ${scopeKey(scope)}`;
+      const blocked = needsGrant ? this.grantBlocked(capability, grantKey, task) : undefined;
+      if (blocked) return finish(blocked, "none");
       if (task.rejections + task.approvalsOpen >= MAX_REJECTED_APPROVALS_PER_TASK) {
         // Parallel calls can't open more questions than could still end the task.
         return finish(
@@ -223,6 +229,7 @@ export class PermissionEngine {
           "none",
         );
       }
+      if (needsGrant) task.prompts++;
       task.approvalsOpen++;
       let decision: PermissionDecision;
       try {
@@ -233,12 +240,17 @@ export class PermissionEngine {
           tier,
           scope,
           action,
+          ...(needsGrant ? { grantsSession: true as const } : {}),
           shapedByUntrusted: call.shapedByUntrusted,
         });
       } finally {
         task.approvalsOpen--;
       }
-      if (decision.decision !== "approve") task.rejections++;
+      if (decision.decision !== "approve") {
+        task.rejections++;
+        // As with a refused grant question: this target isn't asked about again in this task.
+        if (needsGrant) task.denied.set(grantKey, decision.decision === "timeout" ? "approval_timeout" : "not_granted");
+      }
       if (decision.decision === "approve" && task.rejections >= MAX_REJECTED_APPROVALS_PER_TASK) {
         // The user turned down the limit while this one waited: the task is stopped.
         return finish(
@@ -259,6 +271,7 @@ export class PermissionEngine {
         );
       }
       approver = "user";
+      if (needsGrant) grants.add({ capability: capability.id, scope, lifetime: "session" });
     }
 
     if (signal.aborted) {
@@ -360,20 +373,10 @@ export class PermissionEngine {
     return result;
   }
 
-  /** Asks the user for a grant, within the task's limits. ok: the grant was given (and stored). */
-  private async askGrant(
-    capability: AnyCapability,
-    tier: Tier,
-    scope: Scope,
-    target: string | undefined,
-    call: CapabilityCall,
-    ask: Ask,
-  ): Promise<{ ok: true } | Failure> {
-    const task = this.task(call.taskId);
-    const key = `${capability.id} ${scopeKey(scope)}`;
+  /** Why this task may not ask for this grant: refused before, or too many questions. */
+  private grantBlocked(capability: AnyCapability, key: string, task: TaskState): Failure | undefined {
     // Refusals use fixed words: a scope can hold outside text (an app's name), and
     // these messages go back to the model unlabelled.
-
     const denied = task.denied.get(key);
     if (denied) {
       return fail(
@@ -391,6 +394,22 @@ export class PermissionEngine {
         "Stop here and tell the user which permissions you still need.",
       );
     }
+    return undefined;
+  }
+
+  /** Asks the user for a grant, within the task's limits. ok: the grant was given (and stored). */
+  private async askGrant(
+    capability: AnyCapability,
+    tier: Tier,
+    scope: Scope,
+    target: string | undefined,
+    call: CapabilityCall,
+    ask: Ask,
+  ): Promise<{ ok: true } | Failure> {
+    const task = this.task(call.taskId);
+    const key = `${capability.id} ${scopeKey(scope)}`;
+    const blocked = this.grantBlocked(capability, key, task);
+    if (blocked) return blocked;
     task.prompts++;
 
     const lifetimes: GrantLifetime[] =

@@ -70,6 +70,11 @@ export const PermissionAsk = z.discriminatedUnion("kind", [
       scope: Scope,
       /** `describe(input)`: the exact command, path, recipient or content. */
       action: AskText,
+      /**
+       * No grant covers this call yet: approving also grants the capability this scope for the
+       * session, so the user is asked once (ADR 0014). The dialog must say so.
+       */
+      grantsSession: z.literal(true).optional(),
       shapedByUntrusted: z.boolean(),
     })
     .strict(),

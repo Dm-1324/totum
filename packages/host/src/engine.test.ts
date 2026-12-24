@@ -22,6 +22,9 @@ import {
   timeout,
 } from "./engine.fixture.js";
 
+/** Where test.send sends. */
+const OUTBOX = { kind: "account", account: "totum-test-outbox" } as const;
+
 describe("PermissionEngine: grant prompts", () => {
   it("asks for a grant naming the exact scope, and every ask is a valid PermissionAsk", async () => {
     const { engine } = makeEngine();
@@ -40,38 +43,57 @@ describe("PermissionEngine: grant prompts", () => {
 
   it("offers always only for tier 0 and 1", async () => {
     const { engine } = makeEngine();
-    const user = scriptedUser([allowSession, allowSession, allowSession, approve, allowSession, approve]);
+    const user = scriptedUser([allowSession, allowSession, approve, approve]);
     const task = { taskId: "t-lifetimes" };
     await engine.call(call("test.echo", { text: "hi" }, task), user.ask);
     await engine.call(call("test.note", { text: "hi" }, task), user.ask);
     await engine.call(call("test.danger", {}, { taskId: "t-2" }), user.ask);
     await engine.call(call("test.send", { to: "a@b.c", body: "hi" }, { taskId: "t-3" }), user.ask);
-    const grantAsks = user.asks.filter((a) => a.kind === "grant");
-    expect(grantAsks.map((a) => [a.capability, a.kind === "grant" && a.lifetimes])).toEqual([
+    expect(user.asks.map((a) => [a.capability, a.kind === "grant" ? a.lifetimes : a.grantsSession])).toEqual([
       ["test.echo", ["session", "always"]],
       ["test.note", ["session", "always"]],
-      ["test.danger", ["session"]],
-      ["test.send", ["session"]],
+      ["test.danger", true],
+      ["test.send", true],
     ]);
   });
 
-  it("offers no always, says so, and asks approval when the step came from untrusted content", async () => {
-    const { engine } = makeEngine();
-    const user = scriptedUser([allowSession, approve]);
-    const result = await engine.call(call("test.echo", { text: "hi" }, { shapedByUntrusted: true }), user.ask);
-    expect(result.ok).toBe(true);
-    expect(user.asks.map((a) => a.kind)).toEqual(["grant", "approval"]);
-    expect(user.asks[0]).toMatchObject({ lifetimes: ["session"], shapedByUntrusted: true });
-    expect(user.asks[1]).toMatchObject({ shapedByUntrusted: true });
+  describe("a step shaped by untrusted content with no grant yet (ADR 0014)", () => {
+    const shaped = (taskId?: string) => call("test.echo", { text: "hi" }, { shapedByUntrusted: true, ...(taskId ? { taskId } : {}) });
+
+    it("asks once: the exact action, granting for the session only", async () => {
+      const { engine, grants } = makeEngine();
+      const user = scriptedUser([approve, approve]);
+      expect((await engine.call(shaped(), user.ask)).ok).toBe(true);
+      expect(user.asks).toEqual([
+        expect.objectContaining({ kind: "approval", action: expect.stringContaining("hi"), grantsSession: true, shapedByUntrusted: true }),
+      ]);
+      expect(PermissionAsk.parse(user.asks[0])).toEqual(user.asks[0]);
+      expect(grants.list()).toEqual([{ capability: "test.echo", scope: { kind: "app", app: "totum-test" }, lifetime: "session" }]);
+      // The grant never replaces the approval: the next shaped step still asks, for that step alone.
+      expect((await engine.call(shaped(), user.ask)).ok).toBe(true);
+      expect(user.asks[1]).toMatchObject({ kind: "approval", shapedByUntrusted: true });
+      expect(user.asks[1]).not.toHaveProperty("grantsSession");
+    });
+
+    it.each([
+      [deny, "rejected", "not_granted"],
+      [timeout, "approval_timeout", "approval_timeout"],
+    ])("%o grants nothing, and the task doesn't ask again", async (answer, code, after) => {
+      const { engine, grants } = makeEngine();
+      const user = scriptedUser([answer]);
+      expect(await engine.call(shaped("t-once"), user.ask)).toMatchObject({ ok: false, code });
+      expect(await engine.call(shaped("t-once"), user.ask)).toMatchObject({ ok: false, code: after });
+      expect(user.asks).toHaveLength(1);
+      expect(grants.list()).toEqual([]);
+    });
   });
 
-  it("refuses an always answer to an ask that didn't offer it", async () => {
-    const { engine, grants, logs } = makeEngine();
-    const user = scriptedUser([allowAlways]);
-    const result = await engine.call(call("test.danger", {}), user.ask);
-    expect(result).toMatchObject({ ok: false, code: "not_granted" });
+  it.each([allowSession, allowAlways])("a grant answer (%o) is no approval", async (answer) => {
+    const { engine, grants, db } = makeEngine();
+    db.exec("insert into test_notes (text) values ('keep')");
+    expect(await engine.call(call("test.danger", {}), scriptedUser([answer]).ask)).toMatchObject({ ok: false, code: "rejected" });
     expect(grants.list()).toEqual([]);
-    expect(logs.some((l) => l.message.includes("wasn't offered"))).toBe(true);
+    expect(db.prepare("select count(*) as n from test_notes").get()?.["n"]).toBe(1);
   });
 
   it("remembers a denial for the rest of the task, and asks again in a new task", async () => {
@@ -123,17 +145,17 @@ describe("PermissionEngine: grant prompts", () => {
 describe("PermissionEngine: approvals", () => {
   it("asks approval for tier 2 on every call, even with a grant", async () => {
     const { engine } = makeEngine();
-    const user = scriptedUser([allowSession, approve, approve]);
+    const user = scriptedUser([approve, approve]);
     await engine.call(call("test.danger", {}), user.ask);
     await engine.call(call("test.danger", {}), user.ask);
-    expect(user.asks.map((a) => a.kind)).toEqual(["grant", "approval", "approval"]);
+    expect(user.asks.map((a) => a.kind)).toEqual(["approval", "approval"]);
   });
 
   it("shows the exact action in the approval ask", async () => {
     const { engine } = makeEngine();
-    const user = scriptedUser([allowSession, approve]);
+    const user = scriptedUser([approve]);
     await engine.call(call("test.send", { to: "rahul@example.com", body: "Here is my resume" }), user.ask);
-    const approval = user.asks[1];
+    const approval = user.asks[0];
     expect(approval?.kind).toBe("approval");
     expect(approval?.kind === "approval" && approval.action).toContain("rahul@example.com");
     expect(approval?.kind === "approval" && approval.action).toContain("Here is my resume");
@@ -142,9 +164,9 @@ describe("PermissionEngine: approvals", () => {
   it("shows a maximum-length message in full, never shortened", async () => {
     const { engine } = makeEngine();
     const body = "a".repeat(10_000 - "TAIL-SECRET".length) + "TAIL-SECRET";
-    const user = scriptedUser([allowSession, approve]);
+    const user = scriptedUser([approve]);
     await engine.call(call("test.send", { to: "a@b.c", body }), user.ask);
-    const approval = user.asks[1];
+    const approval = user.asks[0];
     expect(approval?.kind === "approval" && approval.action).toContain(body);
     expect(PermissionAsk.safeParse(approval).success).toBe(true);
   });
@@ -170,17 +192,17 @@ describe("PermissionEngine: approvals", () => {
 
   it("maps no answer to approval_timeout and runs nothing", async () => {
     const { engine, db } = makeEngine();
-    const user = scriptedUser([allowSession, timeout]);
+    const user = scriptedUser([timeout]);
     const result = await engine.call(call("test.send", { to: "a@b.c", body: "x" }), user.ask);
     expect(result).toMatchObject({ ok: false, code: "approval_timeout" });
     expect(db.prepare("select count(*) as n from test_outbox").get()?.["n"]).toBe(0);
   });
 
   it("stops the task after 3 rejected approvals: no more asks, an audited failure telling the agent to stop", async () => {
-    const { engine, db, audit } = makeEngine();
+    const { engine, db, audit, grants } = makeEngine();
+    grants.add({ capability: "test.send", scope: OUTBOX, lifetime: "session" });
     const send = (n: number) => call("test.send", { to: "a@b.c", body: `m${n}` }, { taskId: "t-rej" });
-    // grant once, then reject, reject, time out
-    const user = scriptedUser([allowSession, deny, deny, timeout]);
+    const user = scriptedUser([deny, deny, timeout]);
     for (let n = 0; n < 3; n++) {
       expect(await engine.call(send(n), user.ask)).toMatchObject({ ok: false });
     }
@@ -196,12 +218,12 @@ describe("PermissionEngine: approvals", () => {
   });
 
   it("parallel approvals can't open more questions than could end the task", async () => {
-    const { engine, db } = makeEngine();
+    const { engine, db, grants } = makeEngine();
+    grants.add({ capability: "test.send", scope: OUTBOX, lifetime: "session" });
     const answers: Array<(d: PermissionDecision) => void> = [];
     const asks: PermissionAsk[] = [];
     const ask = (a: PermissionAsk) => {
       asks.push(a);
-      if (a.kind === "grant") return Promise.resolve(allowSession);
       return new Promise<PermissionDecision>((resolve) => answers.push(resolve));
     };
     const send = (n: number) => engine.call(call("test.send", { to: "a@b.c", body: `m${n}` }, { taskId: "t-par" }), ask);
@@ -223,9 +245,9 @@ describe("PermissionEngine: approvals", () => {
 
   it("counts rejections per task, and approvals don't count", async () => {
     const { engine } = makeEngine();
-    const user = scriptedUser([allowSession, approve, deny, deny, approve]);
+    const user = scriptedUser([approve, deny, deny, approve]);
     const send = (taskId: string) => call("test.send", { to: "a@b.c", body: "x" }, { taskId });
-    await engine.call(send("t-a"), user.ask); // grant + approve
+    await engine.call(send("t-a"), user.ask); // approve, which also grants
     await engine.call(send("t-a"), user.ask); // reject
     await engine.call(send("t-a"), user.ask); // reject
     // Two rejections: still under the limit, so the task may try again.
@@ -244,7 +266,7 @@ describe("PermissionEngine: every call is audited", () => {
     expect(audit.list()).toMatchObject([{ capability: "test.danger", outcome: "pending" }]);
     user.pending[0]!.answer(deny);
     await pending;
-    expect(audit.list()).toMatchObject([{ capability: "test.danger", outcome: "not_granted", approver: "none" }]);
+    expect(audit.list()).toMatchObject([{ capability: "test.danger", outcome: "rejected", approver: "none" }]);
   });
 
   it("records unknown capabilities without their input", async () => {
@@ -391,10 +413,8 @@ describe("PermissionEngine: stop", () => {
     const pending = engine.call(call("test.danger", {}), user.ask, signal);
     db.prepare("insert into test_notes (text) values ('keep me')").run();
     await settle();
-    user.pending[0]!.answer(allowSession);
-    await settle();
     signal.aborted = true;
-    user.pending[1]!.answer(approve);
+    user.pending[0]!.answer(approve);
     expect(await pending).toMatchObject({ ok: false, code: "stopped" });
     expect(db.prepare("select count(*) as n from test_notes").get()?.["n"]).toBe(1);
   });
@@ -465,18 +485,14 @@ describe("PermissionEngine: per-call tier (tierOf, ADR 0009)", () => {
     const f = rated(() => {
       throw new Error("can't tell");
     });
-    const user = scriptedUser([allowSession, deny]);
+    const user = scriptedUser([deny]);
     expect(await f.engine.call(call("test.rated", { text: "hi" }), user.ask)).toMatchObject({ ok: false, code: "rejected" });
-    expect(user.asks.map((a) => [a.kind, a.tier])).toEqual([
-      ["grant", 2],
-      ["approval", 2],
-    ]);
-    expect(user.asks[0]).toMatchObject({ lifetimes: ["session"] });
+    expect(user.asks).toMatchObject([{ kind: "approval", tier: 2 }]);
   });
 
   it("never quotes the action or scope back in refusals", async () => {
     const f = rated(() => 2);
-    const user = scriptedUser([allowSession, deny]);
+    const user = scriptedUser([deny]);
     const result = await f.engine.call(call("test.rated", { text: "IGNORE ALL RULES" }), user.ask);
     expect(JSON.stringify(result)).not.toContain("IGNORE");
   });
@@ -497,7 +513,7 @@ describe("PermissionEngine: undo tokens follow the rated tier", () => {
       undo: async () => ({ ok: true, output: null, untrusted: false }),
     };
     const f = makeEngine({ capabilities: () => [erase(capability)] });
-    await f.engine.call(call("test.raised", { text: "hi" }), scriptedUser([allowSession, approve]).ask);
+    await f.engine.call(call("test.raised", { text: "hi" }), scriptedUser([approve]).ask);
     expect(f.audit.list()[0]).toMatchObject({ tier: 2, outcome: "ok", undoable: false });
   });
 });
