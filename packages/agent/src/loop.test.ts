@@ -18,11 +18,11 @@ const calls = (...toolCalls: ModelToolCall[]): ModelResult => ({ ok: true, reply
 const ok = (output: unknown, untrusted = false): CapabilityResult => ({ ok: true, output, untrusted });
 
 /** A model that answers from a script, and capabilities that answer by id. */
-function setup(script: ModelResult[], results: Record<string, CapabilityResult> = {}) {
+function setup(script: ModelResult[], results: Record<string, CapabilityResult> = {}, offered: ModelToolDef[] = tools) {
   const requests: ModelRequest[] = [];
   const made: AgentCall[] = [];
   const conversation = new Conversation({
-    tools,
+    tools: offered,
     now: () => new Date(2026, 11, 20, 21, 30),
     model: {
       complete: async (request) => {
@@ -438,7 +438,7 @@ describe("Conversation: the user's language, per turn", () => {
   const hindi = "Reply in: Hindi (Devanagari script)";
 
   it("tells the model the language of the latest message, both ways, and 'ok' keeps it", async () => {
-    const messages = ["Open Notepad", "notepad khol do", "ok", "Open Notepad", "thanks", "नोटपैड खोलो", "Thanks!", "battery kitna hai"];
+    const messages = ["Open Notepad", "notepad khol do", "ok", "Open Notepad", "thanks", "नोटपैड खोलो", "Thanks!", "kaisa chal raha hai"];
     const { conversation, requests } = setup(messages.map(() => text("Hmm.")));
     for (const message of messages) await conversation.run(message);
     const told = ["Reply in: English", hinglish, hinglish, "Reply in: English", "Reply in: English", hindi, hindi, hinglish];
@@ -501,5 +501,44 @@ describe("Conversation: context", () => {
 
   it("puts the local time in the system prompt", () => {
     expect(systemPrompt(new Date(2026, 11, 20, 21, 30))).toMatch(/Local time: .*20 Dec.*9:30/i);
+  });
+});
+
+describe("Conversation: live state comes from a tool, never from memory", () => {
+  const live = [...tools, tool("context_active")];
+  const guess = "You are in the PDF viewer app.";
+
+  it.each([
+    ["which app am I in?", guess, "You're in Edge."],
+    ["main kis app mein hoon?", "Aap PDF viewer app mein ho.", "Aap Edge mein ho."],
+  ])("%s: the guess is dropped and the tool gets called on one retry", async (question, wrong, right) => {
+    const { conversation, made, requests } = setup(
+      [text(wrong), calls(call("context_active")), text(right)],
+      { "context.active": ok({ app: "Edge", title: "a.pdf" }, true) },
+      live,
+    );
+    expect(await conversation.run(question)).toBe(right);
+    expect(made.map((c) => c.capability)).toEqual(["context.active"]);
+    expect(JSON.stringify(requests[1]!.messages)).toContain("context_active");
+    expect(JSON.stringify(requests[1]!.messages)).not.toContain(wrong);
+  });
+
+  it.each([
+    ["which app am I in?", "I didn't check: checking the active window. Ask me again."],
+    ["main kis app mein hoon?", "Check nahi kiya: active window dekhna. Phir se bolo."],
+  ])("%s: a second guess is replaced by saying it didn't check", async (question, shown) => {
+    const { conversation, made } = setup([text(guess), text(guess)], {}, live);
+    expect(await conversation.run(question)).toBe(shown);
+    expect(made).toEqual([]);
+    expect(conversation.lastFailed).toBe(true);
+  });
+
+  it("keeps what did happen beside what it didn't check", async () => {
+    const reply = "Notepad khul gaya. Battery 80% hai.";
+    const { conversation } = setup([calls(call("app_open", { name: "notepad" })), text(reply), text(reply)], {}, live);
+    const shown = await conversation.run("notepad khol do, battery kitna hai");
+    expect(shown).not.toContain("80");
+    expect(shown).toContain("Check nahi kiya: computer check karna");
+    expect(shown).toMatch(/notepad/i);
   });
 });

@@ -17,6 +17,7 @@ import { abilitiesAnswer, asksAbilities } from "./abilities.js";
 import { checkClaims, type ClaimKind, neverAskedFor, REQUESTS, type Step } from "./claims.js";
 import { detectLanguage } from "./language.js";
 import { checkInability } from "./inability.js";
+import { unreadLive } from "./live.js";
 import { cannotDo, missingIn } from "./missing.js";
 import { modelProblem, PHRASES } from "./phrases.js";
 import { failuresOf, outcomeOf } from "./outcomes.js";
@@ -150,6 +151,8 @@ export class Conversation {
         const denies = inability.denied.length > 0;
         const spoken = denies ? inability.kept : text;
         const claims = checkClaims(spoken, steps, userText);
+        // Asked how the PC is right now, and nothing looked: the answer is a guess.
+        const unread = unreadLive(userText, steps, this.#deps.tools);
         const failures = [
           failuresOf(steps, language),
           denies && say.untried(inability.denied.map((id) => say.tools[id] ?? id).join(", ")),
@@ -158,11 +161,18 @@ export class Conversation {
           .join(" ");
         // A question gets an answer, never "not done" for something it didn't ask for.
         const wanted = claims.unsupported.filter((kind) => !neverAskedFor(kind, userText));
-        if ((denies || claims.unsupported.length > 0) && !corrected && step < MAX_STEPS - 1) {
+        if ((denies || unread.length > 0 || claims.unsupported.length > 0) && !corrected && step < MAX_STEPS - 1) {
           // One chance to really do it, or to say so. The false reply is dropped, not kept in the context.
           corrected = true;
-          task.push(ask(denies ? canDo(inability.denied) : wanted.length > 0 ? correction(wanted) : UNASKED));
+          const retry = unread.length > 0 ? readFirst(unread) : denies ? canDo(inability.denied) : wanted.length > 0 ? correction(wanted) : UNASKED;
+          task.push(ask(retry));
           continue;
+        }
+        if (unread.length > 0) {
+          // Which sentence is the guess can't be told apart, so none of the model's words are shown.
+          const done = steps.filter((s) => s.ok).map((s) => `${outcomeOf(s, language)}.`).join(" ");
+          const unchecked = say.unchecked(unread.map((id) => say.tools[id] ?? id).join(", "));
+          return finish([done, failuresOf(steps, language), unchecked].filter(Boolean).join(" "));
         }
         if (claims.unsupported.length > 0) {
           // Still claiming it: the user gets what's left of the reply and the truth.
@@ -284,6 +294,10 @@ const UNASKED =
 const canDo = (denied: readonly string[]) =>
   `[Totum] Your reply says Totum can't do something that one of your tools does: ${denied.map(toToolName).join(", ")}. ` +
   "If the user's request needs it, call the tool now. Otherwise answer again without saying Totum can't.";
+
+const readFirst = (unread: readonly string[]) =>
+  "[Totum] The user asked how the PC is right now. Earlier messages don't say: it may have changed. " +
+  `Call ${unread.map(toToolName).join(", ")} now and answer from the result.`;
 
 const correction = (kinds: readonly ClaimKind[]) =>
   `[Totum] Your reply claims an action that no successful tool call in this task did: ${kinds.map((k) => PHRASES.english.kinds[k]).join(", ")}. ` +
