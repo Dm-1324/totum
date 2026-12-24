@@ -39,7 +39,6 @@ The handoff note between Claude Code sessions. Read it first; update it last
 - **The exact-action line of an approval (tier 2/3 and shaped steps) is still English**; titles, cues and buttons follow the user's language.
 - From the 2026-12-25 review, not fixed:
   - `engine.ts`: a call refused before asking logs `{ refused: true }`, not which file. Store the redacted input.
-  - `os/parse.ts`: the parser worker inherits `TOTUM_MODEL_KEY`; pass `env: {}`. A separate process is milestone 9 (ADR 0013).
   - `os/clipboard.ts`: the private marker and the text are read in separate clipboard accesses; use one data object.
   - `os/active-window.ts`: Totum's path goes to PowerShell as raw UTF-8, so a non-ASCII install path may not be skipped; send base64.
   - "Tier 1 · can be undone" (`format.ts`, `approval-words.ts`) is untrue for `files.open` and `app.open`.

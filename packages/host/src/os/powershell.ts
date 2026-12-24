@@ -15,11 +15,17 @@ export const system32 = (dir: string) => join(dir, "System32");
 export const powerShellExe = (dir: string) => join(system32(dir), "WindowsPowerShell", "v1.0", "powershell.exe");
 export const explorerExe = (dir: string) => join(dir, "explorer.exe");
 
-/** Host's environment minus the model settings: a spawned program never sees the provider key. */
+/** Names that hold secrets, by convention: API keys, tokens, passwords. */
+const SECRET_NAME = /KEY|TOKEN|SECRET|PASS|CREDENTIAL/i;
+
+/**
+ * Host's environment minus Totum's own settings and anything named like a secret.
+ * The rest stays: an app opened through PowerShell inherits it and may need it.
+ */
 export function childEnv(env: Record<string, string | undefined> = process.env): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(env)) {
-    if (value !== undefined && !key.toUpperCase().startsWith("TOTUM_MODEL")) out[key] = value;
+    if (value !== undefined && !/^TOTUM_/i.test(key) && !SECRET_NAME.test(key)) out[key] = value;
   }
   return out;
 }

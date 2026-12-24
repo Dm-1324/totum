@@ -40,6 +40,16 @@ export function modelConfigFromEnv(env: Record<string, string | undefined>): Mod
   return { baseUrl: baseUrl.replace(/\/+$/, ""), model, key: key || undefined };
 }
 
+/**
+ * Host's one read of its model config. The key then leaves `env`, so nothing else
+ * in the process can find it there (a worker's process.report shows the real one).
+ */
+export function takeModelConfig(env: Record<string, string | undefined>): ModelConfig | undefined {
+  const config = modelConfigFromEnv(env);
+  delete env[MODEL_ENV.key];
+  return config;
+}
+
 /** For the whole call, a rate-limit wait and retry included. Main gives up at 120 s. */
 export const MODEL_TIMEOUT_MS = 90_000;
 /** Wait before the one retry after HTTP 429 when the provider doesn't say how long. */

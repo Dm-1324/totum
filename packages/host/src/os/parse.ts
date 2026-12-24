@@ -50,7 +50,8 @@ export function documentParser(
         if (memory() > limit) finish({ ok: false, code: "file_too_big" });
       }, WATCH_MS);
       try {
-        worker = new Worker(file, { workerData: job, resourceLimits: { maxOldGenerationSizeMb: MAX_HEAP_MB } });
+        // An empty environment: a hostile document must find no key in it.
+        worker = new Worker(file, { workerData: job, env: {}, resourceLimits: { maxOldGenerationSizeMb: MAX_HEAP_MB } });
       } catch {
         return finish({ ok: false, code: "parse_failed" });
       }

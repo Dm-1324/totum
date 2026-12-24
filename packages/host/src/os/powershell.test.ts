@@ -21,9 +21,10 @@ describe("windowsDir", () => {
 });
 
 describe("childEnv", () => {
-  it("drops the model settings, keeps the rest", () => {
+  it("drops Totum's settings and anything named like a secret, keeps the rest", () => {
     expect(
       childEnv({ PATH: "x", TOTUM_MODEL_KEY: "sk", TOTUM_MODEL: "m", TOTUM_MODEL_BASE_URL: "u", totum_model_key: "sk2", HOME: undefined }),
     ).toEqual({ PATH: "x" });
+    expect(childEnv({ OPENAI_API_KEY: "a", Github_Token: "b", DB_PASSWORD: "c", CLIENT_SECRET: "d", AWS_CREDENTIALS: "e", TEMP: "t" })).toEqual({ TEMP: "t" });
   });
 });

@@ -1,12 +1,14 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { docxFile, pdfFile } from "../document.fixture.js";
 import { documentParser } from "./parse.js";
 
 const signal = { aborted: false, addEventListener: () => {} };
 const parse = documentParser();
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("documentParser", () => {
   it("reads a PDF's text", async () => {
@@ -35,6 +37,13 @@ describe("documentParser", () => {
   it.each([".pdf", ".docx"] as const)("says a broken %s can't be read", async (type) => {
     expect(await parse(type, Buffer.from("not a document"), signal)).toEqual({ ok: false, code: "parse_failed" });
   }, 30_000);
+
+  it("gives the parser an empty environment: no model key, nothing inherited", async () => {
+    vi.stubEnv("TOTUM_MODEL_KEY", "sk-canary");
+    const spy = join(mkdtempSync(join(tmpdir(), "totum-parse-")), "spy.mjs");
+    writeFileSync(spy, 'import { parentPort } from "node:worker_threads"; parentPort.postMessage({ ok: true, text: JSON.stringify(process.env), truncated: false });');
+    expect(await documentParser(spy)(".pdf", Buffer.alloc(1), signal)).toEqual({ ok: true, text: "{}", truncated: false });
+  });
 
   it("kills a parser that makes host's memory balloon", async () => {
     const stuck = join(mkdtempSync(join(tmpdir(), "totum-parse-")), "stuck.mjs");

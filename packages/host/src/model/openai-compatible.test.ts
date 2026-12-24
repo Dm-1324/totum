@@ -7,6 +7,7 @@ import {
   parseCompletion,
   rateLimitWait,
   stripThinking,
+  takeModelConfig,
   unconfiguredProvider,
 } from "./openai-compatible.js";
 
@@ -51,6 +52,15 @@ describe("modelConfigFromEnv", () => {
     expect(modelConfigFromEnv({ TOTUM_MODEL: "m" })).toBeUndefined();
     expect(modelConfigFromEnv({ TOTUM_MODEL_BASE_URL: "file:///C:/x", TOTUM_MODEL: "m" })).toBeUndefined();
     expect(modelConfigFromEnv({ TOTUM_MODEL_BASE_URL: "not a url", TOTUM_MODEL: "m" })).toBeUndefined();
+  });
+
+  it("takes the key out of host's environment, configured or not", () => {
+    const env = { TOTUM_MODEL_BASE_URL: "https://x.ai/v1", TOTUM_MODEL: "m", TOTUM_MODEL_KEY: "k", PATH: "x" };
+    expect(takeModelConfig(env)?.key).toBe("k");
+    expect(env).toEqual({ TOTUM_MODEL_BASE_URL: "https://x.ai/v1", TOTUM_MODEL: "m", PATH: "x" });
+    const partial = { TOTUM_MODEL_KEY: "k" };
+    expect(takeModelConfig(partial)).toBeUndefined();
+    expect(partial).toEqual({});
   });
 });
 

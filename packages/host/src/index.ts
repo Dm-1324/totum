@@ -7,7 +7,7 @@ import { openDb } from "./db.js";
 import { PermissionEngine } from "./engine.js";
 import { GrantStore } from "./grants.js";
 import { type HostModel, HostHandler, readyMessage } from "./handler.js";
-import { modelConfigFromEnv, OpenAiCompatibleProvider, unconfiguredProvider } from "./model/openai-compatible.js";
+import { takeModelConfig, OpenAiCompatibleProvider, unconfiguredProvider } from "./model/openai-compatible.js";
 import { nodeFsProbe } from "./node-fs-probe.js";
 import { watchFullscreen } from "./os/fullscreen.js";
 import { windowsVoice } from "./os/speech.js";
@@ -56,8 +56,8 @@ const audit = new AuditLog(db);
 const engine = new PermissionEngine({ capabilities, grants, audit, log, fs: nodeFsProbe });
 log("info", "host: capabilities ready", { ids: engine.ids() });
 
-// The model provider (ADR 0008): config from env, read here only.
-const modelConfig = modelConfigFromEnv(process.env);
+// The model provider (ADR 0008): config from env, read here only; the key is then removed from it.
+const modelConfig = takeModelConfig(process.env);
 let model: HostModel;
 if (modelConfig) {
   const provider = new OpenAiCompatibleProvider(modelConfig);
