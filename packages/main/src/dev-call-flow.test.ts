@@ -78,6 +78,7 @@ function world({ dev = true, script = [] as ModelResult[] } = {}) {
     post: (message) => hop(() => hostClient.receive(message)),
   });
   const broker = new PermissionBroker({
+    sources: () => taint.sources,
     answer: (id, decision) => hostClient.answer(id, decision),
     show: (payload) => {
       shown.push(payload);
@@ -201,5 +202,9 @@ describe("model loop end to end", () => {
     await w.chat("echo then note", allowSession, { decision: "approve" });
     expect(w.taint.tainted).toBe(true);
     expect(w.shown.at(-1)!.ask).toMatchObject({ kind: "approval", capability: "test.note", shapedByUntrusted: true });
+    // The question can say where the outside content came from; the first one had none.
+    expect(w.shown.map((s) => s.shapedBy)).toEqual([undefined, ["test.echo"]]);
+    w.taint.reset();
+    expect(w.taint.sources).toEqual([]);
   });
 });

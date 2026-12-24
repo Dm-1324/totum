@@ -9,8 +9,14 @@ import { MessageId, MessageText } from "./common.js";
 
 // main -> ui event: show this question. `id` is main's; answer with it.
 // `language` is the task's, as the agent sent it with the call: it only picks fixed words.
+// `shapedBy`: the capabilities whose untrusted results reached the agent, as main saw them.
 export const UiPermissionAsk = z
-  .object({ id: MessageId, ask: PermissionAsk, language: z.enum(REPLY_LANGUAGES).optional() })
+  .object({
+    id: MessageId,
+    ask: PermissionAsk,
+    language: z.enum(REPLY_LANGUAGES).optional(),
+    shapedBy: z.array(CapabilityId).max(50).optional(),
+  })
   .strict();
 export type UiPermissionAsk = z.infer<typeof UiPermissionAsk>;
 

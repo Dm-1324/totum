@@ -17,6 +17,8 @@ export interface BrokerOptions {
   closed: (id: string) => void;
   /** Pauses the agent's and host's request timeouts while the user decides; returns the release. */
   hold: () => () => void;
+  /** The capabilities whose untrusted results reached the agent (AgentTaint). */
+  sources?: () => string[];
   log: Log;
   /** Overrides MIN_SHOWN_MS (tests). */
   minShownMs?: number;
@@ -72,7 +74,8 @@ export class PermissionBroker {
 
   #payload(id: string, ask: PermissionAsk): UiPermissionAsk {
     const language = this.#languages.get(ask.taskId);
-    return { id, ask, ...(language ? { language } : {}) };
+    const shapedBy = ask.shapedByUntrusted ? (this.#o.sources?.() ?? []) : [];
+    return { id, ask, ...(language ? { language } : {}), ...(shapedBy.length > 0 ? { shapedBy } : {}) };
   }
 
   /** Host asked something. */

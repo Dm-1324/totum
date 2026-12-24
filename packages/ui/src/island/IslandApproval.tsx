@@ -1,4 +1,4 @@
-import { askWords, type PermissionDecision, type ReplyLanguage, type UiPermissionAsk } from "@totum/shared";
+import { askWords, type PermissionDecision, type ReplyLanguage, type UiPermissionAsk, usesWords } from "@totum/shared";
 import {
   useCallback,
   useEffect,
@@ -28,6 +28,8 @@ export interface IslandApprovalProps {
   ask: UiPermissionAsk["ask"];
   /** The user's language, for the fixed words. Default English. */
   language?: ReplyLanguage | undefined;
+  /** Where the outside content that shaped this step came from. */
+  shapedBy?: readonly string[] | undefined;
   /** Why the last answer didn't go through. */
   error?: string | undefined;
   /** True while an answer is being sent. */
@@ -54,6 +56,7 @@ function Question({
   askId,
   ask,
   language = "english",
+  shapedBy = [],
   error,
   disabled = false,
   lookX = 0,
@@ -192,7 +195,7 @@ function Question({
       <div id={bodyId}>
         {ask.shapedByUntrusted && (
           <p className="totum-approval-warning" role="note">
-            {words.untrusted}
+            {usesWords(shapedBy, language)}
           </p>
         )}
         <div className="totum-approval-box">

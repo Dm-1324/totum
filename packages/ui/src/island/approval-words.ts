@@ -7,7 +7,6 @@ export interface ApprovalWords {
   /** Title for a capability with no words of its own. */
   allow: (capability: string) => string;
   run: (capability: string) => string;
-  untrusted: string;
   hidden: string;
   /** Under text that needs scrolling. */
   lines: (count: number, readAll: boolean) => string;
@@ -41,7 +40,6 @@ export const APPROVAL_WORDS: Record<ReplyLanguage, ApprovalWords> = {
   english: {
     allow: (capability) => `Allow ${capability}?`,
     run: (capability) => `Run ${capability}?`,
-    untrusted: "This step was suggested by content Totum read, not by you.",
     hidden: "This text has hidden characters, shown as [U+…].",
     lines: (count, readAll) => `${count} lines. ${readAll ? "You've reached the end." : "Scroll to the end first."}`,
     tier: tierLabel,
@@ -58,7 +56,6 @@ export const APPROVAL_WORDS: Record<ReplyLanguage, ApprovalWords> = {
   hinglish: {
     allow: (capability) => `${capability} allow karein?`,
     run: (capability) => `${capability} chalaun?`,
-    untrusted: "Ye step Totum ke padhe hue content se aaya hai, aapse nahi.",
     hidden: "Is text mein chhupe characters hain, [U+…] ki tarah dikhaye gaye.",
     lines: (count, readAll) => `${count} lines. ${readAll ? "Aap end tak pahunch gaye." : "Pehle end tak scroll karo."}`,
     tier: (tier) => HINGLISH_TIERS[tier],
@@ -75,7 +72,6 @@ export const APPROVAL_WORDS: Record<ReplyLanguage, ApprovalWords> = {
   hindi: {
     allow: (capability) => `${capability} की अनुमति दें?`,
     run: (capability) => `${capability} चलाऊँ?`,
-    untrusted: "यह स्टेप Totum के पढ़े हुए कंटेंट से आया है, आपसे नहीं।",
     hidden: "इस टेक्स्ट में छिपे अक्षर हैं, [U+…] की तरह दिखाए गए।",
     lines: (count, readAll) => `${count} लाइनें। ${readAll ? "आप अंत तक पहुँच गए।" : "पहले अंत तक स्क्रॉल करें।"}`,
     tier: (tier) => HINDI_TIERS[tier],

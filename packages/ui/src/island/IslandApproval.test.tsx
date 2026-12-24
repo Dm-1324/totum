@@ -111,7 +111,19 @@ describe("IslandApproval", () => {
     unmount();
     setup(approvalAsk({ shapedByUntrusted: true }));
     expect(screen.queryByText(/Asked by you/)).toBeNull();
-    expect(screen.getByRole("note").textContent).toMatch(/content Totum read/);
+    expect(screen.getByRole("note").textContent).toBe("Uses outside content Totum read.");
+  });
+
+  it.each([
+    [["files.search"], undefined, "Uses file names Totum found."],
+    [["files.search", "files.list", "files.read"], undefined, "Uses file names Totum found and text from a file."],
+    [["files.read"], "hinglish", "Isme istemal hua: ek file ka text."],
+    [["files.read"], "hindi", "इसमें इस्तेमाल हुआ: एक फ़ाइल का टेक्स्ट।"],
+    [["test.echo"], undefined, "Uses outside content Totum read."],
+  ] as const)("says what outside content shaped it, never that the user didn't ask: %s", (shapedBy, language, cue) => {
+    setup(approvalAsk({ shapedByUntrusted: true }), { shapedBy, language });
+    expect(screen.getByRole("note").textContent).toBe(cue);
+    expect(screen.getByRole("alertdialog").textContent).not.toMatch(/not by you|suggested/);
   });
 
   it("one question for grant and approval: exact action, says it grants, no Always, only a click approves", () => {

@@ -122,6 +122,7 @@ const broker = new PermissionBroker({
     return true;
   },
   closed: (id) => void toIsland(PERMISSION_CLOSED, { id }),
+  sources: () => taint.sources,
   hold: () => {
     const releases = [agentClient.hold(), hostClient.hold()];
     return () => releases.forEach((release) => release());

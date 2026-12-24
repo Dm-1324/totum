@@ -248,6 +248,7 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
               askId={first.id}
               ask={first.ask}
               language={first.language}
+              shapedBy={first.shapedBy}
               disabled={current?.sending}
               error={current?.error}
               lookX={look.x}

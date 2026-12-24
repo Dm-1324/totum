@@ -50,23 +50,29 @@ import { isTrustedSender, type SenderInfo, type TrustedRenderer } from "./sender
  * answering one message can steer the next. So once tainted, every call goes
  * to host as `shapedByUntrusted` (approval even with a grant) until the
  * conversation is reset. A reset restarts the agent process (chat.reset), so
- * the memory and the taint go together. One flag, nothing to evict, so it
- * can't drift back to clean.
+ * the memory and the taint go together. Nothing is evicted, so it can't drift
+ * back to clean. Which capabilities brought the content in only picks the
+ * words of a question.
  */
 export class AgentTaint {
-  #tainted = false;
+  readonly #sources = new Set<string>();
 
   get tainted(): boolean {
-    return this.#tainted;
+    return this.#sources.size > 0;
   }
 
-  mark(): void {
-    this.#tainted = true;
+  /** The capabilities whose results were untrusted, first one first. */
+  get sources(): string[] {
+    return [...this.#sources];
+  }
+
+  mark(capability: string): void {
+    this.#sources.add(capability);
   }
 
   /** Only when a fresh agent process (no memory) comes up. */
   reset(): void {
-    this.#tainted = false;
+    this.#sources.clear();
   }
 }
 
@@ -106,7 +112,7 @@ export function relayCapabilityRequest(
   const shapedByUntrusted = message.call.shapedByUntrusted || taint.tainted;
   void host.call({ ...message.call, taskId, shapedByUntrusted }).then((result) => {
     // Mark before the agent can see the content and act on it.
-    if (result.untrusted) taint.mark();
+    if (result.untrusted) taint.mark(message.call.capability);
     if (!agent.postResult(message.id, result)) {
       log("warn", "main: agent gone before its capability result arrived", { id: message.id });
     }

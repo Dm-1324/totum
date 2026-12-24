@@ -113,5 +113,32 @@ export function askWords(
   return target ? { title: title(target), about } : undefined;
 }
 
+/** What untrusted content each capability brings in: completes "Uses ...". */
+const SOURCES: Record<string, Words> = {
+  "files.search": { english: "file names Totum found", hinglish: "Totum ko mile file ke naam", hindi: "Totum को मिले फ़ाइलों के नाम" },
+  "files.list": { english: "file names Totum found", hinglish: "Totum ko mile file ke naam", hindi: "Totum को मिले फ़ाइलों के नाम" },
+  "files.read": { english: "text from a file", hinglish: "ek file ka text", hindi: "एक फ़ाइल का टेक्स्ट" },
+  "clipboard.read": { english: "text from your clipboard", hinglish: "aapke clipboard ka text", hindi: "आपके क्लिपबोर्ड का टेक्स्ट" },
+  "app.open": { english: "app names from your Start menu", hinglish: "Start menu ke app names", hindi: "स्टार्ट मेन्यू के ऐप के नाम" },
+};
+const OUTSIDE: Words = { english: "outside content Totum read", hinglish: "Totum ka padha hua bahar ka content", hindi: "Totum का पढ़ा हुआ बाहरी कंटेंट" };
+
+/**
+ * The cue on a step outside content may have shaped, from the capabilities that brought it in.
+ * It says what was used, never who asked: Totum can't tell whether the user wanted the step.
+ */
+export function usesWords(sources: readonly string[], language: ReplyLanguage = "english"): string {
+  const names = sources.map((id) => (Object.hasOwn(SOURCES, id) ? SOURCES[id]! : OUTSIDE)[language]);
+  const parts = names.length > 0 ? [...new Set(names)] : [OUTSIDE[language]];
+  switch (language) {
+    case "english":
+      return `Uses ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`}.`;
+    case "hinglish":
+      return `Isme istemal hua: ${parts.join(", ")}.`;
+    case "hindi":
+      return `इसमें इस्तेमाल हुआ: ${parts.join(", ")}।`;
+  }
+}
+
 /** Starts a line that says what didn't happen: an error, or an action claimed but never tried. */
 export const NOT_DONE: Words = { english: "Not done:", hinglish: "Nahi hua:", hindi: "नहीं हुआ:" };
