@@ -9,6 +9,8 @@ export type ClipState =
   | { kind: "empty" }
   /** An image, files and the like: Totum can't put these back. */
   | { kind: "other" }
+  /** Marked by its app as not to be kept or shared (password managers do): never read. */
+  | { kind: "private" }
   | { kind: "failed" };
 
 export interface ClipboardOs {
@@ -19,9 +21,20 @@ export interface ClipboardOs {
 const MAX_KEPT_CHARS = 500_000;
 
 const PREAMBLE = "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.Windows.Forms; $c = [System.Windows.Forms.Clipboard]; ";
+/**
+ * Whether the data object `$d` carries one of the markers Windows and password
+ * managers use for secrets. A history or cloud flag that isn't clearly "yes" counts.
+ */
+export const IS_PRIVATE =
+  "function Test-Private($d) { " +
+  "foreach ($f in 'ExcludeClipboardContentFromMonitorProcessing', 'Clipboard Viewer Ignore') { if ($d.GetDataPresent($f)) { return $true } }; " +
+  "foreach ($f in 'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard') { if ($d.GetDataPresent($f)) { " +
+  "$v = $d.GetData($f); if (-not ($v -is [IO.MemoryStream] -and $v.Length -ge 4 -and [BitConverter]::ToInt32($v.ToArray(), 0) -ne 0)) { return $true } } }; " +
+  "return $false }; ";
 const READ =
   PREAMBLE +
-  "if ($c::ContainsText()) { $t = $c::GetText(); $k = 'text'; " +
+  IS_PRIVATE +
+  "if (Test-Private $c::GetDataObject()) { 'private' } elseif ($c::ContainsText()) { $t = $c::GetText(); $k = 'text'; " +
   `if ($t.Length -gt ${MAX_KEPT_CHARS}) { $t = $t.Substring(0, ${MAX_KEPT_CHARS}); $k = 'big' }; ` +
   "$k + ':' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($t)) } " +
   "elseif ($c::GetDataObject().GetFormats().Count -eq 0) { 'empty' } else { 'other' }";
@@ -34,7 +47,7 @@ const args = (script: string) => ["-NoProfile", "-NonInteractive", "-STA", "-Com
 
 export function parseClip(stdout: string): ClipState {
   const line = stdout.trim();
-  if (line === "empty" || line === "other") return { kind: line };
+  if (line === "empty" || line === "other" || line === "private") return { kind: line };
   const match = /^(text|big):([A-Za-z0-9+/]*={0,2})$/.exec(line);
   if (!match) return { kind: "failed" };
   return { kind: "text", text: Buffer.from(match[2]!, "base64").toString("utf8"), whole: match[1] === "text" };

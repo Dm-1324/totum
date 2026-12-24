@@ -30,6 +30,9 @@ export function clipboardRead(clipboard: ClipboardOs): Capability<ClipboardReadI
       const state = await clipboard.read();
       if (state.kind === "failed") return refuse("clipboard_failed", "Windows didn't let Totum read the clipboard.", "Tell the user.");
       if (state.kind === "other") return refuse("clipboard_not_text", "The clipboard holds something other than text.", "Tell the user.");
+      if (state.kind === "private") {
+        return refuse("clipboard_private", "The app that copied this marked it private (a password, perhaps), so Totum didn't read it.", "Tell the user. Don't retry.");
+      }
       const text = state.kind === "text" ? state.text : "";
       return { ok: true, untrusted: true, output: { text: text.slice(0, MAX_CLIPBOARD_CHARS), truncated: text.length > MAX_CLIPBOARD_CHARS } };
     },

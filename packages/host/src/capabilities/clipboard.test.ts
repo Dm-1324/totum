@@ -54,6 +54,14 @@ describe("clipboard.read", () => {
   });
 });
 
+describe("clipboard.read of a secret", () => {
+  it("refuses what its app marked private, and returns none of it", async () => {
+    const s = setup({ kind: "private" });
+    const result = await s.f.engine.call(call("clipboard.read", {}), scriptedUser([allowSession]).ask);
+    expect(result).toMatchObject({ ok: false, code: "clipboard_private" });
+  });
+});
+
 describe("clipboard.write", () => {
   it("undo puts the old text back, and no clipboard text reaches the database", async () => {
     const s = setup();
@@ -72,7 +80,7 @@ describe("clipboard.write", () => {
     expect(s.box.state).toMatchObject({ text: "something the user copied" });
   });
 
-  it.each([{ kind: "other" }, { kind: "text", text: "cut", whole: false }] as const)("offers no undo over %o", async (state) => {
+  it.each([{ kind: "private" }, { kind: "other" }, { kind: "text", text: "cut", whole: false }] as const)("offers no undo over %o", async (state) => {
     const s = setup(state);
     expect(await s.write()).toMatchObject({ ok: true });
     expect(s.f.audit.list()[0]).toMatchObject({ undoable: false });
@@ -93,6 +101,7 @@ describe("windowsClipboard", () => {
     const b64 = Buffer.from("नमस्ते").toString("base64");
     expect(parseClip(`text:${b64}\r\n`)).toEqual({ kind: "text", text: "नमस्ते", whole: true });
     expect(parseClip("empty\r\n")).toEqual({ kind: "empty" });
+    expect(parseClip("private\r\n")).toEqual({ kind: "private" });
     expect(parseClip("Get-Clipboard : error")).toEqual({ kind: "failed" });
   });
 
