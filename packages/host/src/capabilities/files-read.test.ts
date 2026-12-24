@@ -53,6 +53,17 @@ describe("files.read", () => {
     expect(await read("Downloads\\broken.pdf")).toMatchObject({ ok: false, code: "parse_failed", untrusted: false });
   }, 30_000);
 
+  it("asks again for a subfolder, even after Always for the folder above", async () => {
+    s.write("Downloads/private/tax.txt", "secret");
+    const f = makeEngine({ capabilities: () => [erase(filesRead(s.folders))], fs: s.fs });
+    f.grants.add({ capability: "files.read", scope: { kind: "folder", path: s.downloads }, lifetime: "always" });
+    const user = scriptedUser([deny]);
+    expect((await f.engine.call(call("files.read", { path: "Downloads\\notes.txt" }), user.ask)).ok).toBe(true);
+    expect(user.asks).toEqual([]);
+    expect(await f.engine.call(call("files.read", { path: "Downloads\\private\\tax.txt" }), user.ask)).toMatchObject({ ok: false, code: "not_granted" });
+    expect(user.asks).toHaveLength(1);
+  });
+
   it("names the file in the question", async () => {
     const f = makeEngine({ capabilities: () => [erase(filesRead(s.folders))], fs: s.fs });
     const user = scriptedUser([deny, deny]);

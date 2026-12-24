@@ -82,12 +82,12 @@ const ASKS: Record<string, AskText> = {
     hindi: { title: "फ़ाइलें ढूँढूँ?", about: "Documents, Downloads और Desktop में सिर्फ़ फ़ाइलों के नाम देखता है।" },
   },
   "files.list": {
-    english: { title: "Look in this folder?", about: "Reads the file names in it and below, not what's inside." },
+    english: { title: "Look in this folder?", about: "Reads the file names in it, not what's inside." },
     hinglish: { title: "Ye folder dekhu?", about: "Isme file ke naam dekhta hai, andar kya hai nahi." },
     hindi: { title: "यह फ़ोल्डर देखूँ?", about: "इसमें फ़ाइलों के नाम देखता है, अंदर क्या है नहीं।" },
   },
   "files.read": {
-    english: { title: (file) => `Read ${file}?`, about: "Sends the text of files in this folder and below to the model." },
+    english: { title: (file) => `Read ${file}?`, about: "Sends the text of files in this folder to the model." },
     hinglish: { title: (file) => `${file} padhu?`, about: "Is folder ki files ka text model ko bhejta hai." },
     hindi: { title: (file) => `${file} पढ़ूँ?`, about: "इस फ़ोल्डर की फ़ाइलों का टेक्स्ट मॉडल को भेजता है।" },
   },
@@ -102,7 +102,7 @@ const ASKS: Record<string, AskText> = {
     hindi: { title: "क्लिपबोर्ड में कॉपी करूँ?", exact: "इसे कॉपी करूँ?", about: "पिछला कॉपी किया हुआ हट जाएगा।" },
   },
   "files.open": {
-    english: { title: (file) => `Open ${file}?`, about: "Opens documents, pictures, music and video from this folder and below." },
+    english: { title: (file) => `Open ${file}?`, about: "Opens documents, pictures, music and video from this folder." },
     hinglish: { title: (file) => `${file} kholu?`, about: "Is folder se documents, pictures, music aur video kholta hai." },
     hindi: { title: (file) => `${file} खोलूँ?`, about: "इस फ़ोल्डर से डॉक्यूमेंट, तस्वीरें, संगीत और वीडियो खोलता है।" },
   },

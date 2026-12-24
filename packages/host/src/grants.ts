@@ -108,17 +108,14 @@ export function canonicalScope(scope: Scope, fs: PathProbe): Scope | undefined {
   return path === undefined ? undefined : { kind: "folder", path };
 }
 
-/** Does a grant for `granted` cover a call touching `wanted`? Folders cover their subfolders. */
+/** Does a grant for `granted` cover a call touching `wanted`? A folder is that folder only, never what is under it (ADR 0016). */
 export function scopeCovers(granted: Scope, wanted: Scope): boolean {
   switch (granted.kind) {
     case "folder": {
       if (wanted.kind !== "folder") return false;
       const root = normalizeFolder(granted.path);
       const target = normalizeFolder(wanted.path);
-      if (root === undefined || target === undefined) return false;
-      if (target === root) return true;
-      const prefix = root.endsWith(paths.sep) ? root : root + paths.sep;
-      return target.startsWith(prefix);
+      return root !== undefined && target === root;
     }
     case "app":
       return wanted.kind === "app" && wanted.app.toLowerCase() === granted.app.toLowerCase();

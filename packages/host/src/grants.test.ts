@@ -136,8 +136,6 @@ describe("canonicalFolder", () => {
     const wanted = canonicalScope(folder(w`C:\A\link\System32`), fs)!;
     const granted = canonicalScope(folder(w`C:\A`), fs)!;
     expect(scopeCovers(granted, wanted)).toBe(false);
-    // Why canonicalizing matters: the plain text comparison says yes.
-    expect(scopeCovers(folder(w`C:\A`), folder(w`C:\A\link\System32`))).toBe(true);
   });
 
   // Junctions are a Windows feature; elsewhere symlinkSync(..., "junction") is not a real test of it.
@@ -181,9 +179,9 @@ describe("scopeCovers", () => {
     expect(scopeCovers(folder("C:\\A"), folder("c:\\a\\"))).toBe(true);
   });
 
-  it("covers subfolders", () => {
-    expect(scopeCovers(folder("C:\\A"), folder("c:\\a\\b\\c"))).toBe(true);
-    expect(scopeCovers(folder("C:\\"), folder("C:\\Windows"))).toBe(true);
+  it("does not cover subfolders (ADR 0016)", () => {
+    expect(scopeCovers(folder("C:\\A"), folder("c:\\a\\b"))).toBe(false);
+    expect(scopeCovers(folder("C:\\"), folder("C:\\Windows"))).toBe(false);
   });
 
   it("does not cover a sibling sharing a name prefix", () => {
@@ -233,7 +231,8 @@ describe("GrantStore", () => {
   it("grants only the capability and scope it was given", () => {
     const store = new GrantStore(openDb(":memory:"));
     store.add({ capability: "test.echo", scope: folder("C:\\Projects"), lifetime: "session" });
-    expect(store.has("test.echo", folder("c:\\projects\\totum"))).toBe(true);
+    expect(store.has("test.echo", folder("c:\\projects\\"))).toBe(true);
+    expect(store.has("test.echo", folder("C:\\Projects\\totum"))).toBe(false);
     expect(store.has("test.note", folder("C:\\Projects"))).toBe(false);
     expect(store.has("test.echo", folder("C:\\Other"))).toBe(false);
   });
