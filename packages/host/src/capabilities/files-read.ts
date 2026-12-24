@@ -2,15 +2,27 @@
 // Desktop. Contents are outside content: always untrusted. What is read is the
 // same file the grant was checked for: the open handle is compared with the path
 // again, so a link swapped in between fails instead of being followed.
+import { lstatSync } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import { win32 } from "node:path";
 import { type Capability, type FilesReadInput, type FilesReadOutput, filesReadSpec, MAX_READ_CHARS, type Result, type Scope } from "@totum/shared";
 import { nodeFsProbe } from "../node-fs-probe.js";
+import { type DocumentParser, documentParser } from "../os/parse.js";
 import type { UserFolders } from "../user-folders.js";
 
 /** Bigger files aren't read at all. */
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const TEXT_TYPES = new Set([".txt", ".md", ".csv", ".json"]);
+const DOCUMENT_TYPES = [".pdf", ".docx"] as const;
+
+const PARSE_FAILURES = {
+  parse_failed: ["That file is broken, or too complex to read.", "Tell the user; offer to open it instead."],
+  parse_timeout: ["Reading that file took too long, so Totum stopped.", "Tell the user; offer to open it instead."],
+  encrypted: ["That file is password protected.", "Tell the user."],
+  no_text: ["That file has no text in it (it may be a scan or pictures).", "Tell the user; offer to open it instead."],
+  file_too_big: ["That file is too big to read.", "Tell the user; offer to open it instead."],
+  stopped: ["The task was stopped.", "Don't continue the task."],
+} as const;
 
 const refuse = (code: string, message: string, hint: string) => ({ ok: false, code, message, hint, untrusted: false }) as const;
 const changed = refuse("changed_since_asked", "That file changed while Totum was opening it, so it wasn't read.", "Ask the user whether to try again.");
@@ -45,30 +57,52 @@ function decode(bytes: Buffer): string | null {
   return new TextDecoder("utf-8").decode(bytes);
 }
 
-export function filesRead(folders: UserFolders): Capability<FilesReadInput, FilesReadOutput> {
+export function filesRead(folders: UserFolders, parse: DocumentParser = documentParser()): Capability<FilesReadInput, FilesReadOutput> {
+  /**
+   * The file `text` names. Never a folder: the grant is for the file's parent,
+   * and the parent of `Downloads` itself would be the whole home folder.
+   */
+  const file = (text: string) => {
+    const found = folders.locate(text);
+    return found && lstatSync(found.real, { throwIfNoEntry: false })?.isFile() ? found : undefined;
+  };
+
   return {
     ...filesReadSpec,
     // The grant is for the folder the file really is in.
     scopeOf: (input): Scope => {
-      const found = folders.locate(input.path);
+      const found = file(input.path);
       if (!found) throw new Error("not a file inside Documents, Downloads or Desktop");
       return { kind: "folder", path: win32.dirname(found.real) };
     },
     describe: (input) => `Read the text of ${folders.locate(input.path)?.real ?? input.path} and send it to the model`,
     async run(input, { signal }): Promise<Result<FilesReadOutput>> {
-      const found = folders.locate(input.path);
+      const found = file(input.path);
       if (!found) return refuse("file_not_found", "That file isn't there.", "Use files_search to find it.");
       const type = win32.extname(found.real).toLowerCase();
-      if (!TEXT_TYPES.has(type)) {
-        return refuse("unsupported_type", "Totum can't read that kind of file.", "It reads .txt, .md, .csv and .json. Tell the user.");
+      const document = DOCUMENT_TYPES.find((t) => t === type);
+      if (!document && !TEXT_TYPES.has(type)) {
+        return refuse("unsupported_type", "Totum can't read that kind of file.", "It reads .txt, .md, .csv, .json, .pdf and .docx. Tell the user.");
       }
       try {
         const bytes = await contents(found.real);
         if (!Buffer.isBuffer(bytes)) return bytes;
-        const text = decode(bytes);
-        if (text === null) return refuse("unsupported_type", "That file isn't text.", "Tell the user.");
+        let text: string;
+        let cut = false;
+        if (document) {
+          const parsed = await parse(document, bytes, signal);
+          if (!parsed.ok) {
+            const [message, hint] = PARSE_FAILURES[parsed.code];
+            return refuse(parsed.code, message, hint);
+          }
+          ({ text, truncated: cut } = parsed);
+        } else {
+          const decoded = decode(bytes);
+          if (decoded === null) return refuse("unsupported_type", "That file isn't text.", "Tell the user.");
+          text = decoded;
+        }
         if (signal.aborted) return refuse("stopped", "The task was stopped.", "Don't continue the task.");
-        return { ok: true, untrusted: true, output: { path: found.shown, text: text.slice(0, MAX_READ_CHARS), truncated: text.length > MAX_READ_CHARS } };
+        return { ok: true, untrusted: true, output: { path: found.shown, text: text.slice(0, MAX_READ_CHARS), truncated: cut || text.length > MAX_READ_CHARS } };
       } catch {
         return refuse("read_failed", "Windows couldn't read that file.", "Tell the user it may be open elsewhere or protected.");
       }

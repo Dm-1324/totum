@@ -44,7 +44,7 @@ describe("abilitiesAnswer", () => {
   it("lists exactly the tools offered", () => {
     const tools = toolDefs(PRODUCTION_CAPABILITY_SPECS);
     expect(abilitiesAnswer(tools, "english")).toBe(
-      "I can check your battery and disk space, open apps, control the volume and music, set timers and reminders, find files in Documents, Downloads and Desktop, list folders and read text files.",
+      "I can check your battery and disk space, open apps, control the volume and music, set timers and reminders, find files in Documents, Downloads and Desktop, list folders and read PDFs, Word and text files.",
     );
     expect(abilitiesAnswer(tools.filter((t) => t.name === "app_open"), "hinglish")).toBe("Main ye kar sakta hoon: apps kholna.");
     expect(abilitiesAnswer([], "english")).toBeUndefined();

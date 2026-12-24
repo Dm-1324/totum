@@ -10,6 +10,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@totum/shared": "workspace:*"
+    "@totum/shared": "workspace:*",
+    "unpdf": "3.1.0"
   }
 }

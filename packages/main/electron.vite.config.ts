@@ -19,6 +19,8 @@ export default defineConfig(({ mode }) => ({
         input: {
           index: resolve(dir, "src/index.ts"),
           host: resolve(dir, "../host/src/index.ts"),
+          // Host runs this in a worker thread to read PDFs and .docx (host/src/os/parse.ts).
+          "parse-worker": resolve(dir, "../host/src/os/parse-worker.ts"),
         },
       },
     },

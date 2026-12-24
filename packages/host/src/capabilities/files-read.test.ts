@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { erase } from "../engine.js";
 import { allowSession, approve, call, deny, makeEngine, scriptedUser } from "../engine.fixture.js";
+import { docxFile, pdfFile } from "../document.fixture.js";
 import { sandbox } from "../user-folders.fixture.js";
 import { filesRead, MAX_FILE_BYTES } from "./files-read.js";
 import { requiredCapabilityTests } from "./required.fixture.js";
@@ -39,6 +40,19 @@ describe("files.read", () => {
     });
   });
 
+  it.each([
+    ["Downloads/plan.pdf", pdfFile(["Lantern night"])],
+    ["Downloads/plan.docx", docxFile("<w:p><w:t>Lantern night</w:t></w:p>")],
+  ])("reads %s, untrusted", async (path, content) => {
+    s.write(path, content);
+    expect(await read(path)).toMatchObject({ ok: true, untrusted: true, output: { text: "Lantern night" } });
+  }, 30_000);
+
+  it("says a broken PDF can't be read", async () => {
+    s.write("Downloads/broken.pdf", "not a pdf");
+    expect(await read("Downloads\\broken.pdf")).toMatchObject({ ok: false, code: "parse_failed", untrusted: false });
+  }, 30_000);
+
   it("cuts long text and says so", async () => {
     s.write("Downloads/long.md", "a".repeat(20_000));
     expect(await read("Downloads\\long.md")).toMatchObject({ ok: true, output: { truncated: true, text: "a".repeat(8_000) } });
@@ -56,6 +70,14 @@ describe("files.read", () => {
   ])("refuses %s", async (path, content, code) => {
     s.write(path.replace("\\", "/"), content);
     expect(await read(path)).toMatchObject({ ok: false, code, untrusted: false });
+  });
+
+  it.each(["Downloads", "Documents", "Downloads\\folder"])("asks nothing for %s, which is a folder", async (path) => {
+    s.write("Downloads/folder/a.txt");
+    const f = makeEngine({ capabilities: () => [erase(filesRead(s.folders))], fs: s.fs });
+    const user = scriptedUser([]);
+    expect(await f.engine.call(call("files.read", { path }), user.ask)).toMatchObject({ ok: false, code: "invalid_input" });
+    expect(user.asks).toEqual([]);
   });
 
   it("refuses a path through a link that leaves the three folders", async () => {

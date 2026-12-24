@@ -19,6 +19,7 @@ source-available need an ADR (default: no).
 | Text to speech | Kokoro-82M via sherpa-onnx | Apache-2.0 | 7 |
 | Model client in the agent | @anthropic-ai/sdk (fetch-based; works in the sandboxed agent) | MIT | 3 |
 | File search | ripgrep / fd + Windows Search index | MIT / Unlicense; built-in | 5 |
+| PDF text | unpdf (a server build of pdf.js), in a host worker thread; .docx needs no library (ADR 0013) | MIT | 5 |
 | Active window screenshot | Electron desktopCapturer | built-in | 5 |
 | OCR | Windows.Media.Ocr | built-in | 5, 10 |
 | Native app controls | FlaUI in a small .NET helper run by host | MIT | Stage 3 |

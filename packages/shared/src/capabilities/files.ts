@@ -91,7 +91,7 @@ export const filesReadSpec: CapabilitySpec<FilesReadInput, FilesReadOutput> = {
   id: "files.read",
   tier: 0,
   description:
-    "Reads the text of a .txt, .md, .csv or .json file in Documents, Downloads or Desktop. " +
+    "Reads the text of a .pdf, .docx, .txt, .md, .csv or .json file in Documents, Downloads or Desktop. " +
     'Use the path files_search gave. Example: {"path":"Downloads\\\\notes.txt"}',
   input: FilesReadInput,
   output: FilesReadOutput,

@@ -31,7 +31,7 @@ const ABILITIES: Record<string, Words> = {
   "reminder.set": { english: "set timers and reminders", hinglish: "timer aur reminder lagana", hindi: "टाइमर और रिमाइंडर लगाना" },
   "files.search": { english: "find files in Documents, Downloads and Desktop", hinglish: "Documents, Downloads aur Desktop mein files dhoondhna", hindi: "Documents, Downloads और Desktop में फ़ाइलें ढूँढना" },
   "files.list": { english: "list folders", hinglish: "folder dikhana", hindi: "फ़ोल्डर दिखाना" },
-  "files.read": { english: "read text files", hinglish: "text files padhna", hindi: "टेक्स्ट फ़ाइलें पढ़ना" },
+  "files.read": { english: "read PDFs, Word and text files", hinglish: "PDF, Word aur text files padhna", hindi: "PDF, Word और टेक्स्ट फ़ाइलें पढ़ना" },
 };
 
 /** What a capability lets Totum do, or undefined if nobody wrote words for it. */
