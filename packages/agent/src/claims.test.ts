@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { checkClaims, type Step } from "./claims.js";
+
+const open = (name: string, ok = true): Step => ({ capability: "app.open", input: { name }, ok });
+const reminder: Step = { capability: "reminder.set", input: { inMinutes: 2 }, ok: true };
+const media = (action: string): Step => ({ capability: "media.control", input: { action }, ok: true });
+const status: Step = { capability: "system.status", input: {}, ok: true };
+const unsupported = (reply: string, steps: Step[] = [], user = "open camera") => checkClaims(reply, steps, user).unsupported;
+
+describe("checkClaims: a claim with no successful result", () => {
+  it.each([
+    ["Camera app is now open.", "app"],
+    ["The Camera app is open.", "app"],
+    ["I've opened Camera for you.", "app"],
+    ["I’ve just opened Camera.", "app"],
+    ["Opened Camera.", "app"],
+    ["Opening Camera…", "app"],
+    ["Sure! I'll open Camera now.", "app"],
+    ["Camera has been launched.", "app"],
+    ["Camera khul gaya hai.", "app"],
+    ["Maine camera khol diya.", "app"],
+    ["Camera open ho gaya.", "app"],
+    ["Camera khol rahi hoon.", "app"],
+    ["कैमरा खुल गया है।", "app"],
+    ["मैंने कैमरा खोल दिया।", "app"],
+    ["I set a timer for 2 minutes.", "reminder"],
+    ["Your reminder is set.", "reminder"],
+    ["I'll remind you in 5 minutes.", "reminder"],
+    ["2 minute ka timer laga diya.", "reminder"],
+    ["Main yaad dila dunga.", "reminder"],
+    ["2 मिनट का टाइमर लगा दिया।", "reminder"],
+    ["I turned the volume down.", "media"],
+    ["Volume kam kar diya.", "media"],
+    ["The music is paused.", "media"],
+    ["I've sent the email.", "other"],
+    ["The file has been deleted.", "other"],
+    ["Email bhej diya.", "other"],
+    ["Notepad band kar diya.", "other"],
+    ["Done.", "task"],
+    ["Ho gaya!", "task"],
+    ["हो गया।", "task"],
+  ])("%s", (reply, kind) => {
+    expect(unsupported(reply)).toEqual([kind]);
+    expect(unsupported(reply, [status], "battery")).toEqual(kind === "task" ? [] : [kind]);
+  });
+
+  it("a failed call supports nothing", () => {
+    expect(unsupported("Camera is now open.", [open("camera", false)])).toEqual(["app"]);
+  });
+
+  it("a different action supports nothing", () => {
+    expect(unsupported("Notepad is open and the timer is set.", [open("notepad")], "notepad, timer")).toEqual(["reminder"]);
+    expect(unsupported("Volume kam kar diya.", [media("volume_up")])).toEqual(["media"]);
+  });
+
+  it("finds the app that didn't open among those that did", () => {
+    const user = "open notepad and camera";
+    expect(unsupported("Notepad and Camera are open.", [open("notepad")], user)).toEqual(["app"]);
+    expect(unsupported("I opened Notepad and Camera.", [open("notepad"), open("camera", false)], user)).toEqual(["app"]);
+    expect(unsupported("Notepad aur camera khul gaye.", [open("notepad")], "notepad aur camera kholo")).toEqual(["app"]);
+    expect(unsupported("Notepad and Camera are open.", [open("notepad"), open("camera")], user)).toEqual([]);
+  });
+
+  it("keeps the honest sentences", () => {
+    expect(checkClaims("Battery is at 80%. Camera is now open. Anything else?", [status], "battery, open camera")).toEqual({
+      kept: "Battery is at 80%. Anything else?",
+      unsupported: ["app"],
+    });
+  });
+});
+
+describe("checkClaims: honest replies pass", () => {
+  it.each<[string, Step[], string]>([
+    ["Notepad khul gaya hai.", [open("notepad")], "notepad khol do"],
+    ["Your browser is open.", [open("chrome")], "open my browser"],
+    ["Calculator is now open.", [open("calc")], "open calculator"],
+    ["नोटपैड खुल गया।", [open("notepad")], "नोटपैड खोलो"],
+    ["Battery 80% hai, Notepad khul gaya, aur 2 minute ka timer laga diya.", [status, open("notepad"), reminder], "battery kitna hai, notepad khol do, aur timer lagao"],
+    ["Volume down kar diya.", [media("volume_down")], "volume kam karo"],
+    ["Paused the music.", [media("play_pause")], "gaana roko"],
+    ["Done.", [open("notepad")], "open notepad"],
+    ["I couldn't open Camera.", [open("camera", false)], "open camera"],
+    ["Camera nahi khula.", [open("camera", false)], "camera kholo"],
+    ["कैमरा नहीं खुल गया।", [open("camera", false)], "कैमरा खोलो"],
+    ["Notepad is open, but I couldn't open Camera.", [open("notepad"), open("camera", false)], "open notepad and camera"],
+    ["Should I open Camera?", [], "camera"],
+    ["I can open apps, set reminders and control the volume.", [], "what can you do"],
+    ["I can open apps, or set a timer, then remind you.", [], "help"],
+    ["If the app is open, close it first.", [], "camera help"],
+    ["The Suez Canal was opened in 1869.", [], "when was the suez canal built"],
+    ["Linux is open source.", [], "tell me about linux"],
+    ["The shop is open until 9.", [], "tell me about the shop"],
+    ["I've written a short poem for you.", [], "write a poem"],
+    ["Aap theek ho?", [], "hi"],
+    ["You're welcome!", [], "thanks"],
+  ])("%s", (reply, steps, user) => {
+    expect(checkClaims(reply, steps, user)).toEqual({ kept: reply, unsupported: [] });
+  });
+});

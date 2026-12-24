@@ -71,10 +71,36 @@ describe("Conversation: the three-step task", () => {
     expect(await conversation.run("battery, notepad")).toBe("Battery 100% hai, Notepad khul gaya.\n\nNot done: system.status (not_granted).");
   });
 
+  it("makes the model really do what it only claimed", async () => {
+    const { conversation, requests, made } = setup([text("Camera app is now open."), calls(call("app_open", { name: "camera" })), text("Camera is open.")]);
+    expect(await conversation.run("open camera")).toBe("Camera is open.");
+    expect(made).toEqual([{ capability: "app.open", input: { name: "camera" }, shapedByUntrusted: false }]);
+    expect(requests[1]!.messages.at(-1)!.content).toMatch(/^\[Totum\] Your reply claims an action.*opening an app/);
+    expect(JSON.stringify(requests[1]!.messages)).not.toContain("now open");
+    expect(conversation.lastFailed).toBe(false);
+  });
+
+  it("never passes on a claim no result supports, and says what wasn't done", async () => {
+    const { conversation, requests, made } = setup([text("Camera app is now open."), text("Camera app is now open."), text("Hi.")]);
+    expect(await conversation.run("open camera")).toBe("Not done: opening an app (no step did it).");
+    expect(made).toEqual([]);
+    expect(conversation.lastFailed).toBe(true);
+    // Nor does the next turn hear of it.
+    await conversation.run("hi");
+    expect(JSON.stringify(requests.at(-1)!.messages)).not.toContain("now open");
+  });
+
+  it("checks claims beside steps that did succeed, and names a refused one once", async () => {
+    const claim = text("Battery is 80%. Camera is now open.");
+    const refused: CapabilityResult = { ok: false, code: "not_granted", message: "No.", untrusted: false };
+    const { conversation } = setup([calls(call("system_status"), call("app_open", { name: "camera" })), claim, claim], { "app.open": refused });
+    expect(await conversation.run("battery, and open camera")).toBe("Battery is 80%.\n\nNot done: app.open (not_granted).");
+  });
+
   it("says whether the last task got done", async () => {
     const refused: CapabilityResult = { ok: false, code: "rejected", message: "No.", untrusted: false };
     const { conversation } = setup(
-      [calls(call("app_open", { name: "notepad" })), text("Ho gaya."), text("Hello."), { ok: false, code: "model_error", message: "Down." }, text("")],
+      [calls(call("app_open", { name: "notepad" })), text("Nahi khul paya."), text("Hello."), { ok: false, code: "model_error", message: "Down." }, text("")],
       { "app.open": refused },
     );
     const outcomes: boolean[] = [];

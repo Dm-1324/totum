@@ -2,6 +2,7 @@
 // The agent decides; host acts. Every effect is a capability request, every
 // result goes back to the model as data.
 import type { AgentCall, CapabilityResult, ModelMessage, ModelRequest, ModelResult, ModelToolCall, ModelToolDef } from "@totum/shared";
+import { checkClaims, type ClaimKind, type Step } from "./claims.js";
 import { systemPrompt } from "./prompt.js";
 import { capabilityFor, coerceArgs } from "./tools.js";
 
@@ -77,7 +78,10 @@ export class Conversation {
     /** Steps that failed, from the real results: shown under the model's words so it can't claim them. */
     const failed: string[] = [];
     const executed = new Set<string>();
+    /** Every call this task made, with its real outcome: what a reply may claim. */
+    const steps: Step[] = [];
     let retried = false;
+    let corrected = false;
 
     this.#failed = false;
 
@@ -96,6 +100,19 @@ export class Conversation {
       }
       const { text, toolCalls } = result.reply;
       if (toolCalls.length === 0) {
+        const claims = checkClaims(text, steps, userText);
+        if (claims.unsupported.length > 0 && !corrected && step < MAX_STEPS - 1) {
+          // One chance to really do it, or to say so. The false reply is dropped, not kept in the context.
+          corrected = true;
+          task.push({ role: "user", content: correction(claims.unsupported) });
+          continue;
+        }
+        if (claims.unsupported.length > 0) {
+          // Still claiming it: the user gets what's left of the reply and the truth.
+          const missing = claims.unsupported.filter((kind) => !failed.some((f) => f.startsWith(`${CAPABILITY_OF[kind]} `)));
+          const items = [...failed, ...missing.map((kind) => `${KIND_WORDS[kind]} (no step did it)`)];
+          return finish(`${claims.kept}\n\nNot done: ${items.join(", ")}.`);
+        }
         // An empty reply with nothing run is not "Done."
         const reply = text || (done.length > 0 ? summary("Done.", done) : "The model gave no answer, and nothing was done. Try again.");
         const nothing = !text && done.length === 0;
@@ -117,6 +134,7 @@ export class Conversation {
         if (outcome.untrusted === true) this.#tainted = true;
         const message: ToolMessage = { role: "tool", toolCallId: call.id, content: toolResultText(outcome) };
         task.push(message);
+        steps.push({ capability, input, ok: outcome.ok });
         done.push(`${capability}: ${outcome.ok ? "done" : outcome.code}`);
         if (!outcome.ok) failed.push(`${capability} (${outcome.code})`);
         if (!outcome.ok && outcome.code === "approval_reject_limit") {
@@ -186,6 +204,26 @@ function stable(value: unknown): string {
   }
   return JSON.stringify(value) ?? "null";
 }
+
+/** What a claim was about, in fixed words. */
+const KIND_WORDS: Record<ClaimKind, string> = {
+  app: "opening an app",
+  reminder: "setting a reminder",
+  media: "using media controls",
+  other: "something Totum has no tool for",
+  task: "what you asked",
+};
+const CAPABILITY_OF: Record<ClaimKind, string | undefined> = {
+  app: "app.open",
+  reminder: "reminder.set",
+  media: "media.control",
+  other: undefined,
+  task: undefined,
+};
+
+const correction = (kinds: readonly ClaimKind[]) =>
+  `[Totum] Your reply claims an action that no successful tool call in this task did: ${kinds.map((k) => KIND_WORDS[k]).join(", ")}. ` +
+  "If the user asked for it and it hasn't failed, call the tool now. Otherwise answer again and say plainly it wasn't done.";
 
 /** A plain ending that also says which steps ran, so the user isn't left guessing. */
 function summary(lead: string, done: readonly string[]): string {
