@@ -10,6 +10,7 @@
 import { open, readdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { type AppOpenInput, type AppOpenOutput, appOpenSpec, type Capability, type Result, type Scope } from "@totum/shared";
+import { frontLauncher, type FrontLauncher } from "../os/front.js";
 import { explorerExe, runPowerShell, runProgram } from "../os/powershell.js";
 
 export type AppEntry =
@@ -329,7 +330,11 @@ async function lnkHintsOf(path: string): Promise<LnkHints> {
   }
 }
 
-export function windowsAppSource(appData: string | undefined): AppSource {
+export function windowsAppSource(
+  appData: string | undefined,
+  toFront: FrontLauncher = frontLauncher(),
+  run: typeof runProgram = runProgram,
+): AppSource {
   return {
     async shortcuts() {
       const found: Shortcut[] = [];
@@ -350,7 +355,8 @@ export function windowsAppSource(appData: string | undefined): AppSource {
     async launch(entry) {
       // explorer.exe opens a shortcut or a packaged app; its exit code is 1 even on success, so it isn't checked.
       const target = entry.kind === "lnk" ? entry.path : `shell:AppsFolder\\${entry.appId}`;
-      await runProgram(explorerExe, [target]);
+      // Then the app's window comes to the front, on the monitor with the cursor.
+      await toFront(entry, () => run(explorerExe, [target]));
       return true;
     },
   };

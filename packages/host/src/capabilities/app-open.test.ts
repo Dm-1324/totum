@@ -11,6 +11,7 @@ import {
   readLnkHints,
   riskOf,
   type Shortcut,
+  windowsAppSource,
 } from "./app-open.js";
 import { requiredCapabilityTests } from "./required.fixture.js";
 
@@ -180,6 +181,23 @@ describe("app.open", () => {
     expect(await s.open("   ")).toMatchObject({ ok: false, code: "invalid_input" });
     expect(await s.open("x".repeat(81))).toMatchObject({ ok: false, code: "invalid_input" });
     expect(s.launched).toEqual([]);
+  });
+});
+
+describe("windowsAppSource.launch", () => {
+  it("launches every entry, a repeat too, through the bring-to-front step", async () => {
+    const targets: unknown[] = [];
+    const ran: string[][] = [];
+    const source = windowsAppSource(
+      undefined,
+      async (target, launch) => (targets.push(target), await launch(), "front"),
+      async (_program, args) => (ran.push([...args]), { ok: false, stdout: "", stderr: "" }), // explorer exits 1 on success
+    );
+    const notepad: AppEntry = { name: "Notepad", kind: "packaged", appId: NOTEPAD_ID };
+    const chrome: AppEntry = { name: "Google Chrome", kind: "lnk", path: "C:\\x\\Google Chrome.lnk" };
+    for (const entry of [notepad, notepad, chrome]) expect(await source.launch(entry)).toBe(true);
+    expect(targets).toEqual([notepad, notepad, chrome]);
+    expect(ran).toEqual([[`shell:AppsFolder\\${NOTEPAD_ID}`], [`shell:AppsFolder\\${NOTEPAD_ID}`], ["C:\\x\\Google Chrome.lnk"]]);
   });
 });
 
