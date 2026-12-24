@@ -1,0 +1,889 @@
+/* Totum Chat app visual tokens, layout and component styles.
+ * Design source: docs/design/chat/README.md, Chat.dc.html, ChatWelcome.dc.html.
+ */
+
+:root {
+  --totum-chat-bg: #0b0b0f;
+  --totum-chat-sidebar-bg: #111217;
+  --totum-chat-panel-bg: #1c1d22;
+  --totum-chat-surface-bg: #17181d;
+  --totum-chat-avatar-bg: #000000;
+  --totum-chat-border: #1f2127;
+  --totum-chat-border-strong: #2a2c33;
+  --totum-chat-border-reject: #5a5f69;
+  --totum-chat-border-amber: #5c4520;
+  --totum-chat-text: #ffffff;
+  --totum-chat-text-secondary: #e8e8ec;
+  --totum-chat-text-icon: #c9cdd4;
+  --totum-chat-text-muted: #a9aeb7;
+  --totum-chat-text-subtle: #8a8f98;
+  --totum-chat-teal: #7cf2d5;
+  --totum-chat-amber: #ffc266;
+  --totum-chat-amber-bg: #2e2414;
+  --totum-chat-amber-ink: #1a1206;
+  --totum-chat-green: #4ade80;
+  --totum-chat-green-bg: #13281b;
+  --totum-chat-font-sans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --totum-chat-font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+}
+
+@keyframes totumGreet {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.totum-chat-shell {
+  min-height: 100vh;
+  background: var(--totum-chat-bg);
+  color: var(--totum-chat-text);
+  font-family: var(--totum-chat-font-sans);
+  display: flex;
+  flex-wrap: wrap;
+}
+
+/* Sidebar */
+.totum-chat-sidebar {
+  flex: 1 1 260px;
+  max-width: 280px;
+  min-width: 240px;
+  background: var(--totum-chat-sidebar-bg);
+  border-right: 1px solid var(--totum-chat-border);
+  box-sizing: border-box;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--totum-chat-text);
+  font-family: var(--totum-chat-font-sans);
+}
+
+.totum-chat-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+}
+
+.totum-chat-brand-eyes {
+  height: 26px;
+  padding: 0 9px;
+  background: var(--totum-chat-avatar-bg);
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.totum-chat-brand-name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.totum-chat-new-btn {
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--totum-chat-border-strong);
+  background: var(--totum-chat-panel-bg);
+  color: var(--totum-chat-text);
+  font-family: var(--totum-chat-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.totum-chat-new-btn:hover {
+  border-color: var(--totum-chat-border-reject);
+}
+
+.totum-chat-search-wrap {
+  position: relative;
+}
+
+.totum-chat-search {
+  width: 100%;
+  height: 40px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid var(--totum-chat-border);
+  background: var(--totum-chat-bg);
+  color: var(--totum-chat-text);
+  padding: 0 12px;
+  font-family: var(--totum-chat-font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  outline: none;
+}
+
+.totum-chat-search::placeholder {
+  color: var(--totum-chat-text-subtle);
+}
+
+.totum-chat-search:focus {
+  border-color: var(--totum-chat-border-strong);
+}
+
+.totum-chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.totum-chat-day {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--totum-chat-text-subtle);
+  padding: 12px 10px 4px;
+}
+
+.totum-chat-day:first-child {
+  padding-top: 8px;
+}
+
+.totum-chat-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--totum-chat-text-secondary);
+  font-family: var(--totum-chat-font-sans);
+  font-size: 13.5px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.totum-chat-item:hover {
+  background: rgba(28, 29, 34, 0.6);
+}
+
+.totum-chat-item-active,
+.totum-chat-item-active:hover {
+  background: var(--totum-chat-panel-bg);
+  color: var(--totum-chat-text);
+  font-weight: 500;
+}
+
+.totum-chat-empty {
+  padding: 10px;
+  font-size: 13px;
+  color: var(--totum-chat-text-subtle);
+}
+
+.totum-chat-sidebar-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--totum-chat-border);
+  padding-top: 12px;
+}
+
+.totum-chat-brain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  color: var(--totum-chat-text-muted);
+}
+
+.totum-chat-brain-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  flex: none;
+  background: var(--totum-chat-teal);
+}
+
+.totum-chat-brain-dot-offline {
+  background: var(--totum-chat-text-subtle);
+}
+
+.totum-chat-private {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  color: var(--totum-chat-text-secondary);
+  cursor: pointer;
+}
+
+.totum-chat-private:hover {
+  background: rgba(28, 29, 34, 0.5);
+}
+
+.totum-chat-private-input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--totum-chat-teal);
+  cursor: pointer;
+}
+
+.totum-chat-log-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--totum-chat-text-secondary);
+  font-family: var(--totum-chat-font-sans);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.totum-chat-log-btn:hover {
+  background: rgba(28, 29, 34, 0.5);
+}
+
+/* Main area (welcome or thread) */
+.totum-chat-main {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--totum-chat-bg);
+  color: var(--totum-chat-text);
+  font-family: var(--totum-chat-font-sans);
+}
+
+/* Welcome screen */
+.totum-chat-welcome {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  box-sizing: border-box;
+  gap: 28px;
+}
+
+.totum-chat-welcome-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.totum-chat-face {
+  width: 128px;
+  height: 128px;
+  border-radius: 32px;
+  background: var(--totum-chat-surface-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.totum-chat-smile {
+  width: 30px;
+  height: 13px;
+  border: 3px solid var(--totum-chat-text);
+  border-top: none;
+  border-radius: 0 0 16px 16px;
+  box-sizing: border-box;
+}
+
+.totum-chat-greet {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+  max-width: 640px;
+  color: var(--totum-chat-text);
+  animation: totumGreet 420ms ease-out;
+}
+
+.totum-chat-welcome-stack {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.totum-chat-suggestions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.totum-chat-suggestion {
+  min-height: 56px;
+  text-align: left;
+  padding: 12px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--totum-chat-border);
+  background: var(--totum-chat-sidebar-bg);
+  color: var(--totum-chat-text-secondary);
+  font-family: var(--totum-chat-font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.totum-chat-suggestion:hover {
+  border-color: var(--totum-chat-border-strong);
+  background: var(--totum-chat-surface-bg);
+}
+
+.totum-chat-footnote {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--totum-chat-text-subtle);
+  text-align: center;
+}
+
+/* Composer */
+.totum-chat-composer {
+  background: var(--totum-chat-surface-bg);
+  border: 1px solid var(--totum-chat-border-strong);
+  border-radius: 22px;
+  padding: 12px 12px 10px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+}
+
+.totum-chat-composer-welcome {
+  padding: 14px 14px 12px 18px;
+  gap: 10px;
+}
+
+.totum-chat-composer-input {
+  width: 100%;
+  resize: none;
+  border: none;
+  background: transparent;
+  color: var(--totum-chat-text);
+  font-family: var(--totum-chat-font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 400;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.totum-chat-composer-input::placeholder {
+  color: var(--totum-chat-text-subtle);
+}
+
+.totum-chat-composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.totum-chat-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  border: 1px solid var(--totum-chat-border-strong);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.totum-chat-icon-btn:hover:not(:disabled) {
+  border-color: var(--totum-chat-border-reject);
+}
+
+.totum-chat-screen-btn {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  border: 1px solid var(--totum-chat-border-strong);
+  background: transparent;
+  color: var(--totum-chat-text-icon);
+  font-family: var(--totum-chat-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  flex: none;
+}
+
+.totum-chat-screen-btn:hover:not(:disabled) {
+  border-color: var(--totum-chat-border-reject);
+}
+
+.totum-chat-screen-btn[aria-pressed="true"] {
+  background: var(--totum-chat-panel-bg);
+  border-color: var(--totum-chat-text-icon);
+  color: var(--totum-chat-text);
+}
+
+.totum-chat-spacer {
+  flex: 1;
+}
+
+.totum-chat-mic-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  border: none;
+  background: var(--totum-chat-teal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.totum-chat-send-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  border: none;
+  background: var(--totum-chat-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.totum-chat-icon-btn:disabled,
+.totum-chat-screen-btn:disabled,
+.totum-chat-mic-btn:disabled,
+.totum-chat-send-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Conversation thread */
+.totum-chat-thread-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.totum-chat-header {
+  height: 56px;
+  flex: none;
+  border-bottom: 1px solid var(--totum-chat-border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 24px;
+  box-sizing: border-box;
+}
+
+.totum-chat-header-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.totum-chat-lang-pill {
+  font-size: 12.5px;
+  color: var(--totum-chat-text-muted);
+  border: 1px solid var(--totum-chat-border-strong);
+  border-radius: 999px;
+  padding: 5px 10px;
+  white-space: nowrap;
+  flex: none;
+}
+
+.totum-chat-messages-outer {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 24px 8px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.totum-chat-messages {
+  width: 100%;
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.totum-chat-user-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.totum-chat-user-bubble {
+  max-width: 72%;
+  background: var(--totum-chat-panel-bg);
+  border-radius: 18px 18px 6px 18px;
+  padding: 10px 14px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--totum-chat-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.totum-chat-totum-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.totum-chat-avatar {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 17px;
+  background: var(--totum-chat-avatar-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.totum-chat-totum-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.totum-chat-totum-body-has-approval {
+  gap: 10px;
+}
+
+.totum-chat-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.totum-chat-step-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--totum-chat-text-muted);
+  background: var(--totum-chat-sidebar-bg);
+  border: 1px solid var(--totum-chat-border);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+.totum-chat-step-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--totum-chat-text-subtle);
+  flex: none;
+}
+
+.totum-chat-totum-text {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--totum-chat-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.totum-chat-resolved {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--totum-chat-border);
+  background: var(--totum-chat-sidebar-bg);
+  color: var(--totum-chat-text-muted);
+}
+
+.totum-chat-resolved-approved {
+  background: var(--totum-chat-green-bg);
+  border-color: rgba(74, 222, 128, 0.35);
+  color: var(--totum-chat-green);
+}
+
+.totum-chat-resolved-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--totum-chat-text-subtle);
+  flex: none;
+}
+
+.totum-chat-resolved-approved .totum-chat-resolved-dot {
+  background: var(--totum-chat-green);
+}
+
+.totum-chat-composer-dock {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 8px 24px 20px;
+  box-sizing: border-box;
+}
+
+.totum-chat-composer-dock-inner {
+  width: 100%;
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.totum-chat-composer-dock .totum-chat-footnote {
+  margin: 0;
+}
+
+/* Inline ChatApproval card */
+.totum-chat-approval {
+  background: var(--totum-chat-surface-bg);
+  border: 1px solid var(--totum-chat-border-amber);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 520px;
+  box-sizing: border-box;
+  color: var(--totum-chat-text);
+  font-family: var(--totum-chat-font-sans);
+}
+
+.totum-chat-approval-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.totum-chat-approval-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--totum-chat-amber);
+  flex: none;
+}
+
+.totum-chat-approval-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--totum-chat-text);
+  overflow-wrap: anywhere;
+}
+
+.totum-chat-approval-warning {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--totum-chat-amber-bg);
+  color: var(--totum-chat-amber);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.totum-chat-approval-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--totum-chat-bg);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.totum-chat-approval-action {
+  margin: 0;
+  font-family: var(--totum-chat-font-mono);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--totum-chat-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 140px;
+  overflow: auto;
+}
+
+.totum-chat-approval-scope {
+  font-family: var(--totum-chat-font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--totum-chat-text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.totum-chat-approval-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.totum-chat-approval-tier {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--totum-chat-amber);
+  background: var(--totum-chat-amber-bg);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+.totum-chat-approval-note {
+  font-size: 12px;
+  color: var(--totum-chat-text-muted);
+}
+
+.totum-chat-approval-cue {
+  margin: 0;
+  font-size: 12px;
+  color: var(--totum-chat-text-muted);
+}
+
+.totum-chat-approval-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--totum-chat-text-secondary);
+}
+
+.totum-chat-approval-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.totum-chat-approval-reject,
+.totum-chat-approval-approve {
+  flex: 1 1 120px;
+  height: 44px;
+  border-radius: 22px;
+  font-family: var(--totum-chat-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.totum-chat-approval-reject {
+  border: 1px solid var(--totum-chat-border-reject);
+  background: var(--totum-chat-panel-bg);
+  color: var(--totum-chat-text);
+}
+
+.totum-chat-approval-reject:focus,
+.totum-chat-approval-reject:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--totum-chat-surface-bg),
+    0 0 0 4px var(--totum-chat-text);
+}
+
+.totum-chat-approval-approve {
+  border: none;
+  background: var(--totum-chat-amber);
+  color: var(--totum-chat-amber-ink);
+}
+
+.totum-chat-approval-approve:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--totum-chat-surface-bg),
+    0 0 0 4px var(--totum-chat-amber);
+}
+
+.totum-chat-approval-reject:disabled,
+.totum-chat-approval-approve:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.totum-chat-approval-hint {
+  font-size: 12px;
+  color: var(--totum-chat-text-muted);
+}
+
+/* Focus rings for interactive elements */
+.totum-chat-new-btn:focus-visible,
+.totum-chat-item:focus-visible,
+.totum-chat-log-btn:focus-visible,
+.totum-chat-suggestion:focus-visible,
+.totum-chat-icon-btn:focus-visible,
+.totum-chat-screen-btn:focus-visible,
+.totum-chat-mic-btn:focus-visible,
+.totum-chat-send-btn:focus-visible {
+  outline: 2px solid var(--totum-chat-text);
+  outline-offset: 2px;
+}
+
+/* Fluid layout: sidebar stacks above chat on narrow windows */
+@media (max-width: 820px) {
+  .totum-chat-sidebar {
+    max-width: none;
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--totum-chat-border);
+  }
+}
+
+@media (max-width: 560px) {
+  .totum-chat-suggestions {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .totum-chat-greet {
+    animation: none;
+  }
+}
+
+[data-reduced-motion="true"] .totum-chat-greet,
+.totum-chat-greet[data-reduced-motion="true"] {
+  animation: none;
+}
