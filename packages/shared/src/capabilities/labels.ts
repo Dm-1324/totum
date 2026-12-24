@@ -20,6 +20,18 @@ export const capabilityLabel = (capability: string, language: ReplyLanguage = "e
   doing: (Object.hasOwn(LABELS, capability) ? LABELS[capability]! : OTHER)[language],
 });
 
+/** Completes "I can ..." (in Hindi, "I can do this: ..."), for "what can you do?". */
+const ABILITIES: Record<string, Words> = {
+  "system.status": { english: "check your battery and disk space", hinglish: "battery aur disk space check karna", hindi: "बैटरी और डिस्क स्पेस चेक करना" },
+  "app.open": { english: "open apps", hinglish: "apps kholna", hindi: "ऐप खोलना" },
+  "media.control": { english: "control the volume and music", hinglish: "volume aur music control karna", hindi: "वॉल्यूम और म्यूज़िक कंट्रोल करना" },
+  "reminder.set": { english: "set timers and reminders", hinglish: "timer aur reminder lagana", hindi: "टाइमर और रिमाइंडर लगाना" },
+};
+
+/** What a capability lets Totum do, or undefined if nobody wrote words for it. */
+export const abilityWords = (capability: string, language: ReplyLanguage = "english"): string | undefined =>
+  Object.hasOwn(ABILITIES, capability) ? ABILITIES[capability]![language] : undefined;
+
 /** What a grant question says: a title in plain words, and one short line about it. */
 export interface AskWords {
   title: string;

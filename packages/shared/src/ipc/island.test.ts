@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PRODUCTION_CAPABILITY_SPECS } from "../capabilities/index.js";
-import { askWords, capabilityLabel, REPLY_LANGUAGES } from "../capabilities/labels.js";
+import { abilityWords, askWords, capabilityLabel, REPLY_LANGUAGES } from "../capabilities/labels.js";
 import { HostTaskStop, HostToMain } from "./host.js";
 import { AskShownRequest, HotkeyStatusReply, HotkeyStatusRequest, IslandLook, IslandSizeRequest, IslandStep, TaskStopRequest } from "./island.js";
 
@@ -30,13 +30,14 @@ describe("island messages", () => {
   });
 });
 
-describe("askWords", () => {
+describe("fixed words per capability", () => {
   it("has words in every language for every capability that ships", () => {
     for (const { id } of PRODUCTION_CAPABILITY_SPECS) {
       for (const language of REPLY_LANGUAGES) {
         const words = askWords(id, "Camera", language);
         expect(words?.title, `${id} ${language}`).toMatch(/\?$/);
         expect(words?.about.length).toBeLessThan(80);
+        expect(abilityWords(id, language), `${id} ${language}`).toBeTruthy();
       }
     }
   });

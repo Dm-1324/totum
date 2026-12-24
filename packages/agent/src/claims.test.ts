@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkClaims, type Step } from "./claims.js";
+import { checkClaims, neverAskedFor, type Step } from "./claims.js";
 
 const open = (name: string, ok = true): Step => ({ capability: "app.open", input: { name }, ok });
 const reminder: Step = { capability: "reminder.set", input: { inMinutes: 2 }, ok: true };
@@ -36,6 +36,7 @@ describe("checkClaims: a claim with no successful result", () => {
     ["The file has been deleted.", "other"],
     ["Email bhej diya.", "other"],
     ["Notepad band kar diya.", "other"],
+    ["Camera khul gaya hai jisse aap photo le sakte ho.", "app"],
     ["Done.", "task"],
     ["Ho gaya!", "task"],
     ["हो गया।", "task"],
@@ -69,6 +70,28 @@ describe("checkClaims: a claim with no successful result", () => {
   });
 });
 
+describe("neverAskedFor", () => {
+  it.each([
+    ["reminder", "tum kya kya kar sakte ho? short mein batao"],
+    ["reminder", "What's the capital of France?"],
+    ["app", "battery kitna hai"],
+    ["task", "How far is the moon?"],
+    ["media", "बैटरी कितनी है?"],
+  ] as const)("%s: %s", (kind, text) => expect(neverAskedFor(kind, text)).toBe(true));
+
+  it.each([
+    ["app", "open camera"],
+    ["app", "camera?"],
+    ["app", "yes"],
+    ["app", "can you get camera up when you're ready"],
+    ["app", "kya tum camera khol sakte ho?"],
+    ["reminder", "kya tum mujhe 5 baje yaad dila doge?"],
+    ["reminder", "battery kitna hai, aur timer lagao"],
+    ["task", "why don't you open notepad"],
+    ["other", "kya tum mom ko email bhej doge?"],
+  ] as const)("may have asked for %s: %s", (kind, text) => expect(neverAskedFor(kind, text)).toBe(false));
+});
+
 describe("checkClaims: honest replies pass", () => {
   it.each<[string, Step[], string]>([
     ["Notepad khul gaya hai.", [open("notepad")], "notepad khol do"],
@@ -91,6 +114,8 @@ describe("checkClaims: honest replies pass", () => {
     ["Linux is open source.", [], "tell me about linux"],
     ["The shop is open until 9.", [], "tell me about the shop"],
     ["I've written a short poem for you.", [], "write a poem"],
+    ["Main apps khol sakta hoon, reminder set kar sakta hoon.", [], "tumhare features?"],
+    ["Mera kaam: reminder set karna, apps kholna.", [], "tum kaun ho"],
     ["Aap theek ho?", [], "hi"],
     ["You're welcome!", [], "thanks"],
   ])("%s", (reply, steps, user) => {

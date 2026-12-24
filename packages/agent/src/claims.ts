@@ -136,6 +136,25 @@ const SUBJECT = /\b(?:i|we|totum|is|are|was|were|has|have)\b|'(?:s|re|ve|ll|m)\b
 const QUESTION_START = /^\s*(?:(?:who|what|when|where|why|how|which|is|are|was|were|did|does|do|has|have|kya|kab|kaun|kahan|kyu|kyun|kaise|kitn[aie])\b|क्या|कब|कौन|कहाँ|कहां|क्यों|कैसे|कितन)/iu;
 const ACTION_WORD = /\b(?:open|launch|start|khol\w*|khul\w*|chala\w*|laga\w*|set|remind\w*|play|pause|mute|volume|timer|send|delete|close)\b|खोल|खुल|लगा|चला/iu;
 
+/** A question word: at the start in English ("when" can also join two halves), anywhere in Hindi. */
+const ASKS_ENGLISH = /^\W*(?:(?:hi|hey|hello|ok|okay|so|and|but|totum)\W+)*(?:who|what|when|where|why|how|which|is|are|was|were|did|does|do you)\b/iu;
+const ASKS_HINDI = /\b(?:kya|kab|kaun|kaunsa|kahan|kyu|kyun|kyon|kaise|kaisa|kaisi|kitn[aie])\b|क्या|कब|कौन|कहाँ|कहां|क्यों|कैसे|कैसा|कैसी|कितन/iu;
+
+/** Words of a request for each kind of action. Generous: a match only means the user may have asked for it. */
+const REQUESTS: Record<Exclude<ClaimKind, "task">, RegExp> = {
+  app: /\b(?:open|launch|start|run|khol|khul|chala|chalu|shuru|laga)\w*|खोल|खुल|ओपन|लॉन्च|चला|चालू|शुरू|लगा/iu,
+  reminder: /\b(?:timer|reminder|remind|alarm|yaad|wake|notify|jaga)\w*|टाइमर|टाईमर|रिमाइंडर|अलार्म|याद|जगा/iu,
+  media: /\b(?:volume|sound|awaa?z|mute|unmute|pause|play|resume|music|song|gaan|gana|track|video|next|skip|rok|ruk|baja|badha|ghata|loud|quiet|turn)\w*|वॉल्यूम|आवाज|आवाज़|म्यूट|गान|बजा|रोक|बढ़ा|घटा|कम कर/iu,
+  other:
+    /\b(?:send|e-?mail|mail|message|text|call|delete|remove|close|move|rename|save|copy|paste|install|uninstall|download|upload|lock|restart|reboot|shut|book|order|post|cancel|type|click|empty|turn|bhej|hata|band|mita)\w*|भेज|हटा|बंद|डिलीट|सेव|कॉपी|इंस्टॉल|डाउनलोड/iu,
+};
+
+/** Whether `userText` is a question that can't have asked for this kind of action. In doubt, false. */
+export function neverAskedFor(kind: ClaimKind, userText: string): boolean {
+  if (!ASKS_ENGLISH.test(userText) && !ASKS_HINDI.test(userText)) return false;
+  return kind === "task" ? !Object.values(REQUESTS).some((r) => r.test(userText)) : !REQUESTS[kind].test(userText);
+}
+
 /** Words that never name an app. */
 const FILLER = new Set(
   ("a an the my your our app apps application window program and also too now already just is are was were has have been i i'm i've we you it its it's for in on of to please pls " +
@@ -158,11 +177,15 @@ const clausesOf = (sentence: string) =>
     .map((clause) => clause.replace(/[.!।\s]+$/u, "").trim())
     .filter(Boolean);
 
+/** Right after the claim's words: "reminder set | kar sakta hoon", "| karna" say it can be done, not that it was. */
+const COULD_HINDI = /^\s*(?:\S+\s+)?(?:sakt[aei]|सकत[ाेी])|^\s*(?:karna|karne|करना|करने)(?=\s|$)/iu;
+
 /** The claim's match, unless the clause says it didn't or might not happen. */
 function claims(clause: string, claim: Claim): boolean {
   const found = claim.pattern.exec(clause);
   if (!found) return false;
-  return !NOT_HINDI.test(clause) && !NOT_ENGLISH.test(clause.slice(0, found.index + found[0].length));
+  const end = found.index + found[0].length;
+  return !NOT_HINDI.test(clause) && !COULD_HINDI.test(clause.slice(end)) && !NOT_ENGLISH.test(clause.slice(0, end));
 }
 
 /**

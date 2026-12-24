@@ -13,7 +13,8 @@ import {
   NOT_DONE,
   type ReplyLanguage,
 } from "@totum/shared";
-import { checkClaims, type ClaimKind, type Step } from "./claims.js";
+import { abilitiesAnswer, asksAbilities } from "./abilities.js";
+import { checkClaims, type ClaimKind, neverAskedFor, type Step } from "./claims.js";
 import { detectLanguage } from "./language.js";
 import { modelProblem, PHRASES } from "./phrases.js";
 import { failuresOf, outcomeOf } from "./outcomes.js";
@@ -119,6 +120,9 @@ export class Conversation {
       return text;
     };
 
+    const abilities = asksAbilities(userText) ? abilitiesAnswer(this.#deps.tools, language) : undefined;
+    if (abilities) return finish(abilities, false);
+
     for (let step = 0; step < MAX_STEPS; step++) {
       const result = await this.#deps.model.complete(this.#request(task));
       if (!result.ok) {
@@ -129,17 +133,20 @@ export class Conversation {
       if (toolCalls.length === 0) {
         const claims = checkClaims(text, steps, userText);
         const failures = failuresOf(steps, language);
+        // A question gets an answer, never "not done" for something it didn't ask for.
+        const wanted = claims.unsupported.filter((kind) => !neverAskedFor(kind, userText));
         if (claims.unsupported.length > 0 && !corrected && step < MAX_STEPS - 1) {
           // One chance to really do it, or to say so. The false reply is dropped, not kept in the context.
           corrected = true;
-          task.push(ask(correction(claims.unsupported)));
+          task.push(ask(wanted.length > 0 ? correction(wanted) : UNASKED));
           continue;
         }
         if (claims.unsupported.length > 0) {
           // Still claiming it: the user gets what's left of the reply and the truth.
-          const missing = claims.unsupported.filter((kind) => !steps.some((s) => !s.ok && s.capability === CAPABILITY_OF[kind]));
+          const missing = wanted.filter((kind) => !steps.some((s) => !s.ok && s.capability === CAPABILITY_OF[kind]));
           const never = missing.map((kind) => `${say.kinds[kind]} (${say.noStep})`).join(", ");
           const truth = [failures, never && `${NOT_DONE[language]} ${never}.`].filter(Boolean).join(" ");
+          if (!truth) return finish(claims.kept || say.noReply, !claims.kept);
           return finish(`${claims.kept}\n\n${truth}`);
         }
         // An empty reply with nothing run is not "Done."
@@ -239,6 +246,9 @@ const CAPABILITY_OF: Record<ClaimKind, string | undefined> = {
   other: undefined,
   task: undefined,
 };
+
+const UNASKED =
+  "[Totum] Your reply claims an action that no tool call in this task did, and the user didn't ask for one. Answer the user's question in words. Don't call a tool or claim an action.";
 
 const correction = (kinds: readonly ClaimKind[]) =>
   `[Totum] Your reply claims an action that no successful tool call in this task did: ${kinds.map((k) => PHRASES.english.kinds[k]).join(", ")}. ` +

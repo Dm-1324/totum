@@ -39,7 +39,9 @@ The handoff note between Claude Code sessions. Read it first; update it last
    2026-12-22, all 8 steps (Claude ran it on screen).
 2. Session B: milestone 4 (island) done.
 3. Session E: the four bugs from the 2026-12-22 live check are fixed (claimed actions, launched apps
-   to the front, questions on the user's monitor, language mirroring); live check in `pnpm dev` pending.
+   to the front, questions on the user's monitor, language mirroring). The 2026-12-24 live check found
+   four more, now fixed: stuck scroll gate, plain grant questions (ADR 0012), plain refusals, and
+   questions answered with "not done". Live recheck in `pnpm dev` pending.
 
 ## Done
 
@@ -68,6 +70,8 @@ The handoff note between Claude Code sessions. Read it first; update it last
   undo tokens skip redaction; rejected approvals have no same-action memory.
 - Reply language is decided per message in the agent (`language.ts`); the model is told, not checked.
   Main's own errors (e.g. a timeout) are still English.
+- A new capability needs its fixed words in `shared/capabilities/labels.ts` and `agent/outcomes.ts`;
+  "what can you do?" is answered from those words without the model (`abilities.ts`).
 - `claims.ts` is pattern lists: a new capability that acts needs its wordings added there. Clock-time reminders ("at 5 pm") rely on
   the model counting minutes; `reminder.set` takes minutes only (two time fields confused it).
 - `media.control` uses SendKeys with VK codes (verified volume up/down here); no live run of

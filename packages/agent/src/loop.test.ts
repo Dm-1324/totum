@@ -131,6 +131,40 @@ describe("Conversation: the three-step task", () => {
   });
 });
 
+describe("Conversation: questions that ask for no action", () => {
+  it.each([
+    ["what can you do?", "I can check your battery and disk space, open apps and set timers and reminders."],
+    ["tum kya kya kar sakte ho? short mein batao", "Main ye kar sakta hoon: battery aur disk space check karna, apps kholna aur timer aur reminder lagana."],
+    ["तुम क्या-क्या कर सकते हो?", "मैं ये कर सकता हूँ: बैटरी और डिस्क स्पेस चेक करना, ऐप खोलना और टाइमर और रिमाइंडर लगाना।"],
+  ])("answers %s from the offered tools, without the model", async (question, answer) => {
+    const { conversation, requests, made } = setup([]);
+    expect(await conversation.run(question)).toBe(answer);
+    expect(conversation.lastFailed).toBe(false);
+    expect([requests, made]).toEqual([[], []]);
+  });
+
+  it.each([
+    ["What's the capital of France?", "Paris. I've set a reminder.", "Paris."],
+    ["France ki capital kya hai?", "Paris hai. Reminder laga diya.", "Paris hai."],
+  ])("drops an action nobody asked for: %s", async (question, reply, answer) => {
+    const { conversation, requests } = setup([text(reply), text(reply)]);
+    expect(await conversation.run(question)).toBe(answer);
+    expect(conversation.lastFailed).toBe(false);
+    expect(requests[1]!.messages.at(-1)!.content).toMatch(/didn't ask for one.*Don't call a tool/);
+  });
+
+  it("says it has no answer when nothing else is left, never 'not done'", async () => {
+    const { conversation } = setup([text("Reminder laga diya."), text("Reminder laga diya.")]);
+    expect(await conversation.run("France ki capital kya hai?")).toBe("Iska sahi jawab nahi de paya. Dusre tareeke se poocho.");
+    expect(conversation.lastFailed).toBe(true);
+  });
+
+  it("still says what wasn't done when the question asked for it", async () => {
+    const { conversation } = setup([text("Camera khul gaya."), text("Camera khul gaya.")]);
+    expect(await conversation.run("kya tum camera khol sakte ho?")).toBe("Nahi hua: app kholna (koi step nahi chala).");
+  });
+});
+
 describe("Conversation: malformed and duplicate tool calls", () => {
   it.each([
     ["an unknown tool", call("shell_execute", { command: "del" })],

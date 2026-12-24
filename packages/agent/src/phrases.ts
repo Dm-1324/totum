@@ -10,6 +10,8 @@ interface Phrases {
   confused: string;
   rejected: string;
   noStep: string;
+  /** A question whose only answer was an action nobody asked for. */
+  noReply: string;
   /** What a claim was about. */
   kinds: Record<ClaimKind, string>;
 }
@@ -23,6 +25,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
     confused: "I couldn't work out the right steps for that. Try saying it another way.",
     rejected: "I stopped this task: too many steps were rejected or left unanswered.",
     noStep: "no step did it",
+    noReply: "I don't have a good answer to that. Try asking it another way.",
     kinds: {
       app: "opening an app",
       reminder: "setting a reminder",
@@ -39,6 +42,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
     confused: "Sahi steps samajh nahi aaye. Dusre tareeke se bolo.",
     rejected: "Task rok diya: bahut saare steps reject hue ya unka jawab nahi mila.",
     noStep: "koi step nahi chala",
+    noReply: "Iska sahi jawab nahi de paya. Dusre tareeke se poocho.",
     kinds: {
       app: "app kholna",
       reminder: "reminder lagana",
@@ -55,6 +59,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
     confused: "सही स्टेप समझ नहीं आए। दूसरे तरीके से कहें।",
     rejected: "टास्क रोक दिया: बहुत सारे स्टेप रिजेक्ट हुए या उनका जवाब नहीं मिला।",
     noStep: "कोई स्टेप नहीं चला",
+    noReply: "इसका सही जवाब नहीं दे पाया। दूसरे तरीके से पूछें।",
     kinds: {
       app: "ऐप खोलना",
       reminder: "रिमाइंडर लगाना",
