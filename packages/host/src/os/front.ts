@@ -5,6 +5,7 @@
 // it then looks for the app's window. Opening never depends on it: if it fails or
 // is slow, the app is launched anyway and only the bringing forward is lost.
 import { spawn } from "node:child_process";
+import type { StopSignal } from "@totum/shared";
 import { childEnv, powerShellExe, system32, windowsDir } from "./powershell.js";
 
 /** Launch anyway if the helper isn't ready by now (its first step is a compile). */
@@ -238,12 +239,16 @@ export function spawnFrontHelper(target: FrontTarget): FrontProcess {
 /** How it went: on top, still behind another window, or no window seen in time (or no helper). */
 export type FrontOutcome = "front" | "behind" | "none";
 
-export type FrontLauncher = (target: FrontTarget, launch: () => Promise<unknown>) => Promise<FrontOutcome>;
+/** `launch` says whether it launched; it does its own last checks, as nothing waits after it. */
+export type FrontLauncher = (target: FrontTarget, launch: () => Promise<boolean>, signal: StopSignal) => Promise<FrontOutcome>;
 
-/** Launches through `launch` and brings the app forward. Always launches exactly once. */
+/**
+ * Launches through `launch` and brings the app forward. Calls `launch` exactly
+ * once, whatever happens to the helper; a stopped task ends the wait for it early.
+ */
 export function frontLauncher(start: (target: FrontTarget) => FrontProcess = spawnFrontHelper): FrontLauncher {
   let last: FrontProcess | undefined;
-  return async (target, launch) => {
+  return async (target, launch, signal) => {
     // An earlier launch's helper must not mistake this app's window for its own.
     last?.kill();
     last = undefined;
@@ -278,8 +283,12 @@ export function frontLauncher(start: (target: FrontTarget) => FrontProcess = spa
     helper.on("exit", gone);
     helper.on("error", gone);
 
-    await within(READY_MS, ready, undefined);
-    await launch();
+    signal.addEventListener("abort", onReady);
+    if (!signal.aborted) await within(READY_MS, ready, undefined);
+    if (!(await launch())) {
+      helper.kill();
+      return "none";
+    }
     return within(FRONT_MS, outcome, "none");
   };
 }

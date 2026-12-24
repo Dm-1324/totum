@@ -20,7 +20,7 @@ export function windowsOs(appData: string | undefined): HostOs {
   return { system: nodeSystemProbe, keys: powerShellKeySender, apps: windowsAppSource(appData) };
 }
 
-const noApps: AppSource = { shortcuts: async () => [], packaged: async () => [], launch: async () => false };
+const noApps: AppSource = { shortcuts: async () => [], packaged: async () => [], launch: async () => "failed" };
 /** For tests that only need the list of capabilities: touches nothing. */
 export const inertOs: HostOs = { system: nodeSystemProbe, keys: async () => false, apps: noApps };
 

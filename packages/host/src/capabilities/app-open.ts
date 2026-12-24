@@ -9,7 +9,7 @@
 // app picks its own), so they reach the model only marked untrusted.
 import { open, readdir } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { type AppOpenInput, type AppOpenOutput, appOpenSpec, type Capability, type Result, type Scope } from "@totum/shared";
+import { type AppOpenInput, type AppOpenOutput, appOpenSpec, type Capability, type Result, type Scope, type StopSignal } from "@totum/shared";
 import { frontLauncher, type FrontLauncher } from "../os/front.js";
 import { explorerExe, runPowerShell, runProgram } from "../os/powershell.js";
 
@@ -31,11 +31,14 @@ export interface Shortcut {
   hints?: LnkHints | undefined;
 }
 
+export type LaunchOutcome = "launched" | "stopped" | "changed" | "failed";
+
 /** Where the index comes from and how an entry is launched. Injectable for tests. */
 export interface AppSource {
   shortcuts(): Promise<Shortcut[]>;
   packaged(): Promise<Array<{ name: string; appId: string }>>;
-  launch(entry: AppEntry): Promise<boolean>;
+  /** Checks `signal` and the entry again right before launching: getting ready takes time. */
+  launch(entry: AppEntry, signal: StopSignal): Promise<LaunchOutcome>;
 }
 
 /** How long a built index is reused before the next call rebuilds it. */
@@ -66,9 +69,9 @@ export class AppIndex {
     return this.#entries;
   }
 
-  /** Rebuilds if stale. Never rejects; a failed source contributes nothing. */
-  async refresh(): Promise<void> {
-    if (this.now() - this.#builtAt < INDEX_TTL_MS) return;
+  /** Rebuilds if stale (or `force`d). Never rejects; a failed source contributes nothing. */
+  async refresh(force = false): Promise<void> {
+    if (!force && this.now() - this.#builtAt < INDEX_TTL_MS) return;
     this.#building ??= this.#build().finally(() => (this.#building = undefined));
     return this.#building;
   }
@@ -240,7 +243,7 @@ export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenI
       const entry = resolve(input);
       return entry ? { name: input.name, app: entry.name } : { name: input.name };
     },
-    async run(input): Promise<Result<AppOpenOutput>> {
+    async run(input, { signal }): Promise<Result<AppOpenOutput>> {
       // Resolve first, synchronously: no index rebuild between the engine's check and the launch.
       const found = index.match(input.name);
       const built = index.built;
@@ -276,7 +279,21 @@ export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenI
         };
       }
       const entry = found[0]!;
-      if (!(await source.launch(entry))) {
+      const outcome = await source.launch(entry, signal);
+      if (outcome === "stopped") {
+        return { ok: false, code: "stopped", message: "The task was stopped before this ran.", hint: "Don't continue the task.", untrusted: false };
+      }
+      if (outcome === "changed") {
+        void index.refresh(true);
+        return {
+          ok: false,
+          code: "changed_since_asked",
+          message: `The shortcut for ${quote(input.name)} changed, so it wasn't opened.`,
+          hint: "Tell the user it changed; they can ask again.",
+          untrusted: false,
+        };
+      }
+      if (outcome !== "launched") {
         return { ok: false, code: "launch_failed", message: `Windows couldn't open ${quote(input.name)}.`, hint: "Tell the user it didn't open.", untrusted: false };
       }
       // Echoes the model's own words, so no Start-menu text reaches it unlabelled.
@@ -334,6 +351,7 @@ export function windowsAppSource(
   appData: string | undefined,
   toFront: FrontLauncher = frontLauncher(),
   run: typeof runProgram = runProgram,
+  hintsOf: typeof lnkHintsOf = lnkHintsOf,
 ): AppSource {
   return {
     async shortcuts() {
@@ -352,12 +370,25 @@ export function windowsAppSource(
       const result = await runPowerShell(START_APPS_SCRIPT, 15_000);
       return result.ok ? parseStartApps(result.stdout) : [];
     },
-    async launch(entry) {
+    async launch(entry, signal) {
       // explorer.exe opens a shortcut or a packaged app; its exit code is 1 even on success, so it isn't checked.
       const target = entry.kind === "lnk" ? entry.path : `shell:AppsFolder\\${entry.appId}`;
       // Then the app's window comes to the front, on the monitor with the cursor.
-      await toFront(entry, () => run(explorerExe, [target]));
-      return true;
+      let outcome: LaunchOutcome = "failed";
+      await toFront(
+        entry,
+        async () => {
+          // The helper took a while to get ready: the shortcut must still be as risky as
+          // when the user was asked, and the task still wanted.
+          const risk = entry.kind === "lnk" ? riskOf(entry.name, undefined, await hintsOf(entry.path)) : entry.risk;
+          outcome = signal.aborted ? "stopped" : risk !== entry.risk ? "changed" : "launched";
+          if (outcome !== "launched") return false;
+          await run(explorerExe, [target]);
+          return true;
+        },
+        signal,
+      );
+      return outcome;
     },
   };
 }

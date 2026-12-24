@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { erase } from "../engine.js";
 import { allowAlways, allowSession, approve, call, deny, makeEngine, scriptedUser, settle } from "../engine.fixture.js";
 import {
@@ -36,7 +36,7 @@ function fakeSource(
   const source: AppSource = {
     shortcuts: async () => (builds++, shortcuts),
     packaged: async () => packaged,
-    launch: async (entry) => (launched.push(entry), true),
+    launch: async (entry) => (launched.push(entry), "launched"),
   };
   return { source, launched, builds: () => builds };
 }
@@ -150,7 +150,7 @@ describe("app.open", () => {
     const source: AppSource = {
       shortcuts: async () => shortcuts,
       packaged: async () => [],
-      launch: async (entry) => (launched.push(entry), true),
+      launch: async (entry) => (launched.push(entry), "launched"),
     };
     const index = new AppIndex(source, () => now);
     await index.refresh();
@@ -184,7 +184,35 @@ describe("app.open", () => {
   });
 });
 
+const plain = { runsAsAdmin: false, shellTarget: false };
+
 describe("windowsAppSource.launch", () => {
+  it.each([
+    ["stopped", { ...plain }, true],
+    ["changed", { ...plain, shellTarget: true }, false],
+  ] as const)("runs nothing when it was %s while the helper got ready", async (outcome, hints, abort) => {
+    const stop = new AbortController();
+    const run = vi.fn(async () => ({ ok: true, stdout: "", stderr: "" }));
+    const source = windowsAppSource(
+      undefined,
+      async (_target, launch) => {
+        if (abort) stop.abort();
+        expect(await launch()).toBe(false);
+        return "none";
+      },
+      run,
+      async () => hints,
+    );
+    expect(await source.launch({ name: "Paint 3D", kind: "lnk", path: "C:/x/Paint 3D.lnk" }, stop.signal)).toBe(outcome);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it.each([["stopped", "stopped"], ["changed", "changed_since_asked"], ["failed", "launch_failed"]] as const)("reports %s as %s", async (outcome, code) => {
+    const fake = fakeSource();
+    const s = await setup({ ...fake, source: { ...fake.source, launch: async () => outcome } });
+    expect(await s.open("notepad")).toMatchObject({ ok: false, code });
+  });
+
   it("launches every entry, a repeat too, through the bring-to-front step", async () => {
     const targets: unknown[] = [];
     const ran: string[][] = [];
@@ -192,10 +220,11 @@ describe("windowsAppSource.launch", () => {
       undefined,
       async (target, launch) => (targets.push(target), await launch(), "front"),
       async (_program, args) => (ran.push([...args]), { ok: false, stdout: "", stderr: "" }), // explorer exits 1 on success
+      async () => plain,
     );
     const notepad: AppEntry = { name: "Notepad", kind: "packaged", appId: NOTEPAD_ID };
     const chrome: AppEntry = { name: "Google Chrome", kind: "lnk", path: "C:\\x\\Google Chrome.lnk" };
-    for (const entry of [notepad, notepad, chrome]) expect(await source.launch(entry)).toBe(true);
+    for (const entry of [notepad, notepad, chrome]) expect(await source.launch(entry, new AbortController().signal)).toBe("launched");
     expect(targets).toEqual([notepad, notepad, chrome]);
     expect(ran).toEqual([[`shell:AppsFolder\\${NOTEPAD_ID}`], [`shell:AppsFolder\\${NOTEPAD_ID}`], ["C:\\x\\Google Chrome.lnk"]]);
   });
@@ -218,7 +247,7 @@ describe("AppIndex", () => {
     const index = new AppIndex({
       shortcuts: () => Promise.reject(new Error("no folder")),
       packaged: async () => [{ name: "Notepad", appId: NOTEPAD_ID }],
-      launch: async () => true,
+      launch: async () => "launched",
     });
     await index.refresh();
     expect(index.entries.map((e) => e.name)).toEqual(["Notepad"]);

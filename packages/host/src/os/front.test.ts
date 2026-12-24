@@ -9,15 +9,17 @@ const notepad: FrontTarget = { kind: "packaged", appId: "Microsoft.WindowsNotepa
 function setup() {
   vi.useFakeTimers();
   const helpers: Array<EventEmitter & { stdout: EventEmitter; kill: ReturnType<typeof vi.fn>; target: FrontTarget }> = [];
-  const launch = vi.fn(async () => {});
-  const open = frontLauncher((target) => {
+  const launch = vi.fn(async () => true);
+  const stop = new AbortController();
+  const launcher = frontLauncher((target) => {
     const helper = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), kill: vi.fn(), target });
     helpers.push(helper);
     return helper as unknown as FrontProcess;
   });
+  const open = (target: FrontTarget, go: () => Promise<boolean>) => launcher(target, go, stop.signal);
   const say = (text: string) => helpers.at(-1)!.stdout.emit("data", Buffer.from(text));
   const settle = () => vi.advanceTimersByTimeAsync(0);
-  return { helpers, launch, open, say, settle };
+  return { helpers, launch, open, say, settle, stop };
 }
 
 describe("frontLauncher", () => {
@@ -62,12 +64,25 @@ describe("frontLauncher", () => {
     expect(await died).toBe("none");
     expect(dead.launch).toHaveBeenCalledOnce();
 
-    const launch = vi.fn(async () => {});
+    const launch = vi.fn(async () => true);
     const none = frontLauncher(() => {
       throw new Error("no Windows folder");
     });
-    expect(await none(notepad, launch)).toBe("none");
+    expect(await none(notepad, launch, new AbortController().signal)).toBe("none");
     expect(launch).toHaveBeenCalledOnce();
+  });
+});
+
+describe("frontLauncher: nothing launched", () => {
+  it("stops waiting for the helper on Stop, and kills it when launch refuses", async () => {
+    const { helpers, open, settle, stop } = setup();
+    const launch = vi.fn(async () => !stop.signal.aborted);
+    const result = open(notepad, launch);
+    await settle();
+    stop.abort();
+    expect(await result).toBe("none"); // no timer was advanced
+    expect(launch).toHaveBeenCalledOnce();
+    expect(helpers[0]!.kill).toHaveBeenCalled();
   });
 });
 
