@@ -8,6 +8,8 @@ import {
   PermissionAnswerMessage,
   PermissionAskMessage,
 } from "./capability.js";
+import { REPLY_LANGUAGES } from "../capabilities/labels.js";
+import { MessageText } from "./common.js";
 import { HostModelRequest, HostModelResult, ReminderDue } from "./model.js";
 
 // Route: main <-> host over the utility process port.
@@ -23,6 +25,16 @@ export type HostTaskStop = z.infer<typeof HostTaskStop>;
 export const FullscreenChanged = z.object({ type: z.literal("fullscreen.changed"), active: z.boolean() }).strict();
 export type FullscreenChanged = z.infer<typeof FullscreenChanged>;
 
+// Route: main -> host, one-way. Totum's final reply to a chat message: host says it
+// aloud if "Speak replies" is on. And: be quiet now.
+export const HostSpeechSay = z
+  .object({ type: z.literal("speech.say"), text: MessageText, language: z.enum(REPLY_LANGUAGES) })
+  .strict();
+export const HostSpeechStop = z.object({ type: z.literal("speech.stop") }).strict();
+
+// Route: host -> main, one-way. Totum started or stopped speaking.
+export const SpeechChanged = z.object({ type: z.literal("speech.changed"), active: z.boolean() }).strict();
+
 /** Everything the host may send main. */
 export const HostToMain = z.discriminatedUnion("type", [
   HostReady,
@@ -32,6 +44,7 @@ export const HostToMain = z.discriminatedUnion("type", [
   HostModelResult,
   ReminderDue,
   FullscreenChanged,
+  SpeechChanged,
 ]);
 export type HostToMain = z.infer<typeof HostToMain>;
 
@@ -43,5 +56,7 @@ export const MainToHost = z.discriminatedUnion("type", [
   HostQueryMessage,
   HostModelRequest,
   HostTaskStop,
+  HostSpeechSay,
+  HostSpeechStop,
 ]);
 export type MainToHost = z.infer<typeof MainToHost>;

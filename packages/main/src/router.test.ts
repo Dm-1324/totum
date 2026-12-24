@@ -245,7 +245,7 @@ describe("island requests", () => {
     const d: IslandDeps = {
       trusted: () => TRUSTED,
       broker: { shown: (id) => calls.push(`shown ${id}`), stopTask: (t) => calls.push(`refuse asks ${t}`) },
-      host: { stopTask: (t) => (calls.push(`host stop ${t}`), true) },
+      host: { stopTask: (t) => (calls.push(`host stop ${t}`), true), stopSpeech: () => true },
       agent: { pendingTaskIds: () => ["task-9"] },
       restartAgent: () => calls.push("restart agent"),
       resize: (s) => calls.push(`resize ${s.width}x${s.height}`),
@@ -331,7 +331,7 @@ describe("abandonTask", () => {
   it("stops host and refuses the task's questions", () => {
     const calls: string[] = [];
     const to = {
-      host: { stopTask: (t: string) => (calls.push(`host ${t}`), true) },
+      host: { stopTask: (t: string) => (calls.push(`host ${t}`), true), stopSpeech: () => (calls.push("quiet"), true) },
       broker: { stopTask: (t: string) => void calls.push(`asks ${t}`) },
     };
     abandonTask("task-3", to);

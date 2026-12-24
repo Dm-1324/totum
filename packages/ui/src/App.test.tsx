@@ -290,3 +290,40 @@ describe("island eyes after a task", () => {
     expect(screen.queryByRole("img", { name: "Totum, smiling" })).toBeNull();
   });
 });
+
+describe("spoken replies", () => {
+  const speakingSetup = () => {
+    let push: (payload: unknown) => void = () => {};
+    const stopSpeech = vi.fn(async () => ({ ok: true as const }));
+    const setSpeakReplies = vi.fn(async (on: boolean) => ({ ok: true as const, on }));
+    const s = setup({ stopSpeech, setSpeakReplies, onSpeaking: (l) => ((push = l), () => {}) });
+    return { ...s, stopSpeech, setSpeakReplies, speaking: (active: boolean) => act(() => push({ active })) };
+  };
+
+  it("shows Speaking while Totum talks, and Esc silences it", () => {
+    const { speaking, stopSpeech } = speakingSetup();
+    speaking(true);
+    expect(state()).toBe("speak");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(stopSpeech).toHaveBeenCalledTimes(1);
+    speaking(false);
+    expect(state()).toBe("rest");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(stopSpeech).toHaveBeenCalledTimes(1);
+  });
+
+  it("has an off-by-default toggle in the open view, and Stop while talking", async () => {
+    const { speaking, stopSpeech, setSpeakReplies, api } = speakingSetup();
+    click("Open Totum");
+    await act(async () => {});
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", { name: "Speak replies" });
+    expect(toggle.checked).toBe(false);
+    await act(async () => void fireEvent.click(toggle));
+    expect(setSpeakReplies).toHaveBeenCalledWith(true);
+    expect(toggle.checked).toBe(true);
+    speaking(true);
+    click("Stop");
+    expect(stopSpeech).toHaveBeenCalled();
+    expect(api.stopTask).not.toHaveBeenCalled();
+  });
+});

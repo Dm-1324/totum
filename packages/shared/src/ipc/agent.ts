@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { REPLY_LANGUAGES } from "../capabilities/labels.js";
 import { AgentCapabilityRefused, AgentCapabilityRequest, AgentCapabilityResult } from "./capability.js";
 import { MessageId, MessageText } from "./common.js";
 import { AgentModelRequest, AgentModelResult } from "./model.js";
@@ -18,6 +19,8 @@ export const AgentReply = z
     text: MessageText,
     /** Some or all of what was asked didn't happen. */
     failed: z.boolean().optional(),
+    /** What the reply is written in: picks the voice that reads it. */
+    language: z.enum(REPLY_LANGUAGES).optional(),
   })
   .strict();
 export type AgentReply = z.infer<typeof AgentReply>;

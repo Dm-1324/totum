@@ -43,6 +43,8 @@ const MIGRATIONS: readonly string[] = [
   `alter table audit add column undo_of integer;
    update audit set undo_of = json_extract(input, '$.undoOf')
      where json_valid(input) and input = '{"undoOf":' || json_extract(input, '$.undoOf') || '}';`,
+  // Saved choices, such as "Speak replies".
+  `create table settings (key text primary key, value text not null);`,
 ];
 
 /** Opens (or creates) the database at `path` and brings its schema up to date. `:memory:` for tests. */

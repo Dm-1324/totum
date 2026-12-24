@@ -8,6 +8,7 @@ export interface IslandInputs {
   approved: boolean;
   open: boolean;
   busy: boolean;
+  speaking: boolean;
   step: string | undefined;
   done: boolean;
 }
@@ -17,5 +18,6 @@ export function islandState(i: IslandInputs): IslandState {
   if (i.approved) return "approved";
   if (i.open) return "open";
   if (i.busy) return i.step === undefined ? "think" : "act";
+  if (i.speaking) return "speak";
   return i.done ? "done" : "rest";
 }

@@ -14,7 +14,7 @@ import {
   type IslandSize,
   IslandSizeRequest,
   OpenLogRequest,
-  TaskStopRequest,
+  TaskStopRequest, SpeechGetRequest, SpeechSetRequest, SpeechStopRequest, type SpeechReply,
   AuditListRequest,
   AuditUndoRequest,
   type AuditListReply,
@@ -308,7 +308,7 @@ export function abandonTask(
 export interface IslandDeps {
   trusted: () => TrustedRenderer | undefined;
   broker: Pick<PermissionBroker, "shown" | "stopTask">;
-  host: Pick<HostClient, "stopTask">;
+  host: Pick<HostClient, "stopTask" | "stopSpeech">;
   agent: Pick<AgentClient, "pendingTaskIds">;
   /** Replaces the agent process, so nothing of the stopped task keeps running. */
   restartAgent: (reason: string) => unknown;
@@ -346,11 +346,37 @@ export const handleAskShown = (sender: SenderInfo, raw: unknown, deps: IslandDep
 /** Stop: host refuses anything more for the task, its questions are refused, the agent is replaced. */
 export const handleTaskStop = (sender: SenderInfo, raw: unknown, deps: IslandDeps): IslandReply =>
   island("task.stop", sender, raw, TaskStopRequest, deps, () => {
+    deps.host.stopSpeech();
     const taskIds = deps.agent.pendingTaskIds();
     if (taskIds.length === 0) return;
     for (const taskId of taskIds) abandonTask(taskId, deps);
     deps.restartAgent("Stopped. Totum started a new conversation.");
   });
+
+export const handleSpeechStop = (sender: SenderInfo, raw: unknown, deps: IslandDeps): IslandReply =>
+  island("speech.stop", sender, raw, SpeechStopRequest, deps, () => void deps.host.stopSpeech());
+
+/** Reads (speech.get) or saves (speech.set) "Speak replies", which host keeps. */
+export async function handleSpeechSetting(
+  channel: "speech.get" | "speech.set",
+  sender: SenderInfo,
+  raw: unknown,
+  deps: UiDeps,
+): Promise<SpeechReply> {
+  const checked =
+    channel === "speech.get"
+      ? guard(channel, sender, raw, SpeechGetRequest, deps)
+      : guard(channel, sender, raw, SpeechSetRequest, deps);
+  if (!checked.ok) return { ok: false, code: checked.code, message: checked.message };
+  const query = "on" in checked.data ? { kind: "speech.set" as const, on: checked.data.on } : { kind: "speech.get" as const };
+  const outcome = await deps.host.query(query);
+  if (!outcome.ok) return { ok: false, code: "host_unavailable", message: outcome.message };
+  const { reply } = outcome;
+  if (reply.kind !== "speech.get" && reply.kind !== "speech.set") {
+    return { ok: false, code: "host_unavailable", message: "Totum's host gave an unexpected answer." };
+  }
+  return { ok: true, on: reply.on };
+}
 
 export function handleHotkeyStatus(
   sender: SenderInfo,

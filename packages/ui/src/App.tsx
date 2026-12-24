@@ -1,4 +1,4 @@
-import { type AuditEntry, IslandLook, IslandStep, NOT_DONE, type PermissionDecision, type TotumApi } from "@totum/shared";
+import { type AuditEntry, IslandLook, IslandStep, NOT_DONE, type PermissionDecision, type TotumApi, UiSpeaking } from "@totum/shared";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { IslandApproval } from "./island/IslandApproval.js";
 import { IslandOpen, type OpenReply } from "./island/IslandOpen.js";
@@ -37,6 +37,10 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   const [open, setOpen] = useState(false);
   const [focusSignal, setFocusSignal] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const speakingRef = useRef(speaking);
+  speakingRef.current = speaking;
+  const [speakReplies, setSpeakReplies] = useState<boolean | undefined>();
   const [step, setStep] = useState<string | undefined>();
   const [done, setDone] = useState<OpenReply | undefined>();
   const [approved, setApproved] = useState(false);
@@ -54,7 +58,7 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   const [startedAt] = useState(() => Date.now());
   const nextTask = useRef(0);
 
-  const state = islandState({ asking: first !== undefined, approved, open, busy, step, done: done !== undefined });
+  const state = islandState({ asking: first !== undefined, approved, open, busy, speaking, step, done: done !== undefined });
 
   useEffect(() => {
     const offs = [
@@ -65,6 +69,10 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
       api.onStep((payload) => {
         const parsed = IslandStep.safeParse(payload);
         if (parsed.success) setStep(parsed.data.label);
+      }),
+      api.onSpeaking((payload) => {
+        const parsed = UiSpeaking.safeParse(payload);
+        if (parsed.success) setSpeaking(parsed.data.active);
       }),
       api.onOpen(() => {
         setOpen(true);
@@ -88,6 +96,15 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
       window.removeEventListener("keydown", onKey);
     };
   }, []);
+
+  // Esc silences Totum at once, whatever else it closes.
+  useEffect(() => {
+    const hush = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && speakingRef.current) void api.stopSpeech();
+    };
+    window.addEventListener("keydown", hush, true);
+    return () => window.removeEventListener("keydown", hush, true);
+  }, [api]);
 
   useEffect(() => {
     if (!approved) return;
@@ -124,6 +141,12 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   useEffect(() => {
     if (state !== "open") return;
     let stale = false;
+    void api.getSpeakReplies().then(
+      (answer) => {
+        if (!stale && answer.ok) setSpeakReplies(answer.on);
+      },
+      () => {},
+    );
     void api.hotkeyStatus().then(
       (status) => {
         if (stale || !status.ok) return;
@@ -266,11 +289,25 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
               reply={reply}
             notice={notice}
               busy={busy}
+              speaking={speaking}
+              speakReplies={speakReplies}
+              onSpeakReplies={(on) =>
+                void api.setSpeakReplies(on).then(
+                  (answer) => {
+                    if (answer.ok) setSpeakReplies(answer.on);
+                  },
+                  () => {},
+                )
+              }
               focusSignal={focusSignal}
               lookX={look.x}
               lookY={look.y}
               onSend={(text) => void send(text)}
-              onStop={() => void api.stopTask()}
+              onStop={() => {
+                // Stop ends the running task; while Totum only talks, it just goes quiet.
+                if (busy) void api.stopTask();
+                else void api.stopSpeech();
+              }}
               onNewConversation={() => void newConversation()}
               onOpenLog={() => void api.openLog()}
               onCollapse={() => setOpen(false)}

@@ -7,6 +7,7 @@ import type {
   GrantsListReply,
   GrantsRevokeReply,
   PermissionAnswerReply,
+  SpeechReply,
 } from "./ipc/ui.js";
 import type { PermissionDecision } from "./permission.js";
 
@@ -40,4 +41,9 @@ export interface TotumApi {
   stopTask(): Promise<IslandReply>;
   /** A permission question is on screen now. */
   askShown(id: string): Promise<IslandReply>;
+  getSpeakReplies(): Promise<SpeechReply>;
+  setSpeakReplies(on: boolean): Promise<SpeechReply>;
+  stopSpeech(): Promise<IslandReply>;
+  /** Totum started or stopped speaking. */
+  onSpeaking(listener: (payload: unknown) => void): () => void;
 }

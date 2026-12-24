@@ -1,9 +1,12 @@
 import { ChatResetRequest, type ChatResetReply, ChatSendRequest, describeIssues, type ChatSendReply, type Log } from "@totum/shared";
 import { AgentRequestError, type AgentClient } from "./agent-client.js";
+import type { HostClient } from "./host-client.js";
 import { isTrustedSender, type SenderInfo, type TrustedRenderer } from "./sender.js";
 
 export interface ChatSendDeps {
   agent: Pick<AgentClient, "sendTask">;
+  /** Host, for speaking the reply (it decides whether to). */
+  speech?: Pick<HostClient, "say" | "stopSpeech">;
   log: Log;
   /** Our window and page; undefined until the window exists. */
   trusted: () => TrustedRenderer | undefined;
@@ -41,8 +44,11 @@ export async function handleChatSend(sender: SenderInfo, raw: unknown, deps: Cha
     };
   }
 
+  // A new message: Totum stops talking about the last one.
+  deps.speech?.stopSpeech();
   try {
-    const { text, failed } = await agent.sendTask(parsed.data.text);
+    const { text, failed, language } = await agent.sendTask(parsed.data.text);
+    deps.speech?.say(text, language ?? "english");
     return { ok: true, text, ...(failed ? { failed } : {}) };
   } catch (error) {
     if (error instanceof AgentRequestError) {

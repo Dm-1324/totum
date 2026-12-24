@@ -44,7 +44,7 @@ function wire() {
   const deps = { agent: client, log, trusted: () => TRUSTED };
   const send = (raw: unknown) => handleChatSend(OURS, raw, deps);
   const sendFrom = (sender: SenderInfo, raw: unknown) => handleChatSend(sender, raw, deps);
-  return { agent, client, child, echo, send, sendFrom, log };
+  return { agent, client, child, echo, send, sendFrom, log, deps };
 }
 
 function track<T>(p: Promise<T>) {
@@ -57,6 +57,15 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe("chat.send", () => {
+  it("goes quiet, then hands host the reply to read, in its language", async () => {
+    const { client, deps } = wire();
+    const calls: string[] = [];
+    const speech = { stopSpeech: () => (calls.push("stop"), true), say: (t: string, l: string) => (calls.push(`say ${l} ${t}`), true) };
+    vi.spyOn(client, "sendTask").mockImplementation(async () => (calls.push("task"), { text: "Ho gaya.", failed: false, language: "hinglish" }));
+    expect(await handleChatSend(OURS, { text: "hi" }, { ...deps, speech })).toEqual({ ok: true, text: "Ho gaya." });
+    expect(calls).toEqual(["stop", "task", "say hinglish Ho gaya."]);
+  });
+
   it("returns the agent's reply", async () => {
     const { echo, send } = wire();
     echo();

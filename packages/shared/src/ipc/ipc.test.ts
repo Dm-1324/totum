@@ -7,8 +7,11 @@ import {
   ChatSendReply,
   ChatSendRequest,
   HostReady,
+  HostSpeechSay,
   HostToMain,
   MainToAgent,
+  MainToHost,
+  SpeechSetRequest,
   MAX_TEXT_LENGTH,
 } from "./index.js";
 
@@ -24,6 +27,10 @@ const schemas: Array<[string, z.ZodType, Record<string, unknown>]> = [
   ["MainToAgent", MainToAgent, { type: "agent.message", id, text: "hello" }],
   ["AgentToMain", AgentToMain, { type: "agent.reply", id, text: "hello" }],
   ["HostToMain", HostToMain, { type: "host.ready" }],
+  ["HostSpeechSay", HostSpeechSay, { type: "speech.say", text: "hello", language: "hindi" }],
+  ["MainToHost", MainToHost, { type: "speech.stop" }],
+  ["SpeechChanged", HostToMain, { type: "speech.changed", active: true }],
+  ["SpeechSetRequest", SpeechSetRequest, { on: true }],
 ];
 
 // The schemas carrying user or agent text. Each one gets the length tests.

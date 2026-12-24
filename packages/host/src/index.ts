@@ -10,6 +10,8 @@ import { type HostModel, HostHandler, readyMessage } from "./handler.js";
 import { modelConfigFromEnv, OpenAiCompatibleProvider, unconfiguredProvider } from "./model/openai-compatible.js";
 import { nodeFsProbe } from "./node-fs-probe.js";
 import { watchFullscreen } from "./os/fullscreen.js";
+import { windowsVoice } from "./os/speech.js";
+import { Speaker } from "./speaker.js";
 import { Reminders } from "./capabilities/reminder-set.js";
 import { productionCapabilities, windowsOs } from "./registry.js";
 
@@ -70,7 +72,8 @@ if (modelConfig) {
   log("warn", "host: no model configured (TOTUM_MODEL_BASE_URL, TOTUM_MODEL)");
 }
 
-const handler = new HostHandler({ engine, grants, audit, log, model, post: (message) => port.postMessage(message) });
+const speaker = new Speaker(db, windowsVoice(), (active) => port.postMessage({ type: "speech.changed", active }), log);
+const handler = new HostHandler({ engine, grants, audit, log, model, speaker, post: (message) => port.postMessage(message) });
 port.on("message", ({ data }) => handler.handle(data));
 port.postMessage(readyMessage());
 // After ready: reminders that came due while Totum was closed fire now, marked late.

@@ -21,6 +21,10 @@ import {
   PERMISSION_ANSWER,
   PERMISSION_ASK,
   PERMISSION_CLOSED,
+  SPEECH_CHANGED,
+  SPEECH_GET,
+  SPEECH_SET,
+  SPEECH_STOP,
 } from "@totum/shared";
 import {
   app,
@@ -48,6 +52,8 @@ import {
   handleIslandSize,
   handleOpenLog,
   handleTaskStop,
+  handleSpeechSetting,
+  handleSpeechStop,
   type IslandDeps,
   handleAuditUndo,
   handleGrantsList,
@@ -141,6 +147,7 @@ const hostClient = new HostClient({
     new Notification({ title, body: reminder.text }).show();
   },
   onDown: () => broker.dropAll(),
+  onSpeaking: (active) => void toIsland(SPEECH_CHANGED, { active }),
   onFullscreen: (active) => {
     fullscreen = active;
     summoned = false;
@@ -248,12 +255,15 @@ function senderInfo(event: IpcMainInvokeEvent): SenderInfo {
 }
 
 ipcMain.handle(CHAT_SEND, (event, raw: unknown) =>
-  handleChatSend(senderInfo(event), raw, { agent: agentClient, log, trusted: () => island?.trusted }),
+  handleChatSend(senderInfo(event), raw, { agent: agentClient, speech: hostClient, log, trusted: () => island?.trusted }),
 );
 
 ipcMain.handle(CHAT_RESET, (event, raw: unknown) =>
   handleChatReset(senderInfo(event), raw, {
-    restartAgent: () => agent.restart("New conversation: the agent is restarting."),
+    restartAgent: () => {
+      hostClient.stopSpeech();
+      return agent.restart("New conversation: the agent is restarting.");
+    },
     log,
     trusted: () => island?.trusted,
   }),
@@ -278,11 +288,15 @@ ipcMain.handle(LOG_OPEN, (event, raw: unknown) => handleOpenLog(senderInfo(event
 ipcMain.handle(PERMISSION_SHOWN, (event, raw: unknown) => handleAskShown(senderInfo(event), raw, islandDeps));
 ipcMain.handle(TASK_STOP, (event, raw: unknown) => handleTaskStop(senderInfo(event), raw, islandDeps));
 
+ipcMain.handle(SPEECH_STOP, (event, raw: unknown) => handleSpeechStop(senderInfo(event), raw, islandDeps));
+
 ipcMain.handle(HOTKEY_STATUS, (event, raw: unknown) =>
   handleHotkeyStatus(senderInfo(event), raw, { trusted: () => island?.trusted, log, status: () => hotkey }),
 );
 
 const uiDeps: UiDeps = { trusted: () => island?.trusted, broker, host: hostClient, log };
+ipcMain.handle(SPEECH_GET, (event, raw: unknown) => handleSpeechSetting(SPEECH_GET, senderInfo(event), raw, uiDeps));
+ipcMain.handle(SPEECH_SET, (event, raw: unknown) => handleSpeechSetting(SPEECH_SET, senderInfo(event), raw, uiDeps));
 ipcMain.handle(PERMISSION_ANSWER, (event, raw: unknown) => handlePermissionAnswer(senderInfo(event), raw, uiDeps));
 /** The Log and Grants are readable from either window (trustFor); everything else only from the island. */
 const viewDeps = (event: IpcMainInvokeEvent, channel: string): UiDeps => ({
@@ -321,6 +335,8 @@ app.on("will-quit", (event) => {
   if (stopped) return;
   event.preventDefault();
   globalShortcut.unregisterAll();
+  // Ahead of host's stop, so nothing keeps talking after Totum closes.
+  hostClient.stopSpeech();
   controller?.stop();
   tray?.destroy();
   void Promise.all([agent.stop(), host.stop()]).finally(() => {

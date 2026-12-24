@@ -720,3 +720,9 @@ html.island body {
   font-size: 12px;
   color: var(--totum-text-muted);
 }
+
+.totum-open-speak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

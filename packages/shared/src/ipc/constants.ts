@@ -46,3 +46,8 @@ export const TASK_STOP = "task.stop";
 export const PERMISSION_SHOWN = "permission.shown";
 /** ui -> main: which shortcut opens Totum, and whether Windows gave it to us. */
 export const HOTKEY_STATUS = "hotkey.status";
+/** "Speak replies": ui -> main requests to read, set and silence it; main -> ui event while Totum talks. */
+export const SPEECH_GET = "speech.get";
+export const SPEECH_SET = "speech.set";
+export const SPEECH_STOP = "speech.stop";
+export const SPEECH_CHANGED = "speech.changed";

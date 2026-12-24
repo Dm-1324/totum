@@ -87,6 +87,11 @@ export class Conversation {
     return this.#tainted;
   }
 
+  /** The language of the latest message, and so of the latest reply. */
+  get language(): ReplyLanguage {
+    return this.#language;
+  }
+
   /** Whether the last run left something undone: a refused or failed step, or no answer. */
   get lastFailed(): boolean {
     return this.#failed;

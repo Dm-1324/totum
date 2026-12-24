@@ -1,4 +1,4 @@
-import { type AgentToMain, describeIssues, type Log, MainToAgent, MAX_TEXT_LENGTH, type ModelToolDef } from "@totum/shared";
+import { type ReplyLanguage, type AgentToMain, describeIssues, type Log, MainToAgent, MAX_TEXT_LENGTH, type ModelToolDef } from "@totum/shared";
 import { CapabilityClient } from "./capability-client.js";
 import { Conversation } from "./loop.js";
 import { ModelClient } from "./model/model-client.js";
@@ -7,6 +7,7 @@ import { ModelClient } from "./model/model-client.js";
 export interface Reply {
   text: string;
   failed: boolean;
+  language?: ReplyLanguage;
 }
 
 /** A chat command that may use capabilities: its reply, or undefined if the text isn't one. */
@@ -48,11 +49,11 @@ export function createAgent(options: AgentOptions) {
     const message = parsed.data;
     switch (message.type) {
       case "agent.message": {
-        const reply = ({ text, failed }: Reply) =>
-          post({ type: "agent.reply", id: message.id, text: cap(text), ...(failed ? { failed } : {}) });
+        const reply = ({ text, failed, language }: Reply) =>
+          post({ type: "agent.reply", id: message.id, text: cap(text), ...(failed ? { failed } : {}), ...(language ? { language } : {}) });
         const running =
           options.command?.(message.text, capabilities) ??
-          conversation.run(message.text).then((text) => ({ text, failed: conversation.lastFailed }));
+          conversation.run(message.text).then((text) => ({ text, failed: conversation.lastFailed, language: conversation.language }));
         running.then(reply, (error: unknown) => {
           log("error", "agent: task failed", { error: String(error) });
           reply({ text: "Something went wrong inside Totum's agent.", failed: true });

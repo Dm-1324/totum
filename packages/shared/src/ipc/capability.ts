@@ -87,6 +87,8 @@ export const HostQuery = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("audit.undo"), entryId: z.number().int().positive() }).strict(),
   z.object({ kind: z.literal("grants.list") }).strict(),
   z.object({ kind: z.literal("grants.revoke"), capability: CapabilityId, scope: Scope }).strict(),
+  z.object({ kind: z.literal("speech.get") }).strict(),
+  z.object({ kind: z.literal("speech.set"), on: z.boolean() }).strict(),
 ]);
 export type HostQuery = z.infer<typeof HostQuery>;
 
@@ -95,6 +97,8 @@ export const HostQueryReply = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("audit.undo"), result: CapabilityResult }).strict(),
   z.object({ kind: z.literal("grants.list"), grants: z.array(Grant).max(1000) }).strict(),
   z.object({ kind: z.literal("grants.revoke") }).strict(),
+  z.object({ kind: z.literal("speech.get"), on: z.boolean() }).strict(),
+  z.object({ kind: z.literal("speech.set"), on: z.boolean() }).strict(),
 ]);
 export type HostQueryReply = z.infer<typeof HostQueryReply>;
 

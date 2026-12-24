@@ -22,6 +22,7 @@ import type { AuditLog } from "./audit.js";
 import { unconfiguredProvider } from "./model/openai-compatible.js";
 import type { PermissionEngine } from "./engine.js";
 import type { GrantStore } from "./grants.js";
+import type { Speaker } from "./speaker.js";
 
 /** Sent once when the host process is up. */
 export function readyMessage(): HostToMain {
@@ -49,6 +50,7 @@ export interface HostHandlerDeps {
   model?: HostModel;
   grants: GrantStore;
   audit: AuditLog;
+  speaker?: Speaker;
   post: (message: HostToMain) => void;
   log: Log;
   newId?: () => string;
@@ -118,6 +120,12 @@ export class HostHandler {
         return;
       case "task.stop":
         this.#task(message.taskId).abort();
+        return;
+      case "speech.say":
+        this.#deps.speaker?.say(message.text, message.language);
+        return;
+      case "speech.stop":
+        this.#deps.speaker?.stop();
         return;
       case "model.request":
         if (this.#tasks.get(message.taskId)?.signal.aborted) {
@@ -223,6 +231,11 @@ export class HostHandler {
       case "grants.revoke":
         grants.revoke(query.capability, query.scope);
         return { kind: "grants.revoke" };
+      case "speech.get":
+        return { kind: "speech.get", on: this.#deps.speaker?.on ?? false };
+      case "speech.set":
+        this.#deps.speaker?.set(query.on);
+        return { kind: "speech.set", on: this.#deps.speaker?.on ?? false };
     }
   }
 }

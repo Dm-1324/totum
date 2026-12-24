@@ -14,6 +14,7 @@ import {
   type ModelRequest,
   type ModelResult,
   type ReminderDue,
+  type ReplyLanguage,
   type PermissionAsk,
   type PermissionDecision,
 } from "@totum/shared";
@@ -28,6 +29,8 @@ export interface HostClientOptions {
   onReminder?: (reminder: ReminderDue) => void;
   /** A full-screen app started or stopped; false when host goes down. */
   onFullscreen?: (active: boolean) => void;
+  /** Totum started or stopped speaking; false when host goes down. */
+  onSpeaking?: (active: boolean) => void;
   /** Host went down; its open asks are void. */
   onDown?: () => void;
   newId?: () => string;
@@ -92,6 +95,7 @@ export class HostClient {
     for (const [id, waiting] of [...this.#queries]) this.#finish(this.#queries, id, waiting.fail(reason));
     for (const [id, waiting] of [...this.#models]) this.#finish(this.#models, id, waiting.fail(reason));
     this.#o.onFullscreen?.(false);
+    this.#o.onSpeaking?.(false);
     this.#o.onDown?.();
   }
 
@@ -142,6 +146,15 @@ export class HostClient {
     return this.#o.post({ type: "task.stop", taskId });
   }
 
+  /** Totum's final reply; host says it aloud if the user switched that on. */
+  say(text: string, language: ReplyLanguage): boolean {
+    return this.#o.post({ type: "speech.say", text, language });
+  }
+
+  stopSpeech(): boolean {
+    return this.#o.post({ type: "speech.stop" });
+  }
+
   /** Asks host for the UI. Never rejects. */
   query(query: HostQuery): Promise<QueryOutcome> {
     const fail = (message: string): QueryOutcome => ({ ok: false, message });
@@ -185,6 +198,9 @@ export class HostClient {
       }
       case "fullscreen.changed":
         this.#o.onFullscreen?.(message.active);
+        return;
+      case "speech.changed":
+        this.#o.onSpeaking?.(message.active);
         return;
       case "reminder.due":
         if (this.#o.onReminder) this.#o.onReminder(message);

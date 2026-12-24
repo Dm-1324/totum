@@ -1,4 +1,4 @@
-import {
+import { type ReplyLanguage,
   type AgentCapabilityRefused,
   type AgentCapabilityRequest,
   type AgentModelRequest,
@@ -52,6 +52,7 @@ export interface TaskReply {
   text: string;
   /** Some or all of what was asked didn't happen. */
   failed: boolean;
+  language?: ReplyLanguage;
 }
 
 interface Pending {
@@ -231,7 +232,7 @@ export class AgentClient {
       return;
     }
     this.#settle(reply.id);
-    pending.resolve({ text: reply.text, failed: reply.failed === true });
+    pending.resolve({ text: reply.text, failed: reply.failed === true, ...(reply.language ? { language: reply.language } : {}) });
   }
 
   #settle(id: string): void {

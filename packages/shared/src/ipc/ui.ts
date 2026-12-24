@@ -54,3 +54,12 @@ export const GrantsListReply = reply({ grants: z.array(Grant).max(1000) });
 export type GrantsListReply = z.infer<typeof GrantsListReply>;
 export const GrantsRevokeReply = reply({});
 export type GrantsRevokeReply = z.infer<typeof GrantsRevokeReply>;
+
+// ui -> main: the "Speak replies" setting, saved by host; and stop talking now.
+export const SpeechGetRequest = z.object({}).strict();
+export const SpeechSetRequest = z.object({ on: z.boolean() }).strict();
+export const SpeechStopRequest = z.object({}).strict();
+export const SpeechReply = reply({ on: z.boolean() });
+export type SpeechReply = z.infer<typeof SpeechReply>;
+// main -> ui event: Totum is speaking, or has stopped.
+export const UiSpeaking = z.object({ active: z.boolean() }).strict();

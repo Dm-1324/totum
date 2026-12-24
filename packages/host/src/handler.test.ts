@@ -1,3 +1,4 @@
+import type { Speaker } from "./speaker.js";
 import { HostToMain, type HostToMain as HostToMainT, type ModelResult } from "@totum/shared";
 import { describe, expect, it, vi } from "vitest";
 import { NOTES_APP } from "./capabilities/test-capabilities.js";
@@ -239,5 +240,31 @@ describe("host handler: stop", () => {
     await settle();
     expect(posted.at(-1)).toMatchObject({ result: { ok: false, code: "stopped" } });
     expect(db.prepare("select count(*) as n from test_notes").get()?.["n"]).toBe(1);
+  });
+});
+
+describe("host handler: speech", () => {
+  it("passes replies and Stop to the speaker, and serves the setting", async () => {
+    const calls: string[] = [];
+    let on = false;
+    const speaker = {
+      get on() {
+        return on;
+      },
+      set: (value: boolean) => void (on = value),
+      say: (text: string, language: string) => void calls.push(`${language} ${text}`),
+      stop: () => void calls.push("stop"),
+    } as unknown as Speaker;
+    const posted: HostToMain[] = [];
+    const f = makeEngine();
+    const handler = new HostHandler({ engine: f.engine, grants: f.grants, audit: f.audit, log: () => {}, speaker, post: (m) => posted.push(m) });
+    handler.handle({ type: "speech.say", text: "Hello", language: "english" });
+    handler.handle({ type: "speech.stop" });
+    handler.handle({ type: "speech.say", text: "Hello", language: "klingon" });
+    handler.handle({ type: "host.query", id: id(1), origin: "ui", query: { kind: "speech.set", on: true } });
+    handler.handle({ type: "host.query", id: id(2), origin: "ui", query: { kind: "speech.get" } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls).toEqual(["english Hello", "stop"]);
+    expect(posted).toMatchObject([{ reply: { kind: "speech.set", on: true } }, { reply: { kind: "speech.get", on: true } }]);
   });
 });

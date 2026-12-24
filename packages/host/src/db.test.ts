@@ -29,6 +29,7 @@ describe("openDb", () => {
     const file = join(dir, "totum.db");
     const old = openDb(file);
     old.exec("alter table audit drop column undo_of");
+    old.exec("drop table settings");
     old.exec("pragma user_version = 2");
     const insert = old.prepare(
       "insert into audit (time, task_id, capability, input, outcome, approver) values ('t','task','test.note',?,'ok','user')",

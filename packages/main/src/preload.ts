@@ -21,6 +21,11 @@ import {
   LOG_OPEN,
   PERMISSION_SHOWN,
   TASK_STOP,
+  SPEECH_CHANGED,
+  SPEECH_GET,
+  SPEECH_SET,
+  SPEECH_STOP,
+  type SpeechReply,
   type GrantsListReply,
   type GrantsRevokeReply,
   PERMISSION_ANSWER,
@@ -60,6 +65,10 @@ const api: TotumApi = {
   hotkeyStatus: () => ipcRenderer.invoke(HOTKEY_STATUS, {}) as Promise<HotkeyStatusReply>,
   stopTask: () => ipcRenderer.invoke(TASK_STOP, {}) as Promise<IslandReply>,
   askShown: (id) => ipcRenderer.invoke(PERMISSION_SHOWN, { id }) as Promise<IslandReply>,
+  getSpeakReplies: () => ipcRenderer.invoke(SPEECH_GET, {}) as Promise<SpeechReply>,
+  setSpeakReplies: (on) => ipcRenderer.invoke(SPEECH_SET, { on }) as Promise<SpeechReply>,
+  stopSpeech: () => ipcRenderer.invoke(SPEECH_STOP, {}) as Promise<IslandReply>,
+  onSpeaking: (listener) => subscribe(SPEECH_CHANGED, listener),
 };
 
 contextBridge.exposeInMainWorld("totum", api);

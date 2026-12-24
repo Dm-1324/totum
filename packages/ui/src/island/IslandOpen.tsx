@@ -31,6 +31,11 @@ export interface IslandOpenProps {
   /** Change it to put the cursor in the message box again. */
   focusSignal?: number | undefined;
   busy?: boolean | undefined;
+  /** Totum is reading a reply aloud: Stop silences it. */
+  speaking?: boolean | undefined;
+  /** The "Speak replies" setting; the toggle shows only once it is known. */
+  speakReplies?: boolean | undefined;
+  onSpeakReplies?: ((on: boolean) => void) | undefined;
   /** Explicit greeting override; defaults to greetingForHour based on `now` or local time. */
   greeting?: string | undefined;
   /** Optional Date for deterministic greeting rendering. */
@@ -107,6 +112,9 @@ export function IslandOpen({
   notice,
   focusSignal,
   busy = false,
+  speaking = false,
+  speakReplies,
+  onSpeakReplies,
   greeting,
   now,
   subtitle,
@@ -132,7 +140,7 @@ export function IslandOpen({
   }, [focusSignal]);
 
   const resolvedGreeting = greeting ?? greetingForHour((now ?? new Date()).getHours());
-  const resolvedSubtitle = subtitle ?? (busy ? "Working…" : "Ready when you are");
+  const resolvedSubtitle = subtitle ?? (busy ? "Working…" : speaking ? "Speaking…" : "Ready when you are");
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
@@ -172,6 +180,12 @@ export function IslandOpen({
         <div className="totum-open-header">
           <div className="totum-open-heading">Recent</div>
           <div className="totum-open-links">
+            {speakReplies !== undefined && (
+              <label className="totum-open-link totum-open-speak">
+                <input type="checkbox" checked={speakReplies} onChange={(event) => onSpeakReplies?.(event.target.checked)} />
+                Speak replies
+              </label>
+            )}
             <button
               type="button"
               className="totum-open-link"
@@ -269,7 +283,7 @@ export function IslandOpen({
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleKeyDown}
           />
-          {busy && (
+          {(busy || speaking) && (
             <button type="button" className="totum-open-stop" onClick={onStop}>
               Stop
             </button>

@@ -21,6 +21,10 @@ export function fakeApi(overrides: Partial<TotumApi> = {}): TotumApi {
     hotkeyStatus: async () => ({ ok: true, hotkey: "Control+Shift+Space", registered: true }),
     stopTask: async () => ({ ok: true }),
     askShown: async () => ({ ok: true }),
+    getSpeakReplies: async () => ({ ok: true, on: false }),
+    setSpeakReplies: async (on) => ({ ok: true, on }),
+    stopSpeech: async () => ({ ok: true }),
+    onSpeaking: () => () => {},
     ...overrides,
   };
 }

@@ -37,7 +37,7 @@ describe("createAgent", () => {
     expect(posted[0]).toMatchObject({ type: "model.request", id: requestId });
     agent.receive(modelText("Hi."));
     await settle();
-    expect(posted[1]).toEqual({ type: "agent.reply", id, text: "Hi." });
+    expect(posted[1]).toEqual({ type: "agent.reply", id, text: "Hi.", language: "english" });
     expect(log).not.toHaveBeenCalled();
   });
 
