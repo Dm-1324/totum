@@ -10,8 +10,8 @@ The handoff note between Claude Code sessions. Read it first; update it last
   eyes on refusals). **M3 closed 2026-12-20** (plan `docs/plans/m3.md`, ADR 0008):
   in `pnpm dev` on local Ollama `llama3.2:3b`, "battery kitna hai, notepad khol do, aur 2 minute
   ka timer lagao" ran `system.status`, `app.open`, `reminder.set` in 3 of 3 runs (5-16 s each),
-  and every reminder fired. Last full run (2026-12-21): 673 tests green (shared 126, host 249,
-  agent 52, ui 65, main 181); typecheck and lint clean. Boundary review: all issues fixed (2 passes,
+  and every reminder fired. Last full run (2026-12-24): 1007 tests green (shared 136, host 271,
+  agent 270, ui 120, main 210); typecheck and lint clean. Boundary review: all issues fixed (2 passes,
   ADR 0009: honest tier-1 undo, `tierOf`, app.open asks every time for risky entries).
 - **Model since 2026-12-21: NVIDIA NIM** (`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`), not
   Ollama. The free tier is for testing and NVIDIA may use prompts: **no real personal data until
@@ -27,7 +27,7 @@ The handoff note between Claude Code sessions. Read it first; update it last
   The agent has no network (`connect-src 'none'` for good).
 - Agent loop (`packages/agent/src/loop.ts`): 10 steps, one retry for bad tool calls, stops on
   `approval_reject_limit`, untrusted results labelled as data, replies list failed steps
-  ("Not done: ...") from the real results. New conversation restarts the agent (taint resets).
+  from the real results, the only reasons shown (`reasons.ts` drops the model's own). New conversation restarts the agent (taint resets).
   Main also restarts the agent after a request timeout (no stale run under a new task id).
 - Engine re-checks scope and `describe()` right before `run` (`changed_since_asked`).
 - Host: `node:sqlite`, `GrantStore`, `AuditLog`, `PermissionEngine`; programs spawned by absolute
@@ -41,7 +41,9 @@ The handoff note between Claude Code sessions. Read it first; update it last
 3. Session E: the four bugs from the 2026-12-22 live check are fixed (claimed actions, launched apps
    to the front, questions on the user's monitor, language mirroring). The 2026-12-24 live check found
    four more, now fixed: stuck scroll gate, plain grant questions (ADR 0012), plain refusals, and
-   questions answered with "not done". Live recheck in `pnpm dev` pending.
+   questions answered with "not done". **Live recheck 2026-12-24 passed.** Two small fixes from it, not
+   yet checked live: only the real reason for a failed step, and "I can't do that yet" (with an offer)
+   for things Totum has no capability for.
 
 ## Done
 
@@ -72,6 +74,8 @@ The handoff note between Claude Code sessions. Read it first; update it last
   Main's own errors (e.g. a timeout) are still English.
 - A new capability needs its fixed words in `shared/capabilities/labels.ts` and `agent/outcomes.ts`;
   "what can you do?" is answered from those words without the model (`abilities.ts`).
+- `missing.ts` lists requests Totum can't do yet (photos, email, closing apps...): when a capability
+  for one ships, remove its entry or Totum will keep refusing.
 - `claims.ts` is pattern lists: a new capability that acts needs its wordings added there. Clock-time reminders ("at 5 pm") rely on
   the model counting minutes; `reminder.set` takes minutes only (two time fields confused it).
 - `media.control` uses SendKeys with VK codes (verified volume up/down here); no live run of
