@@ -1,6 +1,6 @@
 // @totum/host: Utility process: permission engine, capabilities, audit log. The only package with OS access.
 // Entry point when main forks this as an Electron utility process.
-import { HOST_APPDATA_ARG, HOST_DB_ARG, type Log } from "@totum/shared";
+import { HOST_APPDATA_ARG, HOST_DB_ARG, HOST_FOLDER_ARGS, type Log } from "@totum/shared";
 import { AuditLog } from "./audit.js";
 import { createTestCapabilities } from "./capabilities/test-capabilities.js";
 import { openDb } from "./db.js";
@@ -40,9 +40,15 @@ log("info", "host: database open");
 // Test capabilities exist only in dev and test builds. Vite replaces the flag
 // with a constant, so a production bundle drops the branch and the module.
 const appData = process.argv.find((arg) => arg.startsWith(HOST_APPDATA_ARG))?.slice(HOST_APPDATA_ARG.length);
+const argument = (prefix: string) => process.argv.find((arg) => arg.startsWith(prefix))?.slice(prefix.length);
+const folders = {
+  Documents: argument(HOST_FOLDER_ARGS.Documents),
+  Downloads: argument(HOST_FOLDER_ARGS.Downloads),
+  Desktop: argument(HOST_FOLDER_ARGS.Desktop),
+};
 // Reminder timers live here; main shows each one as a notification when it is due.
 const reminders = new Reminders(db, (due) => port.postMessage({ type: "reminder.due", ...due }));
-const capabilities = [...productionCapabilities(db, windowsOs(appData), reminders), ...(__TOTUM_DEV__ ? createTestCapabilities(db) : [])];
+const capabilities = [...productionCapabilities(db, windowsOs(appData, folders), reminders), ...(__TOTUM_DEV__ ? createTestCapabilities(db) : [])];
 const grants = new GrantStore(db);
 const audit = new AuditLog(db);
 const engine = new PermissionEngine({ capabilities, grants, audit, log, fs: nodeFsProbe });

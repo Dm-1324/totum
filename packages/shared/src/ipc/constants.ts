@@ -12,6 +12,9 @@ export const hostDbArg = (path: string): string => HOST_DB_ARG + path;
 export const HOST_APPDATA_ARG = "--appdata=";
 export const hostAppDataArg = (path: string): string => HOST_APPDATA_ARG + path;
 
+/** The real Documents, Downloads and Desktop folders (app.getPath), the only ones the files capabilities see. */
+export const HOST_FOLDER_ARGS = { Documents: "--documents=", Downloads: "--downloads=", Desktop: "--desktop=" } as const;
+
 /** ui -> main request/reply channel; see chat.ts. */
 export const CHAT_SEND = "chat.send";
 /** ui -> main: start a new conversation (restarts the agent with an empty memory). */

@@ -1,11 +1,13 @@
 import type { CapabilitySpec } from "../capability.js";
 import { appOpenSpec } from "./app.js";
+import { filesListSpec, filesSearchSpec } from "./files.js";
 import { mediaControlSpec } from "./media.js";
 import { reminderSetSpec } from "./reminder.js";
 import { systemStatusSpec } from "./system.js";
 import { testDangerSpec, testEchoSpec, testNoteSpec, testSendSpec } from "./test.js";
 
 export * from "./app.js";
+export * from "./files.js";
 export * from "./media.js";
 export * from "./reminder.js";
 export * from "./system.js";
@@ -20,6 +22,8 @@ export const PRODUCTION_CAPABILITY_SPECS: ReadonlyArray<CapabilitySpec<unknown, 
   appOpenSpec,
   mediaControlSpec,
   reminderSetSpec,
+  filesSearchSpec,
+  filesListSpec,
 ];
 
 /**

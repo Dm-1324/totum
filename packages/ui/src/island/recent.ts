@@ -51,6 +51,10 @@ function ran(entry: AuditEntry): string {
       const name = appName(inputField(entry, "app") ?? "");
       return name ? `Opened ${name}` : "Opened an app";
     }
+    case "files.search":
+      return "Searched your files";
+    case "files.list":
+      return "Looked in a folder";
     default:
       return `Ran ${entry.capability}`;
   }

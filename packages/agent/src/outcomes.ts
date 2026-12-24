@@ -44,6 +44,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
             : { did: "Used the media controls", didnt: "Didn't use the media controls" };
         case "system.status":
           return { did: "Checked the computer", didnt: "Didn't check the computer" };
+        case "files.search":
+          return { did: "Searched your files", didnt: "Didn't search your files" };
+        case "files.list":
+          return { did: "Looked in the folder", didnt: "Didn't look in the folder" };
         default:
           return { did: `Ran ${step.capability}`, didnt: `Didn't run ${step.capability}` };
       }
@@ -63,6 +67,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       key_failed: "Windows didn't accept it",
       stopped: "the task was stopped",
       host_unavailable: "Totum's host didn't answer",
+      folder_not_found: "there's no such folder",
+      invalid_input: "it isn't something in Documents, Downloads or Desktop",
     },
     unknown: "something went wrong",
     unsure: "but Totum couldn't confirm it",
@@ -83,6 +89,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
             : { did: "Media control kiya", didnt: "Media control nahi kiya" };
         case "system.status":
           return { did: "Computer check kiya", didnt: "Computer check nahi kiya" };
+        case "files.search":
+          return { did: "Files dhoondhi", didnt: "Files nahi dhoondhi" };
+        case "files.list":
+          return { did: "Folder dekha", didnt: "Folder nahi dekha" };
         default:
           return { did: `${step.capability} chalaya`, didnt: `${step.capability} nahi chalaya` };
       }
@@ -102,6 +112,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       key_failed: "Windows ne ise nahi maana",
       stopped: "task rok diya gaya",
       host_unavailable: "Totum ke host ne jawab nahi diya",
+      folder_not_found: "aisa koi folder nahi hai",
+      invalid_input: "ye Documents, Downloads ya Desktop mein nahi mila",
     },
     unknown: "kuch gadbad ho gayi",
     unsure: "par Totum confirm nahi kar paya",
@@ -122,6 +134,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
             : { did: "मीडिया कंट्रोल किया", didnt: "मीडिया कंट्रोल नहीं किया" };
         case "system.status":
           return { did: "कंप्यूटर चेक किया", didnt: "कंप्यूटर चेक नहीं किया" };
+        case "files.search":
+          return { did: "फ़ाइलें ढूँढीं", didnt: "फ़ाइलें नहीं ढूँढीं" };
+        case "files.list":
+          return { did: "फ़ोल्डर देखा", didnt: "फ़ोल्डर नहीं देखा" };
         default:
           return { did: `${step.capability} चलाया`, didnt: `${step.capability} नहीं चलाया` };
       }
@@ -141,6 +157,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       key_failed: "Windows ने इसे नहीं माना",
       stopped: "टास्क रोक दिया गया",
       host_unavailable: "Totum के होस्ट ने जवाब नहीं दिया",
+      folder_not_found: "ऐसा कोई फ़ोल्डर नहीं है",
+      invalid_input: "यह Documents, Downloads या Desktop में नहीं मिला",
     },
     unknown: "कुछ गड़बड़ हो गई",
     unsure: "पर Totum पक्का नहीं कर पाया",

@@ -12,6 +12,8 @@ const LABELS: Record<string, Words> = {
   "app.open": { english: "Opening an app", hinglish: "App khul raha hai", hindi: "ऐप खुल रहा है" },
   "media.control": { english: "Using media controls", hinglish: "Media control ho raha hai", hindi: "मीडिया कंट्रोल हो रहा है" },
   "reminder.set": { english: "Setting a reminder", hinglish: "Reminder lag raha hai", hindi: "रिमाइंडर लग रहा है" },
+  "files.search": { english: "Searching your files", hinglish: "Files dhoondh raha hoon", hindi: "फ़ाइलें ढूँढ रहा हूँ" },
+  "files.list": { english: "Looking in a folder", hinglish: "Folder dekh raha hoon", hindi: "फ़ोल्डर देख रहा हूँ" },
 };
 
 const OTHER: Words = { english: "Working", hinglish: "Kaam ho raha hai", hindi: "काम हो रहा है" };
@@ -26,6 +28,8 @@ const ABILITIES: Record<string, Words> = {
   "app.open": { english: "open apps", hinglish: "apps kholna", hindi: "ऐप खोलना" },
   "media.control": { english: "control the volume and music", hinglish: "volume aur music control karna", hindi: "वॉल्यूम और म्यूज़िक कंट्रोल करना" },
   "reminder.set": { english: "set timers and reminders", hinglish: "timer aur reminder lagana", hindi: "टाइमर और रिमाइंडर लगाना" },
+  "files.search": { english: "find files in Documents, Downloads and Desktop", hinglish: "Documents, Downloads aur Desktop mein files dhoondhna", hindi: "Documents, Downloads और Desktop में फ़ाइलें ढूँढना" },
+  "files.list": { english: "list folders", hinglish: "folder dikhana", hindi: "फ़ोल्डर दिखाना" },
 };
 
 /** What a capability lets Totum do, or undefined if nobody wrote words for it. */
@@ -60,6 +64,16 @@ const ASKS: Record<string, AskText> = {
     english: { title: "Set reminders?", about: "Shows a Windows notification when one is due." },
     hinglish: { title: "Reminder lagau?", about: "Time hone par Windows notification dikhata hai." },
     hindi: { title: "रिमाइंडर लगाऊँ?", about: "समय होने पर Windows नोटिफिकेशन दिखाता है।" },
+  },
+  "files.search": {
+    english: { title: "Search your files?", about: "Reads file names in Documents, Downloads and Desktop, not what's inside." },
+    hinglish: { title: "Files dhoondhu?", about: "Documents, Downloads aur Desktop mein sirf file ke naam dekhta hai." },
+    hindi: { title: "फ़ाइलें ढूँढूँ?", about: "Documents, Downloads और Desktop में सिर्फ़ फ़ाइलों के नाम देखता है।" },
+  },
+  "files.list": {
+    english: { title: "Look in this folder?", about: "Reads the file names in it and below, not what's inside." },
+    hinglish: { title: "Ye folder dekhu?", about: "Isme file ke naam dekhta hai, andar kya hai nahi." },
+    hindi: { title: "यह फ़ोल्डर देखूँ?", about: "इसमें फ़ाइलों के नाम देखता है, अंदर क्या है नहीं।" },
   },
 };
 

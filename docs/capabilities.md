@@ -26,14 +26,21 @@ bundles (checked by `production-build.test.ts`).
 | `app.open` (installed apps by name) | 1/2 | app `<target>` | scope = shortcut path or packaged id; tier 2 for installers, shells, regedit, admin (ADR 0009); no undo | done |
 | `reminder.set` (timer, minutes from now) | 1 | app `totum-reminders` | SQLite; main shows a notification; undo = cancel | done |
 
+## Milestone 5 (files and context, `docs/plans/m5.md`)
+
+Files are only ever inside Documents, Downloads and Desktop, named like `Downloads\a.pdf`.
+
+| Capability | Tier | Scope | Notes | Status |
+| --- | --- | --- | --- | --- |
+| `files.search` (name, type, age) | 0 | app `totum-user-files` | names only; 20 results by default; untrusted | done |
+| `files.list` (one folder) | 0 | folder | links never followed; untrusted | done |
+
 ## Stage 1: must have
 
 | Capability | Tier | Milestone | Status |
 | --- | --- | --- | --- |
 | `context.active` (app, window title, selection, focused file) | 0 | 4 | planned |
 | `screen.capture` (active window) | 0 | 4 | planned |
-| `files.list` | 0 | 4 | planned |
-| `files.search` (name, type, modified date) | 0 | 4 | planned |
 | `files.read` | 0 | 4 | planned |
 | `clipboard.read` | 0 | 4 | planned |
 | `clipboard.write` | 1 | 4 | planned |

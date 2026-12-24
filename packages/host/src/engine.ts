@@ -167,7 +167,7 @@ export class PermissionEngine {
       return fail(
         "invalid_input",
         `Totum can't tell exactly what ${capability.id} would touch with this input.`,
-        "Use a full path such as C:\\Users\\you\\Documents, without device prefixes, streams or trailing dots.",
+        "Use a full path, or the form the capability's description shows, naming something that exists, without streams or trailing dots.",
       );
     }
     if (action.length > MAX_ACTION_LENGTH) {

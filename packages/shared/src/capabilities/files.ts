@@ -1,0 +1,72 @@
+import { z } from "zod";
+import type { CapabilitySpec } from "../capability.js";
+
+/** The only folders the files capabilities see. */
+export const USER_FOLDERS = ["Documents", "Downloads", "Desktop"] as const;
+
+/** `Downloads\report.pdf`: one of USER_FOLDERS, then the path inside it. */
+const UserPath = z.string().trim().min(1).max(400);
+
+const FileInfo = z.object({
+  path: z.string().max(500),
+  bytes: z.number().nonnegative(),
+  /** Local date, YYYY-MM-DD. */
+  modified: z.string().max(10),
+});
+
+export const FilesSearchInput = z
+  .object({
+    /** Part of the file name; leave out to match every name. */
+    name: z.string().trim().max(100).optional(),
+    /** e.g. "pdf" or ".docx". */
+    extension: z.string().trim().max(12).optional(),
+    /** Changed within this many days: today 1, this week 7. */
+    modifiedWithinDays: z.number().int().min(1).max(3650).optional(),
+    folder: z.enum(USER_FOLDERS).optional(),
+    limit: z.number().int().min(1).max(50).optional(),
+  })
+  .strict();
+export type FilesSearchInput = z.infer<typeof FilesSearchInput>;
+
+export const FilesSearchOutput = z
+  .object({
+    /** Newest first. */
+    files: z.array(FileInfo.strict()).max(50),
+    /** More matched than are listed, or the folders were too big to read fully. */
+    more: z.boolean(),
+  })
+  .strict();
+export type FilesSearchOutput = z.infer<typeof FilesSearchOutput>;
+
+export const filesSearchSpec: CapabilitySpec<FilesSearchInput, FilesSearchOutput> = {
+  id: "files.search",
+  tier: 0,
+  description:
+    "Finds files by name, extension and age in Documents, Downloads and Desktop, newest first. Downloaded files are dated when they arrived. " +
+    'Returns paths for files_read and files_open. Example: {"extension":"pdf","folder":"Downloads","modifiedWithinDays":7}',
+  input: FilesSearchInput,
+  output: FilesSearchOutput,
+};
+
+export const FilesListInput = z.object({ folder: UserPath }).strict();
+export type FilesListInput = z.infer<typeof FilesListInput>;
+
+export const FilesListOutput = z
+  .object({
+    entries: z
+      .array(z.object({ name: z.string().max(300), type: z.enum(["file", "folder"]), bytes: z.number().nonnegative(), modified: z.string().max(10) }).strict())
+      .max(50),
+    more: z.boolean(),
+  })
+  .strict();
+export type FilesListOutput = z.infer<typeof FilesListOutput>;
+
+export const filesListSpec: CapabilitySpec<FilesListInput, FilesListOutput> = {
+  id: "files.list",
+  tier: 0,
+  description:
+    "Lists one folder inside Documents, Downloads or Desktop, newest first. " +
+    'Use to see what is in a folder. Example: {"folder":"Documents\\\\Work"}',
+  input: FilesListInput,
+  output: FilesListOutput,
+};
