@@ -70,3 +70,29 @@ export const filesListSpec: CapabilitySpec<FilesListInput, FilesListOutput> = {
   input: FilesListInput,
   output: FilesListOutput,
 };
+
+/** Most of a file's text that one read returns. */
+export const MAX_READ_CHARS = 8_000;
+
+export const FilesReadInput = z.object({ path: UserPath }).strict();
+export type FilesReadInput = z.infer<typeof FilesReadInput>;
+
+export const FilesReadOutput = z
+  .object({
+    path: z.string().max(500),
+    text: z.string().max(MAX_READ_CHARS),
+    /** Only the start of the file is in `text`. */
+    truncated: z.boolean(),
+  })
+  .strict();
+export type FilesReadOutput = z.infer<typeof FilesReadOutput>;
+
+export const filesReadSpec: CapabilitySpec<FilesReadInput, FilesReadOutput> = {
+  id: "files.read",
+  tier: 0,
+  description:
+    "Reads the text of a .txt, .md, .csv or .json file in Documents, Downloads or Desktop. " +
+    'Use the path files_search gave. Example: {"path":"Downloads\\\\notes.txt"}',
+  input: FilesReadInput,
+  output: FilesReadOutput,
+};

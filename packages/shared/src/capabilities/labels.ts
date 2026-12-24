@@ -14,6 +14,7 @@ const LABELS: Record<string, Words> = {
   "reminder.set": { english: "Setting a reminder", hinglish: "Reminder lag raha hai", hindi: "रिमाइंडर लग रहा है" },
   "files.search": { english: "Searching your files", hinglish: "Files dhoondh raha hoon", hindi: "फ़ाइलें ढूँढ रहा हूँ" },
   "files.list": { english: "Looking in a folder", hinglish: "Folder dekh raha hoon", hindi: "फ़ोल्डर देख रहा हूँ" },
+  "files.read": { english: "Reading a file", hinglish: "File padh raha hoon", hindi: "फ़ाइल पढ़ रहा हूँ" },
 };
 
 const OTHER: Words = { english: "Working", hinglish: "Kaam ho raha hai", hindi: "काम हो रहा है" };
@@ -30,6 +31,7 @@ const ABILITIES: Record<string, Words> = {
   "reminder.set": { english: "set timers and reminders", hinglish: "timer aur reminder lagana", hindi: "टाइमर और रिमाइंडर लगाना" },
   "files.search": { english: "find files in Documents, Downloads and Desktop", hinglish: "Documents, Downloads aur Desktop mein files dhoondhna", hindi: "Documents, Downloads और Desktop में फ़ाइलें ढूँढना" },
   "files.list": { english: "list folders", hinglish: "folder dikhana", hindi: "फ़ोल्डर दिखाना" },
+  "files.read": { english: "read text files", hinglish: "text files padhna", hindi: "टेक्स्ट फ़ाइलें पढ़ना" },
 };
 
 /** What a capability lets Totum do, or undefined if nobody wrote words for it. */
@@ -74,6 +76,11 @@ const ASKS: Record<string, AskText> = {
     english: { title: "Look in this folder?", about: "Reads the file names in it and below, not what's inside." },
     hinglish: { title: "Ye folder dekhu?", about: "Isme file ke naam dekhta hai, andar kya hai nahi." },
     hindi: { title: "यह फ़ोल्डर देखूँ?", about: "इसमें फ़ाइलों के नाम देखता है, अंदर क्या है नहीं।" },
+  },
+  "files.read": {
+    english: { title: "Read files here?", about: "Sends the text of files in this folder and below to the model." },
+    hinglish: { title: "Yahan ki files padhu?", about: "Is folder ki files ka text model ko bhejta hai." },
+    hindi: { title: "यहाँ की फ़ाइलें पढ़ूँ?", about: "इस फ़ोल्डर की फ़ाइलों का टेक्स्ट मॉडल को भेजता है।" },
   },
 };
 

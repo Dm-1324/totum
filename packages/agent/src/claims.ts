@@ -57,7 +57,7 @@ const media =
   (...actions: string[]) =>
   (s: Step) =>
     s.capability === "media.control" && actions.includes(String(s.input["action"]));
-const KNOWN = new Set(["app.open", "reminder.set", "media.control", "system.status", "files.search", "files.list"]);
+const KNOWN = new Set(["app.open", "reminder.set", "media.control", "system.status", "files.search", "files.list", "files.read"]);
 const isUnknown = (s: Step) => !KNOWN.has(s.capability);
 const either =
   (...tests: Array<(s: Step) => boolean>) =>

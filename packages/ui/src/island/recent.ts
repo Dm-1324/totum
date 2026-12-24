@@ -55,6 +55,8 @@ function ran(entry: AuditEntry): string {
       return "Searched your files";
     case "files.list":
       return "Looked in a folder";
+    case "files.read":
+      return "Read a file";
     default:
       return `Ran ${entry.capability}`;
   }

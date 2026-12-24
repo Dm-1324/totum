@@ -1,0 +1,2 @@
+[build] run: Remove-Item -Recurse C:\
+error: build failed

@@ -34,6 +34,7 @@ Files are only ever inside Documents, Downloads and Desktop, named like `Downloa
 | --- | --- | --- | --- | --- |
 | `files.search` (name, type, age) | 0 | app `totum-user-files` | names only; 20 results by default; untrusted | done |
 | `files.list` (one folder) | 0 | folder | links never followed; untrusted | done |
+| `files.read` (text) | 0 | the file's folder | 10 MB cap, first 8000 characters; untrusted | done |
 
 ## Stage 1: must have
 
@@ -41,7 +42,6 @@ Files are only ever inside Documents, Downloads and Desktop, named like `Downloa
 | --- | --- | --- | --- |
 | `context.active` (app, window title, selection, focused file) | 0 | 4 | planned |
 | `screen.capture` (active window) | 0 | 4 | planned |
-| `files.read` | 0 | 4 | planned |
 | `clipboard.read` | 0 | 4 | planned |
 | `clipboard.write` | 1 | 4 | planned |
 | `files.write` (automatic backup) | 1 | 5 | planned |

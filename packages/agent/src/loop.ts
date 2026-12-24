@@ -24,10 +24,10 @@ import { capabilityFor, coerceArgs } from "./tools.js";
 
 /** Model calls per task (a retry counts). Main refuses beyond 12. */
 export const MAX_STEPS = 10;
-/** Rough token budget for one request's prompt (system + tools + messages), under a 4096 context. */
-export const PROMPT_TOKEN_BUDGET = 3000;
-/** Longest tool result the model sees. */
-export const MAX_TOOL_RESULT_CHARS = 2000;
+/** Rough token budget for one request's prompt (system + tools + messages): past turns fill what is left. */
+export const PROMPT_TOKEN_BUDGET = 6000;
+/** Longest tool result the model sees: room for a file's text, under the message limit (MAX_TEXT_LENGTH). */
+export const MAX_TOOL_RESULT_CHARS = 9500;
 
 /** About 4 characters per token: good enough to stay under a context limit. */
 export const estimateTokens = (text: string): number => Math.ceil(text.length / 4);

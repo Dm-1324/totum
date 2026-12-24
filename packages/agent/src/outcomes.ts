@@ -48,6 +48,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
           return { did: "Searched your files", didnt: "Didn't search your files" };
         case "files.list":
           return { did: "Looked in the folder", didnt: "Didn't look in the folder" };
+        case "files.read":
+          return { did: "Read the file", didnt: "Didn't read the file" };
         default:
           return { did: `Ran ${step.capability}`, didnt: `Didn't run ${step.capability}` };
       }
@@ -67,6 +69,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       key_failed: "Windows didn't accept it",
       stopped: "the task was stopped",
       host_unavailable: "Totum's host didn't answer",
+      file_not_found: "it isn't there",
+      file_too_big: "it's over 10 MB",
+      unsupported_type: "Totum can't read that kind of file",
+      read_failed: "Windows couldn't read it",
       folder_not_found: "there's no such folder",
       invalid_input: "it isn't something in Documents, Downloads or Desktop",
     },
@@ -93,6 +99,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
           return { did: "Files dhoondhi", didnt: "Files nahi dhoondhi" };
         case "files.list":
           return { did: "Folder dekha", didnt: "Folder nahi dekha" };
+        case "files.read":
+          return { did: "File padhi", didnt: "File nahi padhi" };
         default:
           return { did: `${step.capability} chalaya`, didnt: `${step.capability} nahi chalaya` };
       }
@@ -112,6 +120,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       key_failed: "Windows ne ise nahi maana",
       stopped: "task rok diya gaya",
       host_unavailable: "Totum ke host ne jawab nahi diya",
+      file_not_found: "ye file nahi mili",
+      file_too_big: "ye 10 MB se badi hai",
+      unsupported_type: "Totum is tarah ki file nahi padh sakta",
+      read_failed: "Windows ise padh nahi paya",
       folder_not_found: "aisa koi folder nahi hai",
       invalid_input: "ye Documents, Downloads ya Desktop mein nahi mila",
     },
@@ -138,6 +150,8 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
           return { did: "फ़ाइलें ढूँढीं", didnt: "फ़ाइलें नहीं ढूँढीं" };
         case "files.list":
           return { did: "फ़ोल्डर देखा", didnt: "फ़ोल्डर नहीं देखा" };
+        case "files.read":
+          return { did: "फ़ाइल पढ़ी", didnt: "फ़ाइल नहीं पढ़ी" };
         default:
           return { did: `${step.capability} चलाया`, didnt: `${step.capability} नहीं चलाया` };
       }
@@ -157,6 +171,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       key_failed: "Windows ने इसे नहीं माना",
       stopped: "टास्क रोक दिया गया",
       host_unavailable: "Totum के होस्ट ने जवाब नहीं दिया",
+      file_not_found: "यह फ़ाइल नहीं मिली",
+      file_too_big: "यह 10 MB से बड़ी है",
+      unsupported_type: "Totum इस तरह की फ़ाइल नहीं पढ़ सकता",
+      read_failed: "Windows इसे पढ़ नहीं पाया",
       folder_not_found: "ऐसा कोई फ़ोल्डर नहीं है",
       invalid_input: "यह Documents, Downloads या Desktop में नहीं मिला",
     },

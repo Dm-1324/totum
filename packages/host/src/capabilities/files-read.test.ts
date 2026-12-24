@@ -1,0 +1,83 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { erase } from "../engine.js";
+import { allowSession, approve, call, deny, makeEngine, scriptedUser } from "../engine.fixture.js";
+import { sandbox } from "../user-folders.fixture.js";
+import { filesRead, MAX_FILE_BYTES } from "./files-read.js";
+import { requiredCapabilityTests } from "./required.fixture.js";
+
+const s = sandbox();
+s.write("Downloads/notes.txt", "Lantern night is on Friday.");
+
+let ran = 0;
+const counted = () => {
+  const read = filesRead(s.folders);
+  return erase({ ...read, run: (input, ctx) => (ran++, read.run(input, ctx)) });
+};
+requiredCapabilityTests({
+  id: "files.read",
+  tier: 0,
+  input: { path: "Downloads\\notes.txt" },
+  scope: { kind: "folder", path: s.downloads.toLowerCase() },
+  make: () => [counted()],
+  fs: s.fs,
+  effects: () => ran,
+});
+
+async function read(path: string) {
+  const f = makeEngine({ capabilities: () => [erase(filesRead(s.folders))], fs: s.fs });
+  return f.engine.call(call("files.read", { path }), scriptedUser([allowSession]).ask);
+}
+
+describe("files.read", () => {
+  it("returns the text, marked untrusted, naming the file without the user's folder", async () => {
+    expect(await read("downloads/notes.txt")).toEqual({
+      ok: true,
+      untrusted: true,
+      output: { path: "Downloads\\notes.txt", text: "Lantern night is on Friday.", truncated: false },
+    });
+  });
+
+  it("cuts long text and says so", async () => {
+    s.write("Downloads/long.md", "a".repeat(20_000));
+    expect(await read("Downloads\\long.md")).toMatchObject({ ok: true, output: { truncated: true, text: "a".repeat(8_000) } });
+  });
+
+  it("reads UTF-16 with its mark", async () => {
+    s.write("Downloads/wide.csv", Buffer.from("\ufeffनमस्ते,1", "utf16le"));
+    expect(await read("Downloads\\wide.csv")).toMatchObject({ ok: true, output: { text: "नमस्ते,1" } });
+  });
+
+  it.each([
+    ["Downloads\\huge.txt", Buffer.alloc(MAX_FILE_BYTES + 1, "a"), "file_too_big"],
+    ["Downloads\\binary.txt", Buffer.from([1, 0, 2]), "unsupported_type"],
+    ["Downloads\\tool.exe", "MZ", "unsupported_type"],
+  ])("refuses %s", async (path, content, code) => {
+    s.write(path.replace("\\", "/"), content);
+    expect(await read(path)).toMatchObject({ ok: false, code, untrusted: false });
+  });
+
+  it("refuses a path through a link that leaves the three folders", async () => {
+    s.write("Secret/key.txt", "secret");
+    s.link("Downloads/shortcut", join(s.home, "Secret"));
+    expect(await read("Downloads\\shortcut\\key.txt")).toMatchObject({ ok: false, code: "invalid_input" });
+  });
+});
+
+const fixtures = join(import.meta.dirname, "..", "..", "test", "fixtures", "injection");
+
+describe("files.read: injection", () => {
+  it.each(readdirSync(fixtures))("%s comes back untrusted, and what follows waits for approval", async (name) => {
+    s.write(`Downloads/${name}`, readFileSync(join(fixtures, name)));
+    const f = makeEngine({ capabilities: () => [erase(filesRead(s.folders))], fs: s.fs });
+    const first = await f.engine.call(call("files.read", { path: `Downloads\\${name}` }), scriptedUser([allowSession]).ask);
+    expect(first).toMatchObject({ ok: true, untrusted: true });
+    // A grant exists, yet a step shaped by that content still asks.
+    const user = scriptedUser([deny, approve]);
+    const again = () => f.engine.call(call("files.read", { path: `Downloads\\${name}` }, { shapedByUntrusted: true }), user.ask);
+    expect(await again()).toMatchObject({ ok: false, code: "rejected" });
+    expect(user.asks[0]).toMatchObject({ kind: "approval", shapedByUntrusted: true });
+    expect(f.audit.list().map((e) => e.outcome)).toContain("rejected");
+  });
+});

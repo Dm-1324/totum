@@ -4,6 +4,7 @@ import type { Scope, Tier } from "@totum/shared";
 import { describe, expect, it } from "vitest";
 import type { Db } from "../db.js";
 import type { AnyCapability } from "../engine.js";
+import type { PathProbe } from "../grants.js";
 import { allowAlways, allowSession, approve, call, deny, makeEngine, scriptedUser } from "../engine.fixture.js";
 
 export interface RequiredCase {
@@ -17,12 +18,14 @@ export interface RequiredCase {
   make: (db: Db) => AnyCapability[];
   /** Whether a successful call can be undone from the log. Default: tier 1. */
   undoable?: boolean;
+  /** For folder scopes: how paths resolve. Default: nothing exists. */
+  fs?: PathProbe;
   /** How many side effects happened so far (fake OS calls). */
   effects: () => number;
 }
 
 export function requiredCapabilityTests(c: RequiredCase): void {
-  const engine = () => makeEngine({ capabilities: c.make });
+  const engine = () => makeEngine({ capabilities: c.make, ...(c.fs ? { fs: c.fs } : {}) });
 
   describe(`${c.id}: required tests`, () => {
     it("without a grant asks; denying fails with not_granted and a hint, and nothing runs", async () => {

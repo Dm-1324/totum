@@ -3,6 +3,7 @@
 // production bundles never contain them (production-build.test.ts).
 import { AppIndex, type AppSource, appOpen, windowsAppSource } from "./capabilities/app-open.js";
 import { filesList, filesSearch } from "./capabilities/files-find.js";
+import { filesRead } from "./capabilities/files-read.js";
 import { type KeySender, mediaControl, powerShellKeySender } from "./capabilities/media-control.js";
 import { type Reminders, reminderSet } from "./capabilities/reminder-set.js";
 import { nodeSystemProbe, type SystemProbe, systemStatus } from "./capabilities/system-status.js";
@@ -39,5 +40,6 @@ export function productionCapabilities(_db: Db, os: HostOs, reminders: Reminders
     erase(reminderSet(reminders)),
     erase(filesSearch(os.folders)),
     erase(filesList(os.folders)),
+    erase(filesRead(os.folders)),
   ];
 }
