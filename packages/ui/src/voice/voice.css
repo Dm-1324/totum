@@ -1,0 +1,130 @@
+/* Totum voice island and voice settings styles.
+ * Design source: docs/design/voice/Voice.dc.html and VoiceSettings.dc.html.
+ * Rule: teal (#7CF2D5) on the island only when the mic is open.
+ */
+
+/* Voice island */
+.totum-voice-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--totum-font-sans);
+  color: var(--totum-text-primary);
+}
+
+.totum-voice-pill {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  max-width: min(92vw, 560px);
+}
+
+.totum-voice-pill.totum-pill-ring-teal {
+  box-shadow:
+    0 0 0 1px rgba(124, 242, 213, 0.35),
+    0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.totum-voice-pill.totum-pill-ring-teal-soft {
+  box-shadow:
+    0 0 0 1px rgba(124, 242, 213, 0.2),
+    0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.totum-voice-pill-muted .totum-pill-row-custom {
+  padding: 0 18px 0 14px;
+  gap: 10px;
+}
+
+.totum-voice-bars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  flex: none;
+}
+
+.totum-voice-bar {
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  transform-origin: center;
+}
+
+.totum-voice-bar-teal {
+  background: var(--totum-teal);
+}
+
+.totum-voice-bar-white {
+  background: var(--totum-text-primary);
+}
+
+.totum-voice-text {
+  font-size: 15px;
+  color: var(--totum-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 380px;
+}
+
+.totum-voice-text-soft {
+  color: var(--totum-text-secondary);
+}
+
+.totum-voice-cursor {
+  color: var(--totum-teal);
+}
+
+.totum-voice-countdown {
+  width: 90px;
+  height: 4px;
+  border-radius: 2px;
+  background: #23252b;
+  overflow: hidden;
+  flex: none;
+}
+
+.totum-voice-countdown-fill {
+  height: 4px;
+  background: var(--totum-teal);
+  transition: width 150ms linear;
+}
+
+.totum-voice-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--totum-island-bg);
+  background: var(--totum-teal);
+  border-radius: 999px;
+  padding: 3px 9px;
+  flex: none;
+}
+
+.totum-voice-hint {
+  font-size: 13px;
+  color: var(--totum-text-muted);
+  text-align: center;
+}
+
+.totum-voice-hint-chip {
+  font-size: 13px;
+  color: var(--totum-text-secondary);
+  background: rgba(11, 11, 15, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 6px 12px;
+}
+
+.totum-voice-hint-key {
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .totum-voice-countdown-fill {
+    transition: none;
+  }
+}
+
+[data-reduced-motion="true"] .totum-voice-countdown-fill {
+  transition: none;
+}
