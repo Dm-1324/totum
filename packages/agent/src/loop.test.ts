@@ -146,7 +146,7 @@ describe("Conversation: malformed and duplicate tool calls", () => {
 
   it("tells the user after a second bad reply and runs nothing", async () => {
     const { conversation, made } = setup([calls(call("nope")), calls(call("nope"))]);
-    expect(await conversation.run("kuch karo")).toMatch(/couldn't work out the right steps/);
+    expect(await conversation.run("do something")).toMatch(/couldn't work out the right steps/);
     expect(made).toEqual([]);
   });
 
@@ -284,6 +284,45 @@ describe("Conversation: untrusted results", () => {
   });
 });
 
+describe("Conversation: the user's language, per turn", () => {
+  const hinglish = "Reply in: Hinglish (Hindi in Latin letters, never Devanagari)";
+  const hindi = "Reply in: Hindi (Devanagari script)";
+
+  it("tells the model the language of the latest message, both ways, and 'ok' keeps it", async () => {
+    const messages = ["Open Notepad", "notepad khol do", "ok", "Open Notepad", "thanks", "नोटपैड खोलो", "Thanks!", "battery kitna hai"];
+    const { conversation, requests } = setup(messages.map(() => text("Hmm.")));
+    for (const message of messages) await conversation.run(message);
+    const told = ["Reply in: English", hinglish, hinglish, "Reply in: English", "Reply in: English", hindi, hindi, hinglish];
+    expect(requests.map((r) => r.messages.at(-1)!.content.split("\n").at(-1))).toEqual(told);
+    expect(requests.map((r) => r.messages[0]!.content.split("\n").at(-1))).toEqual(told);
+    // Past turns keep only the user's own words.
+    expect(requests.at(-1)!.messages[1]!.content).toBe("Open Notepad");
+  });
+
+  it("writes Totum's own lines in it too", async () => {
+    const refused: CapabilityResult = { ok: false, code: "rejected", message: "No.", untrusted: false };
+    const { conversation } = setup(
+      [calls(call("app_open", { name: "notepad" })), text("Theek hai."), text("कैमरा खुल गया।"), text("कैमरा खुल गया।"), text("")],
+      { "app.open": refused },
+    );
+    expect(await conversation.run("notepad khol do")).toBe("Theek hai.\n\nNahi hua: app.open (rejected).");
+    expect(await conversation.run("कैमरा खोलो")).toBe("नहीं हुआ: ऐप खोलना (कोई स्टेप नहीं चला).");
+    expect(await conversation.run("camera kholo")).toBe("Model ne jawab nahi diya, aur kuch nahi hua. Phir se try karo.");
+  });
+
+  it("sends the language with each call, for the island's step line", async () => {
+    const languages: string[] = [];
+    const conversation = new Conversation({
+      tools,
+      model: { complete: async () => (languages.length % 2 === 0 ? calls(call("system_status")) : (languages.push("reply"), text("80%"))) },
+      capabilities: { request: async (_call, language) => (languages.push(language), ok(null)) },
+    });
+    await conversation.run("battery kitna hai");
+    await conversation.run("How much battery is left?");
+    expect(languages).toEqual(["hinglish", "reply", "english", "reply"]);
+  });
+});
+
 describe("Conversation: context", () => {
   it("keeps past turns as user text and final reply only", async () => {
     const { conversation, requests } = setup([calls(call("system_status")), text("80%."), text("Theek hai.")]);
@@ -292,7 +331,7 @@ describe("Conversation: context", () => {
     expect(requests[2]!.messages.slice(1).map((m) => [m.role, m.content])).toEqual([
       ["user", "battery?"],
       ["assistant", "80%."],
-      ["user", "thanks"],
+      ["user", "thanks\n\nReply in: English"],
     ]);
   });
 

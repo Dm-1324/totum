@@ -98,7 +98,7 @@ export function relayCapabilityRequest(
     });
     return;
   }
-  deps.step?.(capabilityLabel(message.call.capability).doing);
+  deps.step?.(capabilityLabel(message.call.capability, message.language).doing);
   const shapedByUntrusted = message.call.shapedByUntrusted || taint.tainted;
   void host.call({ ...message.call, taskId, shapedByUntrusted }).then((result) => {
     // Mark before the agent can see the content and act on it.

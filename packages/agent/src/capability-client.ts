@@ -6,6 +6,7 @@ import {
   type CapabilityResult,
   describeIssues,
   type Log,
+  type ReplyLanguage,
 } from "@totum/shared";
 
 export interface CapabilityClientOptions {
@@ -33,8 +34,8 @@ export class CapabilityClient {
   }
 
   /** Resolves with host's result, or a local failure if the call never left the agent. Never rejects. */
-  request(call: AgentCall): Promise<CapabilityResult> {
-    const parsed = AgentCapabilityRequest.safeParse({ type: "capability.request", id: this.#newId(), call });
+  request(call: AgentCall, language?: ReplyLanguage): Promise<CapabilityResult> {
+    const parsed = AgentCapabilityRequest.safeParse({ type: "capability.request", id: this.#newId(), call, ...(language ? { language } : {}) });
     if (!parsed.success) {
       const issues = describeIssues(parsed.error);
       this.#o.log("warn", "agent: refused a malformed capability request", { issues });

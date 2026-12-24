@@ -350,3 +350,28 @@ describe("hotkey.status", () => {
     }
   });
 });
+
+describe("the island's step line", () => {
+  it.each([
+    [undefined, "Opening an app"],
+    ["english", "Opening an app"],
+    ["hinglish", "App khul raha hai"],
+    ["hindi", "ऐप खुल रहा है"],
+  ] as const)("is in the task's language (%s), which host never sees", (language, label) => {
+    const steps: string[] = [];
+    const calls: unknown[] = [];
+    const call = { capability: "app.open", input: { name: "notepad" }, shapedByUntrusted: false };
+    relayCapabilityRequest(
+      { type: "capability.request", id: askId, call, ...(language ? { language } : {}) },
+      {
+        agent: { taskId: () => "t1", postResult: () => true },
+        host: { call: async (c) => (calls.push(c), { ok: true, output: null, untrusted: false }), auditRefusal: () => true },
+        taint: new AgentTaint(),
+        log: () => {},
+        step: (text) => steps.push(text),
+      },
+    );
+    expect(steps).toEqual([label]);
+    expect(calls).toEqual([{ ...call, taskId: "t1" }]);
+  });
+});

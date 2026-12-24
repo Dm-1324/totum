@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AuditEntry, CapabilityId, ErrorCode, Grant, Scope } from "../capability.js";
 import { AgentCall, CapabilityCall, PermissionAsk, PermissionDecision } from "../permission.js";
+import { REPLY_LANGUAGES } from "../capabilities/labels.js";
 import { MessageId, MessageText } from "./common.js";
 
 // Capability calls travel agent -> main -> host and back (relayed by main,
@@ -17,8 +18,9 @@ export const CapabilityResult = z.discriminatedUnion("ok", [
 export type CapabilityResult = z.infer<typeof CapabilityResult>;
 
 // Route: agent -> main. The agent's only way to ask for anything on the machine.
+// `language` only picks which fixed words the island shows; host never gets it.
 export const AgentCapabilityRequest = z
-  .object({ type: z.literal("capability.request"), id: MessageId, call: AgentCall })
+  .object({ type: z.literal("capability.request"), id: MessageId, call: AgentCall, language: z.enum(REPLY_LANGUAGES).optional() })
   .strict();
 export type AgentCapabilityRequest = z.infer<typeof AgentCapabilityRequest>;
 

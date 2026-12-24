@@ -1,9 +1,22 @@
 // The agent loop: user message -> model -> capability calls -> model -> reply.
 // The agent decides; host acts. Every effect is a capability request, every
 // result goes back to the model as data.
-import type { AgentCall, CapabilityResult, ModelMessage, ModelRequest, ModelResult, ModelToolCall, ModelToolDef } from "@totum/shared";
+import {
+  type AgentCall,
+  type CapabilityResult,
+  MAX_TEXT_LENGTH,
+  type ModelMessage,
+  type ModelRequest,
+  type ModelResult,
+  type ModelToolCall,
+  type ModelToolDef,
+  NOT_DONE,
+  type ReplyLanguage,
+} from "@totum/shared";
 import { checkClaims, type ClaimKind, type Step } from "./claims.js";
-import { systemPrompt } from "./prompt.js";
+import { detectLanguage } from "./language.js";
+import { modelProblem, PHRASES } from "./phrases.js";
+import { replyIn, systemPrompt } from "./prompt.js";
 import { capabilityFor, coerceArgs } from "./tools.js";
 
 /** Model calls per task (a retry counts). Main refuses beyond 12. */
@@ -18,7 +31,7 @@ export const estimateTokens = (text: string): number => Math.ceil(text.length / 
 
 export interface LoopDeps {
   model: { complete(request: ModelRequest): Promise<ModelResult> };
-  capabilities: { request(call: AgentCall): Promise<CapabilityResult> };
+  capabilities: { request(call: AgentCall, language: ReplyLanguage): Promise<CapabilityResult> };
   tools: readonly ModelToolDef[];
   now?: () => Date;
 }
@@ -57,6 +70,8 @@ export class Conversation {
   /** Untrusted content reached this conversation: every later call is flagged. Main tracks the same. */
   #tainted = false;
   #failed = false;
+  /** What the latest message is written in; only "ok" and the like leave it as it was. */
+  #language: ReplyLanguage = "english";
 
   constructor(deps: LoopDeps) {
     this.#deps = deps;
@@ -73,7 +88,15 @@ export class Conversation {
 
   /** Runs one task to its reply. Never rejects. */
   async run(userText: string): Promise<string> {
-    const task: ModelMessage[] = [{ role: "user", content: userText }];
+    const language = detectLanguage(userText, this.#language);
+    this.#language = language;
+    const say = PHRASES[language];
+    /** Said again at the end, where earlier turns in another language can't outweigh it. */
+    const ask = (text: string): ModelMessage => {
+      const marked = `${text}\n\n${replyIn(language)}`;
+      return { role: "user", content: marked.length <= MAX_TEXT_LENGTH ? marked : text };
+    };
+    const task: ModelMessage[] = [ask(userText)];
     const done: string[] = [];
     /** Steps that failed, from the real results: shown under the model's words so it can't claim them. */
     const failed: string[] = [];
@@ -87,7 +110,7 @@ export class Conversation {
 
     const finish = (reply: string, undone = true): string => {
       this.#failed = undone;
-      const text = reply.trim() || "Done.";
+      const text = reply.trim() || say.done;
       this.#turns.push({ role: "user", content: userText }, { role: "assistant", content: text, toolCalls: [] });
       return text;
     };
@@ -95,8 +118,8 @@ export class Conversation {
     for (let step = 0; step < MAX_STEPS; step++) {
       const result = await this.#deps.model.complete(this.#request(task));
       if (!result.ok) {
-        if (result.code === "model_call_limit") return finish(summary("I stopped: this took too many steps.", done));
-        return finish(summary(result.message, done));
+        if (result.code === "model_call_limit") return finish(summary(say.tooManySteps, done));
+        return finish(summary(modelProblem(result, language), done));
       }
       const { text, toolCalls } = result.reply;
       if (toolCalls.length === 0) {
@@ -104,33 +127,33 @@ export class Conversation {
         if (claims.unsupported.length > 0 && !corrected && step < MAX_STEPS - 1) {
           // One chance to really do it, or to say so. The false reply is dropped, not kept in the context.
           corrected = true;
-          task.push({ role: "user", content: correction(claims.unsupported) });
+          task.push(ask(correction(claims.unsupported)));
           continue;
         }
         if (claims.unsupported.length > 0) {
           // Still claiming it: the user gets what's left of the reply and the truth.
           const missing = claims.unsupported.filter((kind) => !failed.some((f) => f.startsWith(`${CAPABILITY_OF[kind]} `)));
-          const items = [...failed, ...missing.map((kind) => `${KIND_WORDS[kind]} (no step did it)`)];
-          return finish(`${claims.kept}\n\nNot done: ${items.join(", ")}.`);
+          const items = [...failed, ...missing.map((kind) => `${say.kinds[kind]} (${say.noStep})`)];
+          return finish(`${claims.kept}\n\n${NOT_DONE[language]} ${items.join(", ")}.`);
         }
         // An empty reply with nothing run is not "Done."
-        const reply = text || (done.length > 0 ? summary("Done.", done) : "The model gave no answer, and nothing was done. Try again.");
+        const reply = text || (done.length > 0 ? summary(say.done, done) : say.noAnswer);
         const nothing = !text && done.length === 0;
-        return finish(failed.length === 0 ? reply : `${reply}\n\nNot done: ${failed.join(", ")}.`, failed.length > 0 || nothing);
+        return finish(failed.length === 0 ? reply : `${reply}\n\n${NOT_DONE[language]} ${failed.join(", ")}.`, failed.length > 0 || nothing);
       }
 
       const checked = this.#check(toolCalls, executed);
       if (typeof checked === "string") {
-        if (retried) return finish(summary("I couldn't work out the right steps for that. Try saying it another way.", done));
+        if (retried) return finish(summary(say.confused, done));
         retried = true;
-        task.push({ role: "user", content: `[Totum] Your tool call was not valid: ${checked} Fix it, or answer without tools.` });
+        task.push(ask(`[Totum] Your tool call was not valid: ${checked} Fix it, or answer without tools.`));
         continue;
       }
 
       task.push({ role: "assistant", content: text, toolCalls: checked.map((c) => c.call) });
       for (const { call, capability, input } of checked) {
         executed.add(callKey(call.name, input));
-        const outcome = await this.#deps.capabilities.request({ capability, input, shapedByUntrusted: this.#tainted });
+        const outcome = await this.#deps.capabilities.request({ capability, input, shapedByUntrusted: this.#tainted }, language);
         if (outcome.untrusted === true) this.#tainted = true;
         const message: ToolMessage = { role: "tool", toolCallId: call.id, content: toolResultText(outcome) };
         task.push(message);
@@ -138,11 +161,11 @@ export class Conversation {
         done.push(`${capability}: ${outcome.ok ? "done" : outcome.code}`);
         if (!outcome.ok) failed.push(`${capability} (${outcome.code})`);
         if (!outcome.ok && outcome.code === "approval_reject_limit") {
-          return finish(summary("I stopped this task: too many steps were rejected or left unanswered.", done));
+          return finish(summary(say.rejected, done));
         }
       }
     }
-    return finish(summary(`I stopped after ${MAX_STEPS} steps without finishing.`, done));
+    return finish(summary(say.outOfSteps(MAX_STEPS), done));
   }
 
   /** Every call names a tool we offered, has a JSON object for arguments, and isn't a repeat. */
@@ -174,7 +197,7 @@ export class Conversation {
 
   /** System prompt, tools, as many past turns as fit, then this task. */
   #request(task: readonly ModelMessage[]): ModelRequest {
-    const system: ModelMessage = { role: "system", content: systemPrompt((this.#deps.now ?? (() => new Date()))()) };
+    const system: ModelMessage = { role: "system", content: systemPrompt((this.#deps.now ?? (() => new Date()))(), this.#language) };
     const fixed = estimateTokens(system.content) + estimateTokens(JSON.stringify(this.#deps.tools)) + sizeOf(task);
     const past: ModelMessage[] = [];
     let used = fixed;
@@ -205,14 +228,6 @@ function stable(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
-/** What a claim was about, in fixed words. */
-const KIND_WORDS: Record<ClaimKind, string> = {
-  app: "opening an app",
-  reminder: "setting a reminder",
-  media: "using media controls",
-  other: "something Totum has no tool for",
-  task: "what you asked",
-};
 const CAPABILITY_OF: Record<ClaimKind, string | undefined> = {
   app: "app.open",
   reminder: "reminder.set",
@@ -222,7 +237,7 @@ const CAPABILITY_OF: Record<ClaimKind, string | undefined> = {
 };
 
 const correction = (kinds: readonly ClaimKind[]) =>
-  `[Totum] Your reply claims an action that no successful tool call in this task did: ${kinds.map((k) => KIND_WORDS[k]).join(", ")}. ` +
+  `[Totum] Your reply claims an action that no successful tool call in this task did: ${kinds.map((k) => PHRASES.english.kinds[k]).join(", ")}. ` +
   "If the user asked for it and it hasn't failed, call the tool now. Otherwise answer again and say plainly it wasn't done.";
 
 /** A plain ending that also says which steps ran, so the user isn't left guessing. */

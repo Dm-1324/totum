@@ -1,4 +1,4 @@
-import { type AuditEntry, IslandLook, IslandStep, type PermissionDecision, type TotumApi } from "@totum/shared";
+import { type AuditEntry, IslandLook, IslandStep, NOT_DONE, type PermissionDecision, type TotumApi } from "@totum/shared";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { IslandApproval } from "./island/IslandApproval.js";
 import { IslandOpen, type OpenReply } from "./island/IslandOpen.js";
@@ -12,9 +12,11 @@ export const DONE_MS = 4_000;
 const UNREACHABLE = "Couldn't reach Totum. Try again, or restart Totum if this keeps happening.";
 
 /** The pill's one line: the reply, or for a task that didn't get done, what wasn't. */
-function resultLine({ text, failed }: OpenReply): string {
+function resultLine({ text, failed, error }: OpenReply): string {
   if (!failed) return text;
-  return text.split("\n").filter((line) => line.startsWith("Not done:")).pop() ?? `Not done: ${text}`;
+  // Totum's own errors are in English; a reply says it in the user's language already.
+  if (error) return `${NOT_DONE.english} ${text}`;
+  return text.split("\n").filter((line) => Object.values(NOT_DONE).some((start) => line.startsWith(start))).pop() ?? text;
 }
 
 interface Answering {

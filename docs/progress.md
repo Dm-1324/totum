@@ -38,8 +38,8 @@ The handoff note between Claude Code sessions. Read it first; update it last
 1. MVP day (`docs/plans/mvp-day.md`): Session A done; the manual M2 check passed on
    2026-12-22, all 8 steps (Claude ran it on screen).
 2. Session B: milestone 4 (island) done.
-3. Session E: four bugs from the 2026-12-22 live check (claimed actions, launched apps to the front,
-   questions on the user's monitor, language mirroring).
+3. Session E: the four bugs from the 2026-12-22 live check are fixed (claimed actions, launched apps
+   to the front, questions on the user's monitor, language mirroring); live check in `pnpm dev` pending.
 
 ## Done
 
@@ -66,8 +66,9 @@ The handoff note between Claude Code sessions. Read it first; update it last
   parser for app.open risk (now a list, ADR 0009); volume undo via Core Audio; denied grants
   match the exact scope only (ADR 0005); `test.danger` approval text can understate what runs;
   undo tokens skip redaction; rejected approvals have no same-action memory.
-- Seen with the old local model (llama3.2:3b): replies sometimes switch Hinglish to Devanagari; it once
-  claimed a refused step (now caught by "Not done"). Clock-time reminders ("at 5 pm") rely on
+- Reply language is decided per message in the agent (`language.ts`); the model is told, not checked.
+  Main's own errors (e.g. a timeout) are still English.
+- `claims.ts` is pattern lists: a new capability that acts needs its wordings added there. Clock-time reminders ("at 5 pm") rely on
   the model counting minutes; `reminder.set` takes minutes only (two time fields confused it).
 - `media.control` uses SendKeys with VK codes (verified volume up/down here); no live run of
   play/pause/next through the model yet.

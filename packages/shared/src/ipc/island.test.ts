@@ -24,6 +24,8 @@ describe("island messages", () => {
   it("labels unknown capabilities with fixed words", () => {
     expect(capabilityLabel("app.open").doing).toBe("Opening an app");
     expect(capabilityLabel("constructor").doing).toBe("Working");
+    expect(capabilityLabel("app.open", "hinglish").doing).toBe("App khul raha hai");
+    expect(capabilityLabel("app.open", "hindi").doing).toBe("ऐप खुल रहा है");
   });
 });
 
