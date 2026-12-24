@@ -128,3 +128,314 @@
 [data-reduced-motion="true"] .totum-voice-countdown-fill {
   transition: none;
 }
+
+/* Voice settings page */
+.totum-vs-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.totum-vs-label-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--totum-text-primary);
+}
+
+.totum-vs-label-sub {
+  display: block;
+  font-size: 13px;
+  color: var(--totum-text-muted);
+}
+
+.totum-vs-checkbox {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--totum-teal);
+  flex: none;
+  cursor: pointer;
+}
+
+.totum-vs-phrase-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.totum-vs-phrase-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.totum-vs-input {
+  height: 42px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid #2a2c33;
+  background: var(--totum-island-bg);
+  color: var(--totum-text-primary);
+  padding: 0 12px;
+  font-family: var(--totum-font-sans);
+  font-size: 14px;
+  max-width: 320px;
+}
+
+.totum-vs-input:focus-visible {
+  outline: 2px solid var(--totum-teal);
+  outline-offset: 1px;
+}
+
+.totum-vs-record-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.totum-vs-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.totum-vs-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: #2a2c33;
+}
+
+.totum-vs-dot-filled {
+  background: var(--totum-teal);
+}
+
+.totum-vs-record-btn {
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 21px;
+  border: none;
+  background: var(--totum-teal);
+  color: var(--totum-island-bg);
+  font-family: var(--totum-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.totum-vs-record-btn-done {
+  background: transparent;
+  border: 1px solid #2a2c33;
+  color: var(--totum-text-secondary);
+  font-weight: 500;
+}
+
+.totum-vs-record-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.totum-vs-record-btn:focus-visible,
+.totum-vs-outline-btn:focus-visible,
+.totum-vs-voice-pick:focus-visible,
+.totum-vs-voice-sample:focus-visible,
+.totum-vs-radio:focus-visible {
+  outline: 2px solid var(--totum-teal);
+  outline-offset: 2px;
+}
+
+.totum-vs-clap-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.totum-vs-clap-label {
+  cursor: pointer;
+}
+
+.totum-vs-clap-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.totum-vs-outline-btn {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 19px;
+  border: 1px solid #2a2c33;
+  background: transparent;
+  color: var(--totum-text-secondary);
+  font-family: var(--totum-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.totum-vs-outline-btn:hover {
+  border-color: var(--totum-border-strong);
+  color: var(--totum-text-primary);
+}
+
+.totum-vs-keys-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.totum-vs-keys-title {
+  grid-column: 1 / -1;
+}
+
+.totum-vs-key-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.totum-vs-key-label {
+  font-size: 13px;
+  color: var(--totum-text-muted);
+}
+
+.totum-vs-key-box {
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--totum-panel-bg);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: var(--totum-text-primary);
+}
+
+.totum-vs-voices-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.totum-vs-voice-card {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid #2a2c33;
+  background: var(--totum-island-bg);
+  color: var(--totum-text-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.totum-vs-voice-card-selected {
+  border-color: var(--totum-teal);
+  background: #14201d;
+}
+
+.totum-vs-voice-pick {
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: var(--totum-font-sans);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.totum-vs-voice-name {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--totum-text-primary);
+}
+
+.totum-vs-voice-desc {
+  color: var(--totum-text-muted);
+  font-size: 13px;
+}
+
+.totum-vs-voice-sample {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--totum-teal);
+  font-family: var(--totum-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.totum-vs-voice-sample:hover {
+  color: #b5f8e7;
+}
+
+.totum-vs-sliders-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.totum-vs-slider-label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--totum-text-muted);
+}
+
+.totum-vs-range {
+  accent-color: var(--totum-teal);
+  cursor: pointer;
+}
+
+.totum-vs-lang-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.totum-vs-lang-sub {
+  font-size: 13px;
+  color: var(--totum-text-muted);
+  margin-top: 4px;
+}
+
+.totum-vs-radiogroup {
+  display: flex;
+  gap: 6px;
+  background: var(--totum-island-bg);
+  border: 1px solid #2a2c33;
+  border-radius: 12px;
+  padding: 4px;
+}
+
+.totum-vs-radio {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--totum-text-muted);
+  font-family: var(--totum-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.totum-vs-radio-checked {
+  background: var(--totum-panel-bg);
+  color: var(--totum-text-primary);
+  font-weight: 600;
+}
+
