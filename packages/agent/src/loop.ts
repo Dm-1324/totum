@@ -11,10 +11,12 @@ import {
   type ModelToolCall,
   type ModelToolDef,
   type ReplyLanguage,
+  toToolName,
 } from "@totum/shared";
 import { abilitiesAnswer, asksAbilities } from "./abilities.js";
 import { checkClaims, type ClaimKind, neverAskedFor, REQUESTS, type Step } from "./claims.js";
 import { detectLanguage } from "./language.js";
+import { checkInability } from "./inability.js";
 import { cannotDo, missingIn } from "./missing.js";
 import { modelProblem, PHRASES } from "./phrases.js";
 import { failuresOf, outcomeOf } from "./outcomes.js";
@@ -143,14 +145,23 @@ export class Conversation {
       if (toolCalls.length === 0) {
         // Nothing ran and nothing could: say that, whatever the model made of it.
         if (steps.length === 0 && beyond.only) return finish(cannot());
-        const claims = checkClaims(text, steps, userText);
-        const failures = failuresOf(steps, language);
+        // "I can't read that" about a tool that was offered and never tried.
+        const inability = checkInability(text, steps, this.#deps.tools);
+        const denies = inability.denied.length > 0;
+        const spoken = denies ? inability.kept : text;
+        const claims = checkClaims(spoken, steps, userText);
+        const failures = [
+          failuresOf(steps, language),
+          denies && say.untried(inability.denied.map((id) => say.tools[id] ?? id).join(", ")),
+        ]
+          .filter(Boolean)
+          .join(" ");
         // A question gets an answer, never "not done" for something it didn't ask for.
         const wanted = claims.unsupported.filter((kind) => !neverAskedFor(kind, userText));
-        if (claims.unsupported.length > 0 && !corrected && step < MAX_STEPS - 1) {
+        if ((denies || claims.unsupported.length > 0) && !corrected && step < MAX_STEPS - 1) {
           // One chance to really do it, or to say so. The false reply is dropped, not kept in the context.
           corrected = true;
-          task.push(ask(wanted.length > 0 ? correction(wanted) : UNASKED));
+          task.push(ask(denies ? canDo(inability.denied) : wanted.length > 0 ? correction(wanted) : UNASKED));
           continue;
         }
         if (claims.unsupported.length > 0) {
@@ -172,7 +183,7 @@ export class Conversation {
         // An empty reply with nothing run is not "Done."
         const reply = text || (steps.length > 0 ? summary(say.done) : say.noAnswer);
         const nothing = !text && steps.length === 0;
-        return finish(failures ? withTruth(text, failures) : reply, failures !== "" || nothing);
+        return finish(failures ? withTruth(spoken, failures) : reply, failures !== "" || nothing);
       }
 
       const checked = this.#check(toolCalls, executed);
@@ -269,6 +280,10 @@ const CAPABILITY_OF: Record<ClaimKind, string | undefined> = {
 
 const UNASKED =
   "[Totum] Your reply claims an action that no tool call in this task did, and the user didn't ask for one. Answer the user's question in words. Don't call a tool or claim an action.";
+
+const canDo = (denied: readonly string[]) =>
+  `[Totum] Your reply says Totum can't do something that one of your tools does: ${denied.map(toToolName).join(", ")}. ` +
+  "If the user's request needs it, call the tool now. Otherwise answer again without saying Totum can't.";
 
 const correction = (kinds: readonly ClaimKind[]) =>
   `[Totum] Your reply claims an action that no successful tool call in this task did: ${kinds.map((k) => PHRASES.english.kinds[k]).join(", ")}. ` +

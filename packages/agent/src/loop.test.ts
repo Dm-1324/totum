@@ -230,6 +230,37 @@ describe("Conversation: things Totum has no capability for", () => {
   });
 });
 
+describe("Conversation: saying Totum can't do what a tool does", () => {
+  const files = [...tools, tool("files_search"), tool("files_read")];
+  const run = async (script: ModelResult[]) => {
+    const made: string[] = [];
+    const requests: string[] = [];
+    const conversation = new Conversation({
+      tools: files,
+      model: { complete: async (r) => (requests.push(r.messages.at(-1)!.content), script.shift()!) },
+      capabilities: { request: async (c) => (made.push(c.capability), ok({ text: "Lantern night" }, true)) },
+    });
+    const reply = await conversation.run("find the PDF I downloaded this week and tell me what it's about");
+    return { reply, made, requests, conversation };
+  };
+  const denial = text("I found a.pdf. I can't read its contents directly.");
+  const search = calls(call("files_search", { extension: "pdf" }));
+
+  it("gets one retry, and then really reads the file", async () => {
+    const r = await run([search, denial, calls(call("files_read", { path: "Downloads\\a.pdf" })), text("It's about a lantern night.")]);
+    expect(r.made).toEqual(["files.search", "files.read"]);
+    expect(r.requests[2]).toContain("files_read");
+    expect(r.reply).toBe("It's about a lantern night.");
+    expect(r.conversation.lastFailed).toBe(false);
+  });
+
+  it("never shows the denial if the model repeats it", async () => {
+    const r = await run([search, denial, denial]);
+    expect(r.reply).toBe("I found a.pdf.\n\nI didn't try reading the file. Ask me again.");
+    expect(r.conversation.lastFailed).toBe(true);
+  });
+});
+
 describe("Conversation: malformed and duplicate tool calls", () => {
   it.each([
     ["an unknown tool", call("shell_execute", { command: "del" })],

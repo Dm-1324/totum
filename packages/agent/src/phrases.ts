@@ -15,6 +15,8 @@ interface Phrases {
   noReply: string;
   /** What a claim was about. */
   kinds: Record<ClaimKind, string>;
+  /** What a tool does, by capability, for one the model wrongly said Totum lacks. */
+  tools: Record<string, string>;
 }
 
 export const PHRASES: Record<ReplyLanguage, Phrases> = {
@@ -34,6 +36,16 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
       other: "something Totum has no tool for",
       task: "what you asked",
     },
+    tools: {
+      "files.read": "reading the file",
+      "files.search": "searching your files",
+      "files.list": "looking in the folder",
+      "clipboard.read": "reading your clipboard",
+      "clipboard.write": "copying it",
+      "reminder.set": "setting a reminder",
+      "media.control": "using media controls",
+      "system.status": "checking the computer",
+    },
   },
   hinglish: {
     done: "Ho gaya.",
@@ -51,6 +63,16 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
       other: "aisa kaam jiska Totum ke paas tool nahi hai",
       task: "jo aapne kaha",
     },
+    tools: {
+      "files.read": "file padhna",
+      "files.search": "files dhoondhna",
+      "files.list": "folder dekhna",
+      "clipboard.read": "clipboard padhna",
+      "clipboard.write": "copy karna",
+      "reminder.set": "reminder lagana",
+      "media.control": "media control",
+      "system.status": "computer check karna",
+    },
   },
   hindi: {
     done: "हो गया।",
@@ -67,6 +89,16 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
       media: "मीडिया कंट्रोल",
       other: "ऐसा काम जिसका Totum के पास टूल नहीं है",
       task: "जो आपने कहा",
+    },
+    tools: {
+      "files.read": "फ़ाइल पढ़ना",
+      "files.search": "फ़ाइलें ढूँढना",
+      "files.list": "फ़ोल्डर देखना",
+      "clipboard.read": "क्लिपबोर्ड पढ़ना",
+      "clipboard.write": "कॉपी करना",
+      "reminder.set": "रिमाइंडर लगाना",
+      "media.control": "मीडिया कंट्रोल",
+      "system.status": "कंप्यूटर चेक करना",
     },
   },
 };
