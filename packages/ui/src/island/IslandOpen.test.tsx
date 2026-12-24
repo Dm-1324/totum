@@ -16,7 +16,9 @@ describe("IslandOpen", () => {
     expect(greetingForHour(8)).toBe("Good morning");
     expect(greetingForHour(14)).toBe("Good afternoon");
     expect(greetingForHour(20)).toBe("Good evening");
-    expect(greetingForHour(2)).toBe("Good evening");
+    expect(greetingForHour(23)).toBe("Good evening");
+    expect([0, 2, 4].map(greetingForHour)).toEqual(["Up late?", "Up late?", "Up late?"]);
+    expect(greetingForHour(5)).toBe("Good morning");
   });
 
   it("renders smiling face, greeting, Recent items and Review button", () => {
