@@ -448,3 +448,384 @@
 [data-reduced-motion="true"] .totum-ob-progress-fill {
   transition: none;
 }
+
+/* Memory page */
+.totum-mem-header {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.totum-mem-header-text {
+  flex: 1;
+  min-width: 280px;
+}
+
+.totum-mem-header-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.totum-mem-outline-btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  border: 1px solid #2a2c33;
+  background: transparent;
+  color: var(--totum-text-secondary);
+  font-family: var(--totum-font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.totum-mem-outline-btn:hover {
+  border-color: var(--totum-border-strong);
+  color: var(--totum-text-primary);
+}
+
+.totum-mem-suggest {
+  background: #121a19;
+  border: 1px solid #23413b;
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.totum-mem-suggest-avatar {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 20px;
+  background: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.totum-mem-suggest-body {
+  flex: 1;
+  min-width: 260px;
+}
+
+.totum-mem-suggest-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--totum-teal);
+}
+
+.totum-mem-suggest-text {
+  font-size: 15px;
+  margin-top: 4px;
+  line-height: 1.5;
+  color: var(--totum-text-primary);
+}
+
+.totum-mem-suggest-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.totum-mem-btn-teal {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  border: none;
+  background: var(--totum-teal);
+  color: var(--totum-island-bg);
+  font-family: var(--totum-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.totum-mem-btn-ghost {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  border: none;
+  background: transparent;
+  color: var(--totum-text-muted);
+  font-family: var(--totum-font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.totum-mem-btn-ghost:hover {
+  color: var(--totum-text-primary);
+}
+
+.totum-mem-about-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.totum-mem-redo-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--totum-teal);
+  font-family: var(--totum-font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.totum-mem-redo-btn:hover {
+  color: #b5f8e7;
+}
+
+.totum-mem-about-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.totum-mem-about-tile {
+  background: var(--totum-face-tile-bg);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.totum-mem-about-label {
+  font-size: 12px;
+  color: var(--totum-text-subtle);
+}
+
+.totum-mem-about-value {
+  font-size: 14.5px;
+  margin-top: 2px;
+  color: var(--totum-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.totum-mem-list-card {
+  gap: 6px;
+}
+
+.totum-mem-list-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.totum-mem-list-title {
+  flex: 1;
+}
+
+.totum-mem-search {
+  height: 38px;
+  width: 220px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid #2a2c33;
+  background: var(--totum-island-bg);
+  color: var(--totum-text-primary);
+  padding: 0 12px;
+  font-family: var(--totum-font-sans);
+  font-size: 13.5px;
+}
+
+.totum-mem-search::placeholder {
+  color: var(--totum-text-subtle);
+}
+
+.totum-mem-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  border-top: 1px solid #1f2127;
+  padding-top: 8px;
+}
+
+.totum-mem-row-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.totum-mem-row-text {
+  font-size: 14.5px;
+  color: var(--totum-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.totum-mem-row-meta {
+  font-size: 12.5px;
+  color: var(--totum-text-subtle);
+  margin-top: 2px;
+}
+
+.totum-mem-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.totum-mem-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.totum-mem-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.totum-mem-row-edit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.totum-mem-row-input {
+  flex: 1;
+  min-width: 200px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid #2a2c33;
+  background: var(--totum-island-bg);
+  color: var(--totum-text-primary);
+  padding: 0 10px;
+  font-family: var(--totum-font-sans);
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.totum-mem-empty {
+  border-top: 1px solid #1f2127;
+  padding: 18px 0 8px;
+  font-size: 14px;
+  color: var(--totum-text-subtle);
+}
+
+.totum-mem-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.totum-mem-footer-note {
+  font-size: 12.5px;
+  color: var(--totum-text-subtle);
+  max-width: 560px;
+  line-height: 1.5;
+}
+
+.totum-mem-danger-btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  border: 1px solid #6b2a2a;
+  background: transparent;
+  color: #ff9b9b;
+  font-family: var(--totum-font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.totum-mem-danger-btn:hover {
+  background: rgba(107, 42, 42, 0.2);
+}
+
+.totum-mem-confirm-box {
+  background: #1b1113;
+  border: 1px solid #6b2a2a;
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.totum-mem-confirm-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ff9b9b;
+}
+
+.totum-mem-confirm-desc {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--totum-text-secondary);
+  line-height: 1.5;
+}
+
+.totum-mem-confirm-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.totum-mem-confirm-input {
+  height: 38px;
+  width: 180px;
+  border-radius: 10px;
+  border: 1px solid #6b2a2a;
+  background: var(--totum-island-bg);
+  color: var(--totum-text-primary);
+  padding: 0 12px;
+  font-family: var(--totum-font-sans);
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.totum-mem-danger-solid {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 19px;
+  border: none;
+  background: #d94c4c;
+  color: #ffffff;
+  font-family: var(--totum-font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.totum-mem-danger-solid:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.totum-mem-outline-btn:focus-visible,
+.totum-mem-btn-teal:focus-visible,
+.totum-mem-btn-ghost:focus-visible,
+.totum-mem-redo-btn:focus-visible,
+.totum-mem-search:focus-visible,
+.totum-mem-icon-btn:focus-visible,
+.totum-mem-row-input:focus-visible,
+.totum-mem-danger-btn:focus-visible,
+.totum-mem-confirm-input:focus-visible,
+.totum-mem-danger-solid:focus-visible {
+  outline: 2px solid var(--totum-teal);
+  outline-offset: 2px;
+}
+
