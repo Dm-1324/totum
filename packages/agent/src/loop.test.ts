@@ -107,7 +107,7 @@ describe("Conversation: the three-step task", () => {
 
   it("never passes on a claim no result supports, and says what wasn't done", async () => {
     const { conversation, requests, made } = setup([text("Camera app is now open."), text("Camera app is now open."), text("Hi.")]);
-    expect(await conversation.run("open camera")).toBe("Not done: opening an app (no step did it).");
+    expect(await conversation.run("open camera")).toBe("I didn't try opening an app. Ask me again.");
     expect(made).toEqual([]);
     expect(conversation.lastFailed).toBe(true);
     // Nor does the next turn hear of it.
@@ -186,7 +186,47 @@ describe("Conversation: questions that ask for no action", () => {
 
   it("still says what wasn't done when the question asked for it", async () => {
     const { conversation } = setup([text("Camera khul gaya."), text("Camera khul gaya.")]);
-    expect(await conversation.run("kya tum camera khol sakte ho?")).toBe("Nahi hua: app kholna (koi step nahi chala).");
+    expect(await conversation.run("kya tum camera khol sakte ho?")).toBe("Abhi try nahi kiya: app kholna. Phir se bolo.");
+  });
+});
+
+describe("Conversation: things Totum has no capability for", () => {
+  it.each([
+    ["take a photo of me with the camera", "Camera is now open.", "I can't take photos yet. Should I open Camera?"],
+    ["camera mei meri photo click karo", "Camera khul gaya.", "Photo lena abhi mere bas mein nahi hai. Camera khol doon?"],
+    ["कैमरे से मेरी फोटो खींचो", "कैमरा खुल गया।", "फ़ोटो लेना अभी मेरे बस में नहीं है। Camera खोल दूँ?"],
+    ["send an email to mom", "I've sent the email.", "I can't send emails or messages yet."],
+  ])("says so and offers what fits: %s", async (question, claim, answer) => {
+    const { conversation, requests, made } = setup([text(claim)]);
+    expect(await conversation.run(question)).toBe(answer);
+    expect(conversation.lastFailed).toBe(true);
+    expect([requests.length, made]).toEqual([1, []]);
+  });
+
+  it("opens the app when the user takes the offer", async () => {
+    const { conversation, requests, made } = setup([text("Ho gaya."), calls(call("app_open", { name: "camera" })), text("Camera khul gaya.")]);
+    await conversation.run("camera mei meri photo click karo");
+    expect(await conversation.run("haan")).toBe("Camera khul gaya.");
+    expect(JSON.stringify(requests[1]!.messages)).toContain("Camera khol doon?");
+    expect(made).toHaveLength(1);
+  });
+
+  it("still does the part it can", async () => {
+    const { conversation, made } = setup([text("Notepad is open and I've sent the email."), calls(call("app_open", { name: "notepad" })), text("Notepad is open. I've sent the email.")]);
+    expect(await conversation.run("open notepad and send the email")).toBe("Notepad is open.\n\nI can't send emails or messages yet.");
+    expect(made).toHaveLength(1);
+  });
+
+  it("says it can't for an action it has no words for", async () => {
+    const { conversation } = setup([text("I've booked the table."), text("I've booked the table.")]);
+    expect(await conversation.run("book a table for two")).toBe("I can't do that yet.");
+  });
+
+  it("a bare Done after a refusal adds nothing about trying", async () => {
+    const { conversation } = setup([calls(call("app_open", { name: "camera" })), text("Done."), text("Done.")], {
+      "app.open": { ok: false, code: "not_granted", message: "No.", untrusted: false },
+    });
+    expect(await conversation.run("open camera")).toBe("Didn't open Camera - you said no.");
   });
 });
 
@@ -365,7 +405,7 @@ describe("Conversation: the user's language, per turn", () => {
       { "app.open": refused },
     );
     expect(await conversation.run("notepad khol do")).toBe("Theek hai.\n\nNotepad nahi khola - aapne mana kiya.");
-    expect(await conversation.run("कैमरा खोलो")).toBe("नहीं हुआ: ऐप खोलना (कोई स्टेप नहीं चला).");
+    expect(await conversation.run("कैमरा खोलो")).toBe("अभी कोशिश नहीं की: ऐप खोलना। फिर से कहें।");
     expect(await conversation.run("camera kholo")).toBe("Model ne jawab nahi diya, aur kuch nahi hua. Phir se try karo.");
   });
 

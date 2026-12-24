@@ -137,11 +137,11 @@ const QUESTION_START = /^\s*(?:(?:who|what|when|where|why|how|which|is|are|was|w
 const ACTION_WORD = /\b(?:open|launch|start|khol\w*|khul\w*|chala\w*|laga\w*|set|remind\w*|play|pause|mute|volume|timer|send|delete|close)\b|खोल|खुल|लगा|चला/iu;
 
 /** A question word: at the start in English ("when" can also join two halves), anywhere in Hindi. */
-const ASKS_ENGLISH = /^\W*(?:(?:hi|hey|hello|ok|okay|so|and|but|totum)\W+)*(?:who|what|when|where|why|how|which|is|are|was|were|did|does|do you)\b/iu;
-const ASKS_HINDI = /\b(?:kya|kab|kaun|kaunsa|kahan|kyu|kyun|kyon|kaise|kaisa|kaisi|kitn[aie])\b|क्या|कब|कौन|कहाँ|कहां|क्यों|कैसे|कैसा|कैसी|कितन/iu;
+export const ASKS_ENGLISH = /^\W*(?:(?:hi|hey|hello|ok|okay|so|and|but|totum)\W+)*(?:who|what|when|where|why|how|which|is|are|was|were|did|does|do you)\b/iu;
+export const ASKS_HINDI = /\b(?:kya|kab|kaun|kaunsa|kahan|kyu|kyun|kyon|kaise|kaisa|kaisi|kitn[aie])\b|क्या|कब|कौन|कहाँ|कहां|क्यों|कैसे|कैसा|कैसी|कितन/iu;
 
 /** Words of a request for each kind of action. Generous: a match only means the user may have asked for it. */
-const REQUESTS: Record<Exclude<ClaimKind, "task">, RegExp> = {
+export const REQUESTS: Record<Exclude<ClaimKind, "task">, RegExp> = {
   app: /\b(?:open|launch|start|run|khol|khul|chala|chalu|shuru|laga)\w*|खोल|खुल|ओपन|लॉन्च|चला|चालू|शुरू|लगा/iu,
   reminder: /\b(?:timer|reminder|remind|alarm|yaad|wake|notify|jaga)\w*|टाइमर|टाईमर|रिमाइंडर|अलार्म|याद|जगा/iu,
   media: /\b(?:volume|sound|awaa?z|mute|unmute|pause|play|resume|music|song|gaan|gana|track|video|next|skip|rok|ruk|baja|badha|ghata|loud|quiet|turn)\w*|वॉल्यूम|आवाज|आवाज़|म्यूट|गान|बजा|रोक|बढ़ा|घटा|कम कर/iu,

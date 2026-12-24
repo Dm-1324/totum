@@ -10,12 +10,12 @@ import {
   type ModelResult,
   type ModelToolCall,
   type ModelToolDef,
-  NOT_DONE,
   type ReplyLanguage,
 } from "@totum/shared";
 import { abilitiesAnswer, asksAbilities } from "./abilities.js";
-import { checkClaims, type ClaimKind, neverAskedFor, type Step } from "./claims.js";
+import { checkClaims, type ClaimKind, neverAskedFor, REQUESTS, type Step } from "./claims.js";
 import { detectLanguage } from "./language.js";
+import { cannotDo, missingIn } from "./missing.js";
 import { modelProblem, PHRASES } from "./phrases.js";
 import { failuresOf, outcomeOf } from "./outcomes.js";
 import { replyIn, systemPrompt } from "./prompt.js";
@@ -129,6 +129,10 @@ export class Conversation {
     const abilities = asksAbilities(userText) ? abilitiesAnswer(this.#deps.tools, language) : undefined;
     if (abilities) return finish(abilities, false);
 
+    /** What was asked that Totum has no capability for. */
+    const beyond = missingIn(userText);
+    const cannot = () => cannotDo(beyond.missing, this.#deps.tools, userText, language);
+
     for (let step = 0; step < MAX_STEPS; step++) {
       const result = await this.#deps.model.complete(this.#request(task));
       if (!result.ok) {
@@ -137,6 +141,8 @@ export class Conversation {
       }
       const { text, toolCalls } = result.reply;
       if (toolCalls.length === 0) {
+        // Nothing ran and nothing could: say that, whatever the model made of it.
+        if (steps.length === 0 && beyond.only) return finish(cannot());
         const claims = checkClaims(text, steps, userText);
         const failures = failuresOf(steps, language);
         // A question gets an answer, never "not done" for something it didn't ask for.
@@ -149,9 +155,17 @@ export class Conversation {
         }
         if (claims.unsupported.length > 0) {
           // Still claiming it: the user gets what's left of the reply and the truth.
-          const missing = wanted.filter((kind) => !steps.some((s) => !s.ok && s.capability === CAPABILITY_OF[kind]));
-          const never = missing.map((kind) => `${say.kinds[kind]} (${say.noStep})`).join(", ");
-          const truth = [failures, never && `${NOT_DONE[language]} ${never}.`].filter(Boolean).join(" ");
+          // Never "not done" for a step nobody tried: either Totum can't, or it didn't try.
+          const unable = wanted.includes("other") || (steps.length === 0 && beyond.missing.length > 0);
+          const missing = wanted.filter((kind) => {
+            if (kind === "other") return false;
+            // A bare "Done." after a failed step, or for something Totum can't do, is already answered.
+            if (kind === "task") return failures === "" && !unable;
+            if (steps.some((s) => !s.ok && s.capability === CAPABILITY_OF[kind])) return false;
+            return beyond.missing.length === 0 || REQUESTS[kind].test(userText);
+          });
+          const untried = missing.length > 0 ? say.untried(missing.map((kind) => say.kinds[kind]).join(", ")) : "";
+          const truth = [failures, unable && cannot(), untried].filter(Boolean).join(" ");
           if (!truth) return finish(claims.kept || say.noReply, !claims.kept);
           return finish(withTruth(claims.kept, truth));
         }

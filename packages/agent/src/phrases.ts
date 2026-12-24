@@ -9,7 +9,8 @@ interface Phrases {
   outOfSteps: (steps: number) => string;
   confused: string;
   rejected: string;
-  noStep: string;
+  /** An action the model claimed and Totum could do, but no step tried. */
+  untried: (what: string) => string;
   /** A question whose only answer was an action nobody asked for. */
   noReply: string;
   /** What a claim was about. */
@@ -24,7 +25,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
     outOfSteps: (steps) => `I stopped after ${steps} steps without finishing.`,
     confused: "I couldn't work out the right steps for that. Try saying it another way.",
     rejected: "I stopped this task: too many steps were rejected or left unanswered.",
-    noStep: "no step did it",
+    untried: (what) => `I didn't try ${what}. Ask me again.`,
     noReply: "I don't have a good answer to that. Try asking it another way.",
     kinds: {
       app: "opening an app",
@@ -41,7 +42,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
     outOfSteps: (steps) => `${steps} steps ke baad ruk gaya, kaam poora nahi hua.`,
     confused: "Sahi steps samajh nahi aaye. Dusre tareeke se bolo.",
     rejected: "Task rok diya: bahut saare steps reject hue ya unka jawab nahi mila.",
-    noStep: "koi step nahi chala",
+    untried: (what) => `Abhi try nahi kiya: ${what}. Phir se bolo.`,
     noReply: "Iska sahi jawab nahi de paya. Dusre tareeke se poocho.",
     kinds: {
       app: "app kholna",
@@ -58,7 +59,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
     outOfSteps: (steps) => `${steps} स्टेप के बाद रुक गया, काम पूरा नहीं हुआ।`,
     confused: "सही स्टेप समझ नहीं आए। दूसरे तरीके से कहें।",
     rejected: "टास्क रोक दिया: बहुत सारे स्टेप रिजेक्ट हुए या उनका जवाब नहीं मिला।",
-    noStep: "कोई स्टेप नहीं चला",
+    untried: (what) => `अभी कोशिश नहीं की: ${what}। फिर से कहें।`,
     noReply: "इसका सही जवाब नहीं दे पाया। दूसरे तरीके से पूछें।",
     kinds: {
       app: "ऐप खोलना",
