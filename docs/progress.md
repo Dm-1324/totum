@@ -5,7 +5,9 @@ The handoff note between Claude Code sessions. Read it first; update it last
 
 ## Current state
 
-- Milestones 1-3 closed. **M3 closed 2026-12-20** (plan `docs/plans/m3.md`, ADR 0008):
+- Milestones 1-4 closed. **M4 (island) closed 2026-12-22** (plan `docs/plans/m4.md`, ADR 0010): the live
+  recheck passed all four slice-8 fixes (open view fits, Recent labels, Ctrl+Shift+Space, no happy
+  eyes on refusals). **M3 closed 2026-12-20** (plan `docs/plans/m3.md`, ADR 0008):
   in `pnpm dev` on local Ollama `llama3.2:3b`, "battery kitna hai, notepad khol do, aur 2 minute
   ka timer lagao" ran `system.status`, `app.open`, `reminder.set` in 3 of 3 runs (5-16 s each),
   and every reminder fired. Last full run (2026-12-21): 673 tests green (shared 126, host 249,
@@ -35,7 +37,9 @@ The handoff note between Claude Code sessions. Read it first; update it last
 
 1. MVP day (`docs/plans/mvp-day.md`): Session A done; the manual M2 check passed on
    2026-12-22, all 8 steps (Claude ran it on screen).
-2. Session B: milestone 4 (island), plan `docs/plans/m4.md`, in progress.
+2. Session B: milestone 4 (island) done.
+3. Session E: four bugs from the 2026-12-22 live check (claimed actions, launched apps to the front,
+   questions on the user's monitor, language mirroring).
 
 ## Done
 
@@ -45,6 +49,7 @@ The handoff note between Claude Code sessions. Read it first; update it last
 | 1 Process skeleton | 2026-10-03 | Typed IPC, supervised agent + host, agent in sandboxed renderer (ADRs 0002-0004) |
 | 2 Permission spine | 2026-11-17 | Engine, grants, audit, dialogs, undo; boundary review done (ADRs 0005, 0007) |
 | 3 Agent loop + 4 capabilities | 2026-12-20 | Local model, loop, system.status, media.control, app.open, reminder.set (ADRs 0008, 0009) |
+| 4 Island | 2026-12-22 | Island window and UI, questions, Recent, Stop, hotkey, full-screen hide (ADR 0010) |
 
 ## Open questions
 
