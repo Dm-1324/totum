@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { MAX_ACTION_LENGTH, type UiPermissionAsk } from "@totum/shared";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { approvalAsk, ASK_1, ASK_2, grantAsk } from "../fixtures.js";
 import { IslandApproval, type IslandApprovalProps } from "./IslandApproval.js";
@@ -134,6 +134,75 @@ describe("IslandApproval", () => {
     expect(button("Approve").disabled).toBe(false);
     click(button("Approve"));
     expect(onDecide).toHaveBeenCalledTimes(1);
+  });
+
+  describe("the scroll gate", () => {
+    /** The box's text height and visible height, changeable between measurements. */
+    function heights(scroll: number, client: number) {
+      const size = { scroll, client };
+      vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(() => size.scroll);
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => size.client);
+      return size;
+    }
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(document, "fonts");
+    });
+
+    it.each([0, 1, 3])("text that fits, %i px over, can be allowed at once", (over) => {
+      heights(19 + over, 19);
+      setup(grantAsk());
+      expect(button("Always allow").disabled).toBe(false);
+      expect(screen.queryByText(/Scroll to the end/)).toBeNull();
+    });
+
+    it("text that really overflows waits for its end", () => {
+      heights(200, 140);
+      setup(grantAsk());
+      const box = screen.getByLabelText("What it does");
+      expect(button("Always allow").disabled).toBe(true);
+      box.scrollTop = 40;
+      fireEvent.scroll(box);
+      expect(button("Always allow").disabled).toBe(true);
+      box.scrollTop = 59.4;
+      fireEvent.scroll(box);
+      expect(button("Always allow").disabled).toBe(false);
+    });
+
+    it("opens when a later measurement finds no overflow", () => {
+      const size = heights(38, 19);
+      let resized = () => {};
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            resized = callback;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      setup(grantAsk());
+      expect(button("Always allow").disabled).toBe(true);
+      size.client = 38;
+      act(() => resized());
+      expect(button("Always allow").disabled).toBe(false);
+      expect(screen.queryByText(/lines\./)).toBeNull();
+    });
+
+    it.each([
+      ["closes", 140, 200, true],
+      ["opens", 200, 140, false],
+    ])("%s after fonts load, if the text's height changed", async (_name, before, after, disabled) => {
+      const size = heights(before, 140);
+      let loaded = () => {};
+      Object.defineProperty(document, "fonts", { configurable: true, value: { ready: new Promise<void>((r) => (loaded = r)) } });
+      setup(grantAsk());
+      expect(button("Always allow").disabled).toBe(!disabled);
+      size.scroll = after;
+      await act(async () => loaded());
+      expect(button("Always allow").disabled).toBe(disabled);
+    });
   });
 
   it("asks for a grant with Don't allow focused and one button per offered lifetime", () => {

@@ -265,6 +265,7 @@
 
 .totum-approval-action {
   margin: 0;
+  flex-shrink: 0;
   font-family: var(--totum-font-mono);
   font-size: 13px;
   line-height: 1.45;

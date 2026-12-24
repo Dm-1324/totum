@@ -18,7 +18,11 @@ import "./island.css";
 const UNTRUSTED_NOTE = "This step was suggested by content Totum read, not by you.";
 const HIDDEN_NOTE = "This text has hidden characters, shown as [U+…].";
 const APPROVAL_HINT = "Enter and Esc both reject. Only a click on Approve runs it.";
+/** Rounding and font metrics can leave a few px over; a hidden line is ~19 px. */
+const OVERFLOW_SLACK_PX = 4;
 const GRANT_HINT = "Enter and Esc don't allow. Only a click allows.";
+
+const atEnd = (box: HTMLElement) => box.scrollHeight - box.clientHeight - box.scrollTop < OVERFLOW_SLACK_PX;
 
 export interface IslandApprovalProps {
   /** Main's id for this question. A new id is a new dialog: nothing carries over. */
@@ -101,21 +105,28 @@ function Question({
     const box = boxRef.current;
     if (!box) return;
     const measure = () => {
-      if (box.scrollHeight > box.clientHeight + 1) {
-        setNeedsScroll(true);
-        setReadAll(box.scrollTop + box.clientHeight >= box.scrollHeight - 2);
-      }
+      const overflows = box.scrollHeight - box.clientHeight >= OVERFLOW_SLACK_PX;
+      setNeedsScroll(overflows);
+      setReadAll(!overflows || atEnd(box));
     };
     measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(box);
-    return () => observer.disconnect();
+    // A late font changes the text's height without resizing the box. (jsdom has no document.fonts.)
+    let gone = false;
+    const fonts = (document as Partial<Pick<Document, "fonts">>).fonts;
+    void fonts?.ready.then(() => {
+      if (!gone) measure();
+    });
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    observer?.observe(box);
+    return () => {
+      gone = true;
+      observer?.disconnect();
+    };
   }, []);
 
   function onScroll() {
     const box = boxRef.current;
-    if (box && box.scrollTop + box.clientHeight >= box.scrollHeight - 2) setReadAll(true);
+    if (box && atEnd(box)) setReadAll(true);
   }
 
   useEffect(() => {
