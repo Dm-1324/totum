@@ -1,10 +1,10 @@
 // The three folders the files capabilities may see (main passes their real
 // locations from app.getPath; they may be redirected, e.g. into OneDrive). The
 // model names a file as `Downloads\a.pdf`, so it never learns the user's name.
-import { realpathSync } from "node:fs";
 import { win32 } from "node:path";
 import { USER_FOLDERS } from "@totum/shared";
 import { normalizeFolder } from "./grants.js";
+import { nodeFsProbe } from "./node-fs-probe.js";
 
 export type UserFolderName = (typeof USER_FOLDERS)[number];
 export type UserFolderPaths = Partial<Record<UserFolderName, string | undefined>>;
@@ -20,7 +20,8 @@ const real = (path: string): string | undefined => {
   // A path Windows would read differently from its text (or a UNC share) is never touched.
   if (normalizeFolder(path) === undefined) return undefined;
   try {
-    const resolved = realpathSync.native(path);
+    // Refuses links that leave the computer before following any.
+    const resolved = nodeFsProbe.realpath(path);
     return normalizeFolder(resolved) === undefined ? undefined : resolved;
   } catch {
     return undefined;
