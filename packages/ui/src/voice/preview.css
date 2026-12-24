@@ -1,0 +1,180 @@
+/* Dev-only preview shell for Voice Island, VoiceSettings, Onboarding, and MemoryPage. */
+
+.totum-vb-preview {
+  min-height: 100vh;
+  background: var(--totum-island-bg);
+  color: var(--totum-text-primary);
+  font-family: var(--totum-font-sans);
+  display: flex;
+  flex-direction: column;
+}
+
+.totum-vb-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 20px;
+  background: #14151b;
+  border-bottom: 1px solid #23252d;
+}
+
+.totum-vb-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.totum-vb-tab {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  border: 1px solid #2a2c33;
+  background: transparent;
+  color: var(--totum-text-secondary);
+  font-family: var(--totum-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.totum-vb-tab[aria-selected="true"] {
+  border-color: var(--totum-teal);
+  background: #14201d;
+  color: var(--totum-text-primary);
+  font-weight: 600;
+}
+
+.totum-vb-tab:focus-visible {
+  outline: 2px solid var(--totum-teal);
+  outline-offset: 2px;
+}
+
+.totum-vb-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--totum-text-muted);
+  cursor: pointer;
+}
+
+.totum-vb-toggle input {
+  accent-color: var(--totum-teal);
+}
+
+.totum-vb-event {
+  margin-left: auto;
+  font-family: var(--totum-font-mono);
+  font-size: 12px;
+  color: var(--totum-teal);
+  min-height: 18px;
+}
+
+.totum-vb-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Voice states showcase (matches docs/design/voice/Voice.dc.html) */
+.totum-vb-voice-board {
+  padding: 36px 40px 48px;
+  max-width: 1400px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.totum-vb-voice-head {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.totum-vb-voice-head h1 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.totum-vb-voice-head p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--totum-text-muted);
+}
+
+.totum-vb-voice-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-end;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #111217;
+  border: 1px solid #1f2127;
+}
+
+.totum-vb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--totum-text-muted);
+}
+
+.totum-vb-field input[type="text"] {
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid #2a2c33;
+  background: var(--totum-island-bg);
+  color: var(--totum-text-primary);
+  padding: 0 10px;
+  font-family: var(--totum-font-sans);
+  font-size: 13.5px;
+  width: 220px;
+  box-sizing: border-box;
+}
+
+.totum-vb-field input[type="range"] {
+  accent-color: var(--totum-teal);
+}
+
+.totum-vb-voice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 22px;
+}
+
+.totum-vb-voice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.totum-vb-voice-stage {
+  min-height: 200px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #3b2f63, #1b1832 60%, #2e2140);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 18px 14px;
+  box-sizing: border-box;
+}
+
+.totum-vb-voice-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.totum-vb-voice-desc {
+  font-size: 14px;
+  color: var(--totum-text-muted);
+  line-height: 1.5;
+}
