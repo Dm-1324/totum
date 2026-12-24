@@ -33,11 +33,11 @@ const STATE = String.raw`(?:\b(?:is|are|was|were|been)|'s)\s+(?:(?:now|already|c
 /** "gaya", "diya", "chuka", "raha", "dunga": Hinglish for done, being done, will do. */
 const PAST = String.raw`(?:ho\s+|kar\s+|kr\s+)?(?:ga?y[aie]|gaye|gai|di|diy[aie]|diye|chuk[aie]|rah[aie]|rh[aie]|d(?:u|oo)ng[aie])\b`;
 const D_PAST = String.raw`\s*(?:(?:हो|कर)\s*)?(?:गय[ाेी]|गई|गए|दिय[ाे]|दिए|दी|चुक[ाेी]|रह[ाेी]|दू[ँं]?ग[ाी])`;
-const TIMER = String.raw`\b(?:timer|reminder|alarm)s?\b`;
-const D_TIMER = "(?:टाइमर|टाईमर|रिमाइंडर|अलार्म)";
-const TRACK = String.raw`\b(?:music|song|track|video|playback|media|audio|gaan[ae]|gan[ae])\b`;
-const VOLUME = String.raw`\b(?:volume|sound|awaa?z)\b`;
-const D_VOLUME = "(?:वॉल्यूम|आवाज़|आवाज)";
+export const TIMER = String.raw`\b(?:timer|reminder|alarm)s?\b`;
+export const D_TIMER = "(?:टाइमर|टाईमर|रिमाइंडर|अलार्म)";
+export const TRACK = String.raw`\b(?:music|song|track|video|playback|media|audio|gaan[ae]|gan[ae])\b`;
+export const VOLUME = String.raw`\b(?:volume|sound|awaa?z)\b`;
+export const D_VOLUME = "(?:वॉल्यूम|आवाज़|आवाज)";
 const NOT_AN_APP = String.raw`(?!.*(?:${TIMER}|${TRACK}|${VOLUME}))`;
 
 const re = (source: string) => new RegExp(source, "iu");
@@ -163,13 +163,13 @@ const FILLER = new Set(
     .split(" "),
 );
 
-const words = (text: string): string[] => (text.toLowerCase().match(/[\p{L}\p{M}\p{N}+#']+/gu) ?? []).filter((w) => !FILLER.has(w));
+export const words = (text: string): string[] => (text.toLowerCase().match(/[\p{L}\p{M}\p{N}+#']+/gu) ?? []).filter((w) => !FILLER.has(w));
 /** "calc" and "calculator" name the same thing. */
 const alike = (a: string, b: string) => a === b || (a.length > 2 && b.length > 2 && (a.startsWith(b) || b.startsWith(a)));
-const overlap = (a: readonly string[], b: readonly string[]) => a.some((x) => b.some((y) => alike(x, y)));
+export const overlap = (a: readonly string[], b: readonly string[]) => a.some((x) => b.some((y) => alike(x, y)));
 
-const sentencesOf = (text: string) => text.match(/[^\n]*?[.!?।]+(?=\s|$)\s*|[^\n]+\n*|\n+/gu) ?? [];
-const clausesOf = (sentence: string) =>
+export const sentencesOf = (text: string) => text.match(/[^\n]*?[.!?।]+(?=\s|$)\s*|[^\n]+\n*|\n+/gu) ?? [];
+export const clausesOf = (sentence: string) =>
   sentence
     .replace(/[’‘]/g, "'")
     .replace(/[*_`"“”()]/g, " ")

@@ -19,6 +19,7 @@ import { detectLanguage } from "./language.js";
 import { modelProblem, PHRASES } from "./phrases.js";
 import { failuresOf, outcomeOf } from "./outcomes.js";
 import { replyIn, systemPrompt } from "./prompt.js";
+import { dropReasons } from "./reasons.js";
 import { capabilityFor, coerceArgs } from "./tools.js";
 
 /** Model calls per task (a retry counts). Main refuses beyond 12. */
@@ -102,12 +103,17 @@ export class Conversation {
     const executed = new Set<string>();
     /**
      * Every call this task made, with its real outcome: what a reply may claim. The failed
-     * ones are shown under the model's words.
+     * ones are shown under the model's words, and are the only reasons shown.
      */
     const steps: Step[] = [];
     /** A plain ending that also says which steps ran, so the user isn't left guessing. */
     const summary = (lead: string) =>
       steps.length === 0 ? lead : `${lead} (${steps.map((s) => outcomeOf(s, language)).join("; ")})`;
+    /** The model's words without its own reasons for failed steps, then the fixed ones. */
+    const withTruth = (words: string, truth: string) => {
+      const lead = dropReasons(words, steps) || steps.filter((s) => s.ok).map((s) => `${outcomeOf(s, language)}.`).join(" ");
+      return [lead, truth].filter(Boolean).join("\n\n");
+    };
     let retried = false;
     let corrected = false;
 
@@ -147,12 +153,12 @@ export class Conversation {
           const never = missing.map((kind) => `${say.kinds[kind]} (${say.noStep})`).join(", ");
           const truth = [failures, never && `${NOT_DONE[language]} ${never}.`].filter(Boolean).join(" ");
           if (!truth) return finish(claims.kept || say.noReply, !claims.kept);
-          return finish(`${claims.kept}\n\n${truth}`);
+          return finish(withTruth(claims.kept, truth));
         }
         // An empty reply with nothing run is not "Done."
         const reply = text || (steps.length > 0 ? summary(say.done) : say.noAnswer);
         const nothing = !text && steps.length === 0;
-        return finish(failures ? `${reply}\n\n${failures}` : reply, failures !== "" || nothing);
+        return finish(failures ? withTruth(text, failures) : reply, failures !== "" || nothing);
       }
 
       const checked = this.#check(toolCalls, executed);

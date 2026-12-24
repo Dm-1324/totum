@@ -71,6 +71,31 @@ describe("Conversation: the three-step task", () => {
     expect(await conversation.run("battery, notepad")).toBe("Battery 100% hai, Notepad khul gaya.\n\nDidn't check the computer - you said no.");
   });
 
+  it.each([
+    ["not_granted", "Microsoft Store is not available.", "Didn't open Microsoft Store - you said no."],
+    ["approval_timeout", "You declined to open Microsoft Store.", "Didn't open Microsoft Store - nobody answered the question."],
+    ["launch_failed", "Sorry, it isn't installed on this PC. You may need to install it.", "Didn't open Microsoft Store - Windows couldn't open it."],
+    ["run_failed", "I couldn't open it because your administrator blocked it.", "Didn't open Microsoft Store - something went wrong."],
+  ])("gives only the real reason for a step that ended %s", async (code, reply, shown) => {
+    const { conversation, requests } = setup([calls(call("app_open", { name: "Microsoft Store" })), text(reply), text("Hi.")], {
+      "app.open": { ok: false, code, message: "No.", untrusted: false },
+    });
+    expect(await conversation.run("Open Microsoft Store")).toBe(shown);
+    expect(conversation.lastFailed).toBe(true);
+    // Nor does the next turn hear the model's reason.
+    await conversation.run("hi");
+    expect(JSON.stringify(requests.at(-1)!.messages)).not.toContain(reply);
+  });
+
+  it("still says what worked when the model only explained the failure", async () => {
+    const conversation = new Conversation({
+      tools,
+      model: { complete: async (r) => (r.messages.at(-1)!.role === "tool" ? text("Camera is blocked.") : calls(call("app_open", { name: "notepad" }), call("app_open", { name: "camera" }))) },
+      capabilities: { request: async (c) => ((c.input as { name: string }).name === "notepad" ? ok(null) : { ok: false, code: "not_granted", message: "No." }) },
+    });
+    expect(await conversation.run("open notepad and camera")).toBe("Opened Notepad.\n\nDidn't open Camera - you said no.");
+  });
+
   it("makes the model really do what it only claimed", async () => {
     const { conversation, requests, made } = setup([text("Camera app is now open."), calls(call("app_open", { name: "camera" })), text("Camera is open.")]);
     expect(await conversation.run("open camera")).toBe("Camera is open.");
