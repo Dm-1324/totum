@@ -10,7 +10,7 @@ import {
 } from "./capability.js";
 import { REPLY_LANGUAGES } from "../capabilities/labels.js";
 import { MessageText } from "./common.js";
-import { HoldChanged } from "./voice.js";
+import { HoldChanged, ModelsChanged } from "./voice.js";
 import { HostModelRequest, HostModelResult, ReminderDue } from "./model.js";
 
 // Route: main <-> host over the utility process port.
@@ -47,6 +47,7 @@ export const HostToMain = z.discriminatedUnion("type", [
   FullscreenChanged,
   SpeechChanged,
   HoldChanged,
+  ModelsChanged,
 ]);
 export type HostToMain = z.infer<typeof HostToMain>;
 

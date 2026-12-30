@@ -13,6 +13,7 @@ import {
   type Log,
   type MainToHost,
   type ModelRequest,
+  type ModelsStatus,
   type ModelResult,
   type ReminderDue,
   type ReplyLanguage,
@@ -34,6 +35,8 @@ export interface HostClientOptions {
   onSpeaking?: (active: boolean) => void;
   /** The keys held to talk or dictate; null when host goes down. */
   onHold?: (hold: Hold | null) => void;
+  /** The speech models arrived, are arriving, or couldn't. */
+  onModels?: (status: ModelsStatus) => void;
   /** Host went down; its open asks are void. */
   onDown?: () => void;
   newId?: () => string;
@@ -208,6 +211,9 @@ export class HostClient {
         return;
       case "hold.changed":
         this.#o.onHold?.(message.hold);
+        return;
+      case "models.changed":
+        this.#o.onModels?.(message.status);
         return;
       case "reminder.due":
         if (this.#o.onReminder) this.#o.onReminder(message);

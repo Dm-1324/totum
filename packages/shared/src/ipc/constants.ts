@@ -61,3 +61,10 @@ export const AUDIO_SOUND_CHANNEL = "audio.sound";
 /** Voice: ui -> main request for the current state; main -> ui event when it changes. */
 export const VOICE_GET = "voice.get";
 export const VOICE_STATE = "voice.state";
+/** Speech models: ui -> main requests to read their state and to download them; main -> ui event. */
+export const MODELS_GET = "models.get";
+export const MODELS_DOWNLOAD = "models.download";
+export const MODELS_STATE = "models.state";
+/** The speech process's command line: where the native engine and the models are. */
+export const SPEECH_NATIVE_ARG = "--native=";
+export const SPEECH_MODELS_ARG = "--models=";

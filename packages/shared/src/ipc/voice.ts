@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MessageText } from "./common.js";
+import { MAX_TEXT_LENGTH } from "./constants.js";
 
 // Voice (milestone 7). Three routes: main <-> the audio page over its control port,
 // host -> main for the hold keys, main <-> ui through the preload bridge.
@@ -102,3 +103,63 @@ export const VoiceGetReply = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(false), code: z.enum(["invalid_request", "untrusted_sender"]), message: MessageText }).strict(),
 ]);
 export type VoiceGetReply = z.infer<typeof VoiceGetReply>;
+
+// ---- Speech models (ADR 0019) ----
+
+export const ModelsProblem = z.enum(["offline", "wrong_file", "no_space", "no_folder", "failed"]);
+export type ModelsProblem = z.infer<typeof ModelsProblem>;
+export const ModelsStatus = z
+  .object({
+    state: z.enum(["checking", "missing", "downloading", "ready", "failed"]),
+    problem: ModelsProblem.optional(),
+    doneBytes: z.number().int().nonnegative(),
+    totalBytes: z.number().int().nonnegative(),
+    /** Where they are, or will be. Empty when there is nowhere to put them. */
+    dir: z.string().max(1000),
+  })
+  .strict();
+export type ModelsStatus = z.infer<typeof ModelsStatus>;
+
+// Route: host -> main, one-way, and on to the ui.
+export const ModelsChanged = z.object({ type: z.literal("models.changed"), status: ModelsStatus }).strict();
+export type ModelsChanged = z.infer<typeof ModelsChanged>;
+
+/** ui -> main: read the state of the models, or download them (the user clicked). */
+export const ModelsRequest = z.object({}).strict();
+export const ModelsReply = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), status: ModelsStatus }).strict(),
+  z
+    .object({ ok: z.literal(false), code: z.enum(["invalid_request", "untrusted_sender", "host_unavailable"]), message: MessageText })
+    .strict(),
+]);
+export type ModelsReply = z.infer<typeof ModelsReply>;
+
+// ---- The speech process (ADR 0018) ----
+
+/** Which languages to expect. */
+export const VoiceLanguage = z.enum(["auto", "en", "hi-hinglish"]);
+export type VoiceLanguage = z.infer<typeof VoiceLanguage>;
+
+/** main -> speech. A turn is one stretch of speech; `id` ties the answers to it. */
+const TurnId = z.uuid();
+export const MainToSpeech = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("speech.listen"), id: TurnId, language: VoiceLanguage }).strict(),
+  z.object({ type: z.literal("speech.finish"), id: TurnId }).strict(),
+  z.object({ type: z.literal("speech.cancel"), id: TurnId }).strict(),
+  /** Comes with the port the sound arrives on. */
+  z.object({ type: z.literal("speech.sound") }).strict(),
+]);
+export type MainToSpeech = z.infer<typeof MainToSpeech>;
+
+/** Everything the speech process may send main. The text is what was heard: untrusted in shape, the user's in meaning. */
+export const SpeechToMain = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("speech.engine"), version: z.string().max(40) }).strict(),
+  z.object({ type: z.literal("speech.ready"), loadMs: z.number().int().nonnegative() }).strict(),
+  /** What it sounds like so far. */
+  z.object({ type: z.literal("speech.partial"), id: TurnId, text: z.string().max(MAX_TEXT_LENGTH) }).strict(),
+  /** The whole turn; empty when nobody spoke. */
+  z.object({ type: z.literal("speech.final"), id: TurnId, text: z.string().max(MAX_TEXT_LENGTH) }).strict(),
+  /** Sound arrived with no turn open: the microphone is on when it shouldn't be. */
+  z.object({ type: z.literal("speech.unexpected_sound") }).strict(),
+]);
+export type SpeechToMain = z.infer<typeof SpeechToMain>;

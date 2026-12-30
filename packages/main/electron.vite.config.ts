@@ -1,17 +1,20 @@
 import { resolve } from "node:path";
 import { defineConfig } from "electron-vite";
+import { nativeSpeechEngine } from "./native-speech-engine.ts";
 
 const dir = import.meta.dirname;
 
 // Builds main, the host utility process, the UI preload and the UI renderer.
 // The agent page and its preload have their own single-file builds:
 // agent.vite.config.ts and agent-preload.vite.config.ts (ADR 0004).
-// Dependencies are bundled so no process loads anything from node_modules.
+// Dependencies are bundled so no process loads anything from node_modules; the one
+// native module is copied next to the build (native-speech-engine.ts).
 //
 // __TOTUM_DEV__ is true for `electron-vite dev` and false for a production
 // build; host registers the test capabilities only when it is true (ADR 0005).
 export default defineConfig(({ mode }) => ({
   main: {
+    plugins: [nativeSpeechEngine()],
     define: { __TOTUM_DEV__: JSON.stringify(mode === "development") },
     build: {
       externalizeDeps: false,
@@ -19,6 +22,7 @@ export default defineConfig(({ mode }) => ({
         input: {
           index: resolve(dir, "src/index.ts"),
           host: resolve(dir, "../host/src/index.ts"),
+          speech: resolve(dir, "../host/src/speech/index.ts"),
           // Host runs this in a worker thread to read PDFs and .docx (host/src/os/parse.ts).
           "parse-worker": resolve(dir, "../host/src/os/parse-worker.ts"),
         },

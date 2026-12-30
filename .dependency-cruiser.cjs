@@ -36,6 +36,22 @@ module.exports = {
       to: { pathNot: "^packages/(audio|shared)/|node_modules/zod/" },
     },
     {
+      name: "speech-has-no-network-or-processes",
+      severity: "error",
+      comment:
+        "The speech process hears the microphone (ADR 0018): of Node's own modules it may use only path and module, " +
+        "so it has no code to send, store or run anything.",
+      from: { path: "^packages/host/src/speech/", pathNot: "\\.test\\.ts$" },
+      to: { dependencyTypes: ["core"], pathNot: "^(node:)?(path|module)$" },
+    },
+    {
+      name: "speech-allowed-imports",
+      severity: "error",
+      comment: "The speech process shares only the model list with the rest of host.",
+      from: { path: "^packages/host/src/speech/", pathNot: "\\.test\\.ts$" },
+      to: { pathNot: "^packages/host/src/(speech/|models/catalogue)|^packages/shared/|node_modules/zod/|^(node:)?(path|module)$" },
+    },
+    {
       name: "ui-no-os",
       severity: "error",
       comment: "The renderer is sandboxed; use the preload bridge (window.totum).",

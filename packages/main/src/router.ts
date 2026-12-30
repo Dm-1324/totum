@@ -34,6 +34,8 @@ import {
   type ReplyLanguage,
   type Schema,
   type UiErrorCode,
+  ModelsRequest,
+  type ModelsReply,
   VoiceGetRequest,
   type VoiceGetReply,
   type VoiceStatus,
@@ -403,4 +405,19 @@ export function handleVoiceGet(
     return { ok: false, code: checked.code as "invalid_request" | "untrusted_sender", message: checked.message };
   }
   return { ok: true, status: deps.status() };
+}
+
+/** Reads the state of the speech models (models.get) or fetches them (models.download). */
+export async function handleModels(
+  channel: "models.get" | "models.download",
+  sender: SenderInfo,
+  raw: unknown,
+  deps: UiDeps,
+): Promise<ModelsReply> {
+  const checked = guard(channel, sender, raw, ModelsRequest, deps);
+  if (!checked.ok) {
+    return { ok: false, code: checked.code as "invalid_request" | "untrusted_sender", message: checked.message };
+  }
+  const answer = await ask({ kind: channel }, deps);
+  return answer.ok ? { ok: true, status: answer.reply.status } : { ok: false, code: "host_unavailable", message: answer.message };
 }

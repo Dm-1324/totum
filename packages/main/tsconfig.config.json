@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "types": [
       "node"
     ],
@@ -8,6 +9,7 @@
   },
   "include": [
     "electron.vite.config.ts",
+    "native-speech-engine.ts",
     "agent.vite.config.ts",
     "agent-preload.vite.config.ts",
     "audio.vite.config.ts",

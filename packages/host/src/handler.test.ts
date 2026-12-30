@@ -1,3 +1,4 @@
+import type { ModelStore } from "./models/store.js";
 import type { Speaker } from "./speaker.js";
 import { HostToMain, type HostToMain as HostToMainT, type ModelResult } from "@totum/shared";
 import { describe, expect, it, vi } from "vitest";
@@ -266,5 +267,26 @@ describe("host handler: speech", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(calls).toEqual(["english Hello", "stop"]);
     expect(posted).toMatchObject([{ reply: { kind: "speech.set", on: true } }, { reply: { kind: "speech.get", on: true } }]);
+  });
+});
+
+describe("host handler: speech models", () => {
+  it("reading the state downloads nothing; asking for the download starts it", async () => {
+    const status = { state: "missing", doneBytes: 0, totalBytes: 10, dir: "D:\\Totum\\models" };
+    const download = vi.fn(async () => {});
+    const models = { status, download } as unknown as ModelStore;
+    const posted: HostToMain[] = [];
+    const f = makeEngine();
+    const handler = new HostHandler({ engine: f.engine, grants: f.grants, audit: f.audit, log: () => {}, models, post: (m) => posted.push(m) });
+    handler.handle({ type: "host.query", id: id(1), origin: "ui", query: { kind: "models.get" } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(download).not.toHaveBeenCalled();
+    handler.handle({ type: "host.query", id: id(2), origin: "agent", query: { kind: "models.download" } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(download).not.toHaveBeenCalled();
+    handler.handle({ type: "host.query", id: id(3), origin: "ui", query: { kind: "models.download" } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(download).toHaveBeenCalledOnce();
+    expect(posted).toMatchObject([{ reply: { kind: "models.get", status } }, { reply: { kind: "models.download", status } }]);
   });
 });

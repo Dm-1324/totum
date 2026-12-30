@@ -110,6 +110,13 @@ export class VoiceController {
     this.#d.changed(this.status);
   }
 
+  /** The speech process got sound outside a turn. */
+  unexpectedSound(): void {
+    if (this.mode !== "idle") return;
+    this.#d.log("error", "main: sound arrived while the microphone should be off; replacing the audio page");
+    this.#d.killPage("The microphone was on when it shouldn't be.");
+  }
+
   /** The page is gone, and the microphone with it. */
   pageDown(): void {
     clearTimeout(this.#closeTimer);

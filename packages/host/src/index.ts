@@ -8,6 +8,8 @@ import { PermissionEngine } from "./engine.js";
 import { GrantStore } from "./grants.js";
 import { type HostModel, HostHandler, readyMessage } from "./handler.js";
 import { takeModelConfig, OpenAiCompatibleProvider, unconfiguredProvider } from "./model/openai-compatible.js";
+import { SPEECH_MODELS } from "./models/catalogue.js";
+import { defaultModelsDir, ModelStore } from "./models/store.js";
 import { nodeFsProbe } from "./node-fs-probe.js";
 import { watchFullscreen } from "./os/fullscreen.js";
 import { watchHoldKeys } from "./os/hold-keys.js";
@@ -74,7 +76,13 @@ if (modelConfig) {
 }
 
 const speaker = new Speaker(db, windowsVoice(), (active) => port.postMessage({ type: "speech.changed", active }), log);
-const handler = new HostHandler({ engine, grants, audit, log, model, speaker, post: (message) => port.postMessage(message) });
+const models = new ModelStore({
+  dir: defaultModelsDir(),
+  models: SPEECH_MODELS,
+  changed: (status) => port.postMessage({ type: "models.changed", status }),
+  log,
+});
+const handler = new HostHandler({ engine, grants, audit, log, model, speaker, models, post: (message) => port.postMessage(message) });
 port.on("message", ({ data }) => handler.handle(data));
 port.postMessage(readyMessage());
 // After ready: reminders that came due while Totum was closed fire now, marked late.
@@ -83,3 +91,5 @@ reminders.start();
 watchFullscreen({ log, onChange: (active) => port.postMessage({ type: "fullscreen.changed", active }) });
 // The keys held to talk or dictate; main opens the microphone.
 watchHoldKeys({ keys: DEFAULT_VOICE_KEY_SETTINGS, log, onChange: (hold) => port.postMessage({ type: "hold.changed", hold }) });
+// Reads every model file once to check it; main starts the speech process when they are all right.
+void models.check();

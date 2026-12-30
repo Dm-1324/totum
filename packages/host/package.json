@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@totum/shared": "workspace:*",
+    "sherpa-onnx-node": "2.0.4",
     "unpdf": "3.1.0"
   }
 }

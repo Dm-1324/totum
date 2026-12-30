@@ -8,6 +8,10 @@ import {
   FRAME_SAMPLES,
   isSoundFrame,
   MainToAudio,
+  MainToSpeech,
+  ModelsReply,
+  ModelsRequest,
+  SpeechToMain,
   VoiceKeySettings,
   VoiceStatus,
 } from "./voice.js";
@@ -51,5 +55,34 @@ describe("voice messages", () => {
     const status = { mic: true, muted: false, mode: "talk", talkKey: "Right Ctrl", muteKey: "M" };
     expect(VoiceStatus.safeParse(status).success).toBe(true);
     expect(VoiceStatus.safeParse({ ...status, mode: "recording" }).success).toBe(false);
+  });
+});
+
+describe("speech messages", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+
+  it("main starts, finishes and cancels a turn", () => {
+    expect(MainToSpeech.safeParse({ type: "speech.listen", id, language: "auto" }).success).toBe(true);
+    expect(MainToSpeech.safeParse({ type: "speech.finish", id }).success).toBe(true);
+    expect(MainToSpeech.safeParse({ type: "speech.cancel", id }).success).toBe(true);
+    expect(MainToSpeech.safeParse({ type: "speech.listen", id, language: "klingon" }).success).toBe(false);
+    expect(MainToSpeech.safeParse({ type: "speech.listen", id: "1", language: "auto" }).success).toBe(false);
+    expect(MainToSpeech.safeParse({ type: "speech.save", id }).success).toBe(false);
+  });
+
+  it("speech answers with text and never with sound", () => {
+    expect(SpeechToMain.safeParse({ type: "speech.partial", id, text: "बैटरी" }).success).toBe(true);
+    expect(SpeechToMain.safeParse({ type: "speech.final", id, text: "" }).success).toBe(true);
+    expect(SpeechToMain.safeParse({ type: "speech.unexpected_sound" }).success).toBe(true);
+    expect(SpeechToMain.safeParse({ type: "speech.final", id, text: "x", samples: [1] }).success).toBe(false);
+    expect(SpeechToMain.safeParse({ type: "speech.final", id, text: "x".repeat(10_001) }).success).toBe(false);
+  });
+
+  it("the state of the models travels from host to the ui; a request can't name a file", () => {
+    const status = { state: "downloading", doneBytes: 5, totalBytes: 10, dir: "D:\\Totum\\models" };
+    expect(HostToMain.safeParse({ type: "models.changed", status }).success).toBe(true);
+    expect(HostToMain.safeParse({ type: "models.changed", status: { ...status, doneBytes: -1 } }).success).toBe(false);
+    expect(ModelsReply.safeParse({ ok: true, status: { ...status, state: "failed", problem: "wrong_file" } }).success).toBe(true);
+    expect(ModelsRequest.safeParse({ url: "https://example.com" }).success).toBe(false);
   });
 });

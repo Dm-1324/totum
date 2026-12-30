@@ -25,6 +25,13 @@ import {
   SPEECH_GET,
   SPEECH_SET,
   SPEECH_STOP,
+  MODELS_DOWNLOAD,
+  MODELS_GET,
+  MODELS_STATE,
+  type ModelsStatus,
+  SPEECH_MODELS_ARG,
+  SPEECH_NATIVE_ARG,
+  SpeechToMain,
   VOICE_GET,
   VOICE_STATE,
   DEFAULT_VOICE_KEY_SETTINGS,
@@ -33,6 +40,7 @@ import {
   app,
   globalShortcut,
   ipcMain,
+  MessageChannelMain,
   Notification,
   powerMonitor,
   screen,
@@ -42,7 +50,7 @@ import {
 } from "electron";
 import { AgentClient } from "./agent-client.js";
 import { createAgentChild } from "./agent-window.js";
-import { createAudioChild } from "./audio-window.js";
+import { createAudioChild, type AudioChild } from "./audio-window.js";
 import { handleChatReset, handleChatSend } from "./chat.js";
 import { HostClient } from "./host-client.js";
 import { DEFAULT_HOTKEY, registerHotkey, type HotkeyStatus } from "./hotkey.js";
@@ -59,6 +67,7 @@ import {
   handleTaskStop,
   handleSpeechSetting,
   handleSpeechStop,
+  handleModels,
   handleVoiceGet,
   type IslandDeps,
   handleAuditUndo,
@@ -74,7 +83,7 @@ import {
 } from "./router.js";
 import type { SenderInfo, TrustedRenderer } from "./sender.js";
 import { Supervisor } from "./supervisor.js";
-import { forkUtility } from "./utility.js";
+import { bareEnv, forkUtility, type UtilityChild } from "./utility.js";
 import { VoiceController } from "./voice.js";
 import { createIslandWindow, createLogWindow, createTray, LOG_SIZE, type UiWindow } from "./windows.js";
 
@@ -156,6 +165,7 @@ const hostClient = new HostClient({
   onDown: () => broker.dropAll(),
   onSpeaking: (active) => void toIsland(SPEECH_CHANGED, { active }),
   onHold: (hold) => voice.held(hold),
+  onModels: (status) => modelsChanged(status),
   onFullscreen: (active) => {
     fullscreen = active;
     summoned = false;
@@ -211,20 +221,58 @@ const voice: VoiceController = new VoiceController({
   log,
 });
 
+let audioChild: AudioChild | undefined;
+let speechChild: UtilityChild | undefined;
+/** Joins the microphone page to the speech process directly, so sound never passes through here. */
+function connectSound(): void {
+  if (audio.state !== "running" || speech?.state !== "running") return;
+  const { port1, port2 } = new MessageChannelMain();
+  audioChild?.sendSoundTo(port1);
+  speechChild?.sendPort({ type: "speech.sound" }, port2);
+}
+
 /** The hidden page that holds the microphone (ADR 0017). */
 const audio: Supervisor = new Supervisor({
   name: "audio",
   spawn: () =>
-    createAudioChild({
+    (audioChild = createAudioChild({
       pagePath: join(import.meta.dirname, "../audio/index.html"),
       preloadPath: join(import.meta.dirname, "../audio-preload/audio.cjs"),
       micWanted: () => voice.mode !== "idle",
       log,
-    }),
+    })),
   log,
   onMessage: (message) => voice.receive(message),
+  onUp: connectSound,
   onDown: () => voice.pageDown(),
 });
+
+/** The speech process (ADR 0018), started once host has checked the models. */
+let speech: Supervisor | undefined;
+function modelsChanged(status: ModelsStatus): void {
+  toIsland(MODELS_STATE, status);
+  if (status.state !== "ready" || speech) return;
+  speech = new Supervisor({
+    name: "speech",
+    spawn: () =>
+      (speechChild = forkUtility(
+        join(import.meta.dirname, "speech.js"),
+        "Totum speech",
+        [SPEECH_NATIVE_ARG + join(import.meta.dirname, "../native"), SPEECH_MODELS_ARG + status.dir],
+        bareEnv(),
+      )),
+    log,
+    onUp: connectSound,
+    onMessage: (raw) => {
+      const message = SpeechToMain.safeParse(raw);
+      if (!message.success) return log("warn", "main: dropped invalid message from speech");
+      const { type } = message.data;
+      if (type === "speech.unexpected_sound") return voice.unexpectedSound();
+      if (type === "speech.engine" || type === "speech.ready") log("info", `main: ${type}`, message.data);
+    },
+  });
+  speech.start();
+}
 
 function showIsland(): void {
   const created = createIslandWindow();
@@ -337,6 +385,8 @@ ipcMain.handle(HOTKEY_STATUS, (event, raw: unknown) =>
 const uiDeps: UiDeps = { trusted: () => island?.trusted, broker, host: hostClient, log };
 ipcMain.handle(SPEECH_GET, (event, raw: unknown) => handleSpeechSetting(SPEECH_GET, senderInfo(event), raw, uiDeps));
 ipcMain.handle(SPEECH_SET, (event, raw: unknown) => handleSpeechSetting(SPEECH_SET, senderInfo(event), raw, uiDeps));
+ipcMain.handle(MODELS_GET, (event, raw: unknown) => handleModels(MODELS_GET, senderInfo(event), raw, uiDeps));
+ipcMain.handle(MODELS_DOWNLOAD, (event, raw: unknown) => handleModels(MODELS_DOWNLOAD, senderInfo(event), raw, uiDeps));
 ipcMain.handle(PERMISSION_ANSWER, (event, raw: unknown) => handlePermissionAnswer(senderInfo(event), raw, uiDeps));
 /** The Log and Grants are readable from either window (trustFor); everything else only from the island. */
 const viewDeps = (event: IpcMainInvokeEvent, channel: string): UiDeps => ({
@@ -394,7 +444,7 @@ app.on("will-quit", (event) => {
   voice.stop();
   controller?.stop();
   tray?.destroy();
-  void Promise.all([agent.stop(), host.stop(), audio.stop()]).finally(() => {
+  void Promise.all([agent.stop(), host.stop(), audio.stop(), speech?.stop()]).finally(() => {
     stopped = true;
     app.quit();
   });

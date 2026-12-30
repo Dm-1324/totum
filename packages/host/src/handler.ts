@@ -22,6 +22,7 @@ import type { AuditLog } from "./audit.js";
 import { unconfiguredProvider } from "./model/openai-compatible.js";
 import type { PermissionEngine } from "./engine.js";
 import type { GrantStore } from "./grants.js";
+import type { ModelStore } from "./models/store.js";
 import type { Speaker } from "./speaker.js";
 
 /** Sent once when the host process is up. */
@@ -51,6 +52,7 @@ export interface HostHandlerDeps {
   grants: GrantStore;
   audit: AuditLog;
   speaker?: Speaker;
+  models?: ModelStore;
   post: (message: HostToMain) => void;
   log: Log;
   newId?: () => string;
@@ -236,6 +238,14 @@ export class HostHandler {
       case "speech.set":
         this.#deps.speaker?.set(query.on);
         return { kind: "speech.set", on: this.#deps.speaker?.on ?? false };
+      case "models.get":
+      case "models.download": {
+        const { models } = this.#deps;
+        if (!models) throw new Error("no model store");
+        // Progress follows as models.changed events.
+        if (query.kind === "models.download") void models.download();
+        return { kind: query.kind, status: models.status };
+      }
     }
   }
 }

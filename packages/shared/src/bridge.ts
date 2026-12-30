@@ -9,7 +9,7 @@ import type {
   PermissionAnswerReply,
   SpeechReply,
 } from "./ipc/ui.js";
-import type { VoiceGetReply } from "./ipc/voice.js";
+import type { ModelsReply, VoiceGetReply } from "./ipc/voice.js";
 import type { PermissionDecision } from "./permission.js";
 
 /**
@@ -50,4 +50,8 @@ export interface TotumApi {
   /** The microphone and what it is open for. */
   getVoice(): Promise<VoiceGetReply>;
   onVoice(listener: (payload: unknown) => void): () => void;
+  /** The speech models: are they here, and fetch them. */
+  getModels(): Promise<ModelsReply>;
+  downloadModels(): Promise<ModelsReply>;
+  onModels(listener: (payload: unknown) => void): () => void;
 }

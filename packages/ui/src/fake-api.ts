@@ -30,6 +30,9 @@ export function fakeApi(overrides: Partial<TotumApi> = {}): TotumApi {
       status: { mic: false, muted: false, mode: "idle", talkKey: "Right Ctrl", muteKey: "Ctrl + Alt + Shift + M" },
     }),
     onVoice: () => () => {},
+    getModels: async () => ({ ok: true, status: { state: "ready", doneBytes: 1, totalBytes: 1, dir: "D:\\Totum\\models" } }),
+    downloadModels: async () => ({ ok: true, status: { state: "downloading", doneBytes: 0, totalBytes: 1, dir: "D:\\Totum\\models" } }),
+    onModels: () => () => {},
     ...overrides,
   };
 }

@@ -1,3 +1,4 @@
+import { ModelsStatus } from "./voice.js";
 import { z } from "zod";
 import { AuditEntry, CapabilityId, ErrorCode, Grant, Scope } from "../capability.js";
 import { AgentCall, CapabilityCall, PermissionAsk, PermissionDecision } from "../permission.js";
@@ -89,6 +90,8 @@ export const HostQuery = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("grants.revoke"), capability: CapabilityId, scope: Scope }).strict(),
   z.object({ kind: z.literal("speech.get") }).strict(),
   z.object({ kind: z.literal("speech.set"), on: z.boolean() }).strict(),
+  z.object({ kind: z.literal("models.get") }).strict(),
+  z.object({ kind: z.literal("models.download") }).strict(),
 ]);
 export type HostQuery = z.infer<typeof HostQuery>;
 
@@ -99,6 +102,8 @@ export const HostQueryReply = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("grants.revoke") }).strict(),
   z.object({ kind: z.literal("speech.get"), on: z.boolean() }).strict(),
   z.object({ kind: z.literal("speech.set"), on: z.boolean() }).strict(),
+  z.object({ kind: z.literal("models.get"), status: ModelsStatus }).strict(),
+  z.object({ kind: z.literal("models.download"), status: ModelsStatus }).strict(),
 ]);
 export type HostQueryReply = z.infer<typeof HostQueryReply>;
 

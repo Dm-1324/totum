@@ -26,6 +26,10 @@ import {
   SPEECH_SET,
   SPEECH_STOP,
   type SpeechReply,
+  MODELS_DOWNLOAD,
+  MODELS_GET,
+  MODELS_STATE,
+  type ModelsReply,
   VOICE_GET,
   VOICE_STATE,
   type VoiceGetReply,
@@ -74,6 +78,9 @@ const api: TotumApi = {
   onSpeaking: (listener) => subscribe(SPEECH_CHANGED, listener),
   getVoice: () => ipcRenderer.invoke(VOICE_GET, {}) as Promise<VoiceGetReply>,
   onVoice: (listener) => subscribe(VOICE_STATE, listener),
+  getModels: () => ipcRenderer.invoke(MODELS_GET, {}) as Promise<ModelsReply>,
+  downloadModels: () => ipcRenderer.invoke(MODELS_DOWNLOAD, {}) as Promise<ModelsReply>,
+  onModels: (listener) => subscribe(MODELS_STATE, listener),
 };
 
 contextBridge.exposeInMainWorld("totum", api);

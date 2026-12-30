@@ -153,3 +153,15 @@ describe("when the page misbehaves", () => {
     expect(voice.status.mic).toBe(false);
   });
 });
+
+describe("sound with no turn open", () => {
+  it("replaces the audio page, but not while the key is held", () => {
+    const { voice, events } = setup();
+    voice.held("talk");
+    voice.unexpectedSound();
+    expect(events).not.toContain("kill");
+    voice.held(null);
+    voice.unexpectedSound();
+    expect(events).toContain("kill");
+  });
+});
