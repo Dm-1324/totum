@@ -5,16 +5,16 @@ The handoff note between Claude Code sessions. Read it first; update it last
 
 ## Current state
 
-- **Milestone 7 (voice) is halfway: slices 1-4 of 8 done** (`docs/plans/m7-voice.md`, approved; ADRs 0017-0020). Stopped at the `/handoff` point; the user's live push-to-talk check is under way.
+- **Milestone 7 (voice) is halfway: slices 1-4 of 8 done** (`docs/plans/m7-voice.md`, approved; ADRs 0017-0020). The user's live push-to-talk check passed on 2026-12-31: physical Right Ctrl, English and Hinglish heard and answered. Transcripts read well; one miss so far: "Close Notepad" came out as "Loes Notepad".
 - **Push-to-talk:** hold Right Ctrl, live words on the island, let go, normal task flow, reply in the Windows voice. `main/src/voice.ts` decides everything: only letting go sends; Esc, mute, lock, a crash or 60 s cancel. Mute is Ctrl+Alt+Shift+M.
 - **Processes:** `packages/audio` holds the microphone and sends sound straight to the speech process (`host/src/speech`, sherpa-onnx). Shruti reads Hindi/Hinglish, Parakeet English; about 1 GB of memory.
 - **Models** (716 MB) download from the open view after a click (progress, Cancel, Retry), to `D:\Totum\models` (locked to the user and SYSTEM, else `%LOCALAPPDATA%`), SHA-256 checked at every start.
 - Proven in real Electron with recorded clips as the microphone: text 0.8 s after Hinglish, 1.2-1.7 s after English. The real app also opens the real microphone 0.2 s after a simulated Right Ctrl; speech through it isn't checked yet.
 - **Full screen** (`host/src/os/fullscreen.ts`, `main/src/visibility.ts`): only an ordinary window that is in front and covers its screen hides the island. Before, any see-through overlay (screenshot or automation tools) did. The terminal says why it hides, shows, or doesn't listen; host's lines now reach it too (`utility.ts`).
-- Last full run (2026-12-30): 1,458 tests green (shared 163, host 479, agent 338, audio 7, ui 206, main 265); typecheck and lint clean. No boundary review of milestone 7 yet: it runs at the close.
+- Last full run (2026-12-30): 1,514 tests green (shared 163, host 479, agent 394, audio 7, ui 206, main 265); typecheck and lint clean. No boundary review of milestone 7 yet: it runs at the close.
 - **Files** (`host/src/capabilities/files-*.ts`): Documents, Downloads, Desktop only; links off the computer refused; PDF and .docx parsed in a killable worker. A folder grant is that folder only (ADR 0016).
 - **Permissions:** a step needing a grant and an approval asks once, granting for the session (ADR 0014). `CallRefused` fails impossible calls before any question. Scope and `describe()` are re-checked right before `run`. Untrusted results taint the conversation: every later call asks.
-- **Agent** (`agent/src/loop.ts`): 10 steps; one retry for a bad tool call and one for a false reply: claimed actions (`claims.ts`), denied abilities (`inability.ts`), PC state answered from memory (`live.ts`). New conversation or Stop restarts it (memory and taint reset).
+- **Agent** (`agent/src/loop.ts`): 10 steps; an order ("open Brave") is done only if its tool was called (`demands.ts`), and past turns keep the calls (outcomes only), or the model copies "X is open" without calling; one retry for a bad tool call and one for a false reply: claimed actions (`claims.ts`), denied abilities (`inability.ts`), PC state answered from memory (`live.ts`). New conversation or Stop restarts it (memory and taint reset).
 - **Speech:** host speaks replies with System.Speech when "Speak replies" is on (saved, off by default; ADR 0015).
 - **Model: NVIDIA NIM** (`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`), env `TOTUM_MODEL_BASE_URL`, `TOTUM_MODEL`, `TOTUM_MODEL_KEY`; calls go agent -> main -> host, 12 per task. The free tier may use prompts: **no real personal data until a paid provider**.
 

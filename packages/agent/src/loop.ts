@@ -15,6 +15,7 @@ import {
 } from "@totum/shared";
 import { abilitiesAnswer, asksAbilities } from "./abilities.js";
 import { checkClaims, type ClaimKind, neverAskedFor, REQUESTS, type Step } from "./claims.js";
+import { untriedDemands } from "./demands.js";
 import { detectLanguage } from "./language.js";
 import { checkInability } from "./inability.js";
 import { unreadLive } from "./live.js";
@@ -65,14 +66,20 @@ interface Checked {
   input: Record<string, unknown>;
 }
 
+/** Longest text of an old call's argument kept in the context. */
+const MAX_OLD_ARG_CHARS = 80;
+
 /**
- * One conversation: past turns are kept as the user's words and Totum's final
- * reply only (tool traffic is dropped, which saves context and keeps old tool
- * output from steering new tasks). A new conversation is a new agent process.
+ * One conversation: past turns are kept as the user's words, which tools were
+ * called and whether they worked, and Totum's final reply. What the tools
+ * returned is dropped, which saves context and keeps old output from steering
+ * new tasks. The calls must stay: from "open X" -> "X is open" without one, the
+ * model learns to say it instead of doing it. A new conversation is a new agent
+ * process.
  */
 export class Conversation {
   readonly #deps: LoopDeps;
-  readonly #turns: ModelMessage[] = [];
+  readonly #turns: ModelMessage[][] = [];
   /** Untrusted content reached this conversation: every later call is flagged. Main tracks the same. */
   #tainted = false;
   #failed = false;
@@ -114,6 +121,9 @@ export class Conversation {
      * ones are shown under the model's words, and are the only reasons shown.
      */
     const steps: Step[] = [];
+    /** The same calls for later turns: outcomes only. */
+    const calls: ModelToolCall[] = [];
+    const outcomes: ToolMessage[] = [];
     /** A plain ending that also says which steps ran, so the user isn't left guessing. */
     const summary = (lead: string) =>
       steps.length === 0 ? lead : `${lead} (${steps.map((s) => outcomeOf(s, language)).join("; ")})`;
@@ -130,7 +140,13 @@ export class Conversation {
     const finish = (reply: string, undone = true): string => {
       this.#failed = undone;
       const text = reply.trim() || say.done;
-      this.#turns.push({ role: "user", content: userText }, { role: "assistant", content: text, toolCalls: [] });
+      // An order nothing tried leaves no example to copy: the next one must call its tool.
+      if (steps.length === 0 && untriedDemands(userText, steps, this.#deps.tools).length > 0) return text;
+      this.#turns.push([
+        { role: "user", content: userText },
+        ...(calls.length > 0 ? [{ role: "assistant" as const, content: "", toolCalls: calls }, ...outcomes] : []),
+        { role: "assistant", content: text, toolCalls: [] },
+      ]);
       return text;
     };
 
@@ -158,6 +174,8 @@ export class Conversation {
         const claims = checkClaims(spoken, steps, userText);
         // Asked how the PC is right now, and nothing looked: the answer is a guess.
         const unread = unreadLive(userText, steps, this.#deps.tools);
+        // Ordered, and no tool that does it was called. Whatever the reply says, that isn't done.
+        const untouched = untriedDemands(userText, steps, this.#deps.tools);
         const failures = [
           failuresOf(steps, language),
           denies && say.untried(inability.denied.map((id) => say.tools[id] ?? id).join(", ")),
@@ -166,10 +184,10 @@ export class Conversation {
           .join(" ");
         // A question gets an answer, never "not done" for something it didn't ask for.
         const wanted = claims.unsupported.filter((kind) => !neverAskedFor(kind, userText));
-        if ((denies || unread.length > 0 || claims.unsupported.length > 0) && !corrected && step < MAX_STEPS - 1) {
+        if ((denies || unread.length > 0 || claims.unsupported.length > 0 || untouched.length > 0) && !corrected && step < MAX_STEPS - 1) {
           // One chance to really do it, or to say so. The false reply is dropped, not kept in the context.
           corrected = true;
-          const retry = unread.length > 0 ? readFirst(unread) : denies ? canDo(inability.denied) : wanted.length > 0 ? correction(wanted) : UNASKED;
+          const retry = unread.length > 0 ? readFirst(unread) : denies ? canDo(inability.denied) : untouched.length > 0 ? callNow(untouched) : wanted.length > 0 ? correction(wanted) : UNASKED;
           task.push(ask(retry));
           continue;
         }
@@ -192,13 +210,19 @@ export class Conversation {
           });
           const untried = missing.length > 0 ? say.untried(missing.map((kind) => say.kinds[kind]).join(", ")) : "";
           const truth = [failures, unable && cannot(), untried].filter(Boolean).join(" ");
-          if (!truth) return finish(claims.kept || say.noReply, !claims.kept);
+          if (!truth) return finish(claims.kept || say.noReply, !claims.kept || untouched.length > 0);
           return finish(withTruth(claims.kept, truth));
+        }
+        if (untouched.length > 0 && (text || steps.length > 0)) {
+          // "Which one?" is worth showing, but it isn't done either.
+          if (/\?\s*$/u.test(text)) return finish(text);
+          const truth = [failures, say.untried(untouched.map((id) => say.tools[id] ?? id).join(", "))].filter(Boolean).join(" ");
+          return finish(steps.length === 0 ? truth : withTruth(spoken, truth));
         }
         // An empty reply with nothing run is not "Done."
         const reply = text || (steps.length > 0 ? summary(say.done) : say.noAnswer);
         const nothing = !text && steps.length === 0;
-        return finish(failures ? withTruth(spoken, failures) : reply, failures !== "" || nothing);
+        return finish(failures ? withTruth(spoken, failures) : reply, failures !== "" || nothing || beyond.missing.length > 0);
       }
 
       const checked = this.#check(toolCalls, executed);
@@ -216,6 +240,8 @@ export class Conversation {
         if (outcome.untrusted === true) this.#tainted = true;
         const message: ToolMessage = { role: "tool", toolCallId: call.id, content: toolResultText(outcome) };
         task.push(message);
+        calls.push({ ...call, arguments: JSON.stringify(input, shorten) });
+        outcomes.push({ ...message, content: JSON.stringify(outcome.ok ? { ok: true } : { ok: false, code: outcome.code }) });
         steps.push({ capability, input, ok: outcome.ok, ...(outcome.ok ? {} : { code: outcome.code }) });
         if (!outcome.ok && outcome.code === "approval_reject_limit") {
           return finish(summary(say.rejected));
@@ -258,18 +284,20 @@ export class Conversation {
     const fixed = estimateTokens(system.content) + estimateTokens(JSON.stringify(this.#deps.tools)) + sizeOf(task);
     const past: ModelMessage[] = [];
     let used = fixed;
-    // Newest past turns first, whole turns only (user + reply pairs).
-    for (let i = this.#turns.length - 2; i >= 0; i -= 2) {
-      const pair = this.#turns.slice(i, i + 2);
-      used += sizeOf(pair);
+    // Newest past turns first, whole turns only.
+    for (const turn of [...this.#turns].reverse()) {
+      used += sizeOf(turn);
       if (used > PROMPT_TOKEN_BUDGET) break;
-      past.unshift(...pair);
+      past.unshift(...turn);
     }
     return { messages: [system, ...past, ...task], tools: [...this.#deps.tools] };
   }
 }
 
 const sizeOf = (messages: readonly ModelMessage[]) => messages.reduce((n, m) => n + estimateTokens(JSON.stringify(m)), 0);
+
+const shorten = (_key: string, value: unknown) =>
+  typeof value === "string" && value.length > MAX_OLD_ARG_CHARS ? `${value.slice(0, MAX_OLD_ARG_CHARS)}…` : value;
 
 /** Same tool, same arguments regardless of key order. */
 function callKey(name: string, input: Record<string, unknown>): string {
@@ -295,6 +323,10 @@ const CAPABILITY_OF: Record<ClaimKind, readonly string[]> = {
 
 const UNASKED =
   "[Totum] Your reply claims an action that no tool call in this task did, and the user didn't ask for one. Answer the user's question in words. Don't call a tool or claim an action.";
+
+const callNow = (untouched: readonly string[]) =>
+  `[Totum] Nothing has happened yet: no tool was called. The user's request needs ${untouched.map(toToolName).join(", ")}. ` +
+  "Call it now. Only if something you need is missing, ask the user one short question.";
 
 const canDo = (denied: readonly string[]) =>
   `[Totum] Your reply says Totum can't do something that one of your tools does: ${denied.map(toToolName).join(", ")}. ` +

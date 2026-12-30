@@ -40,6 +40,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
       task: "what you asked",
     },
     tools: {
+      "app.open": "opening an app",
       "files.read": "reading the file",
       "files.search": "searching your files",
       "files.list": "looking in the folder",
@@ -70,6 +71,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
       task: "jo aapne kaha",
     },
     tools: {
+      "app.open": "app kholna",
       "files.read": "file padhna",
       "files.search": "files dhoondhna",
       "files.list": "folder dekhna",
@@ -100,6 +102,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
       task: "जो आपने कहा",
     },
     tools: {
+      "app.open": "ऐप खोलना",
       "files.read": "फ़ाइल पढ़ना",
       "files.search": "फ़ाइलें ढूँढना",
       "files.list": "फ़ोल्डर देखना",

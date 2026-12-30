@@ -100,7 +100,7 @@ describe("Conversation: the three-step task", () => {
     const { conversation, requests, made } = setup([text("Camera app is now open."), calls(call("app_open", { name: "camera" })), text("Camera is open.")]);
     expect(await conversation.run("open camera")).toBe("Camera is open.");
     expect(made).toEqual([{ capability: "app.open", input: { name: "camera" }, shapedByUntrusted: false }]);
-    expect(requests[1]!.messages.at(-1)!.content).toMatch(/^\[Totum\] Your reply claims an action.*opening an app/);
+    expect(requests[1]!.messages.at(-1)!.content).toMatch(/^\[Totum\] Nothing has happened yet.*needs app_open/);
     expect(JSON.stringify(requests[1]!.messages)).not.toContain("now open");
     expect(conversation.lastFailed).toBe(false);
   });
@@ -137,7 +137,7 @@ describe("Conversation: the three-step task", () => {
   });
 
   it("never says Done for an empty reply when nothing ran", async () => {
-    expect(await setup([text("")]).conversation.run("open notepad")).toMatch(/nothing was done/);
+    expect(await setup([text(""), text("")]).conversation.run("open notepad")).toMatch(/nothing was done/);
     const { conversation } = setup([calls(call("app_open", { name: "notepad" })), text("")]);
     expect(await conversation.run("open notepad")).toBe("Done. (Opened Notepad)");
   });
@@ -439,7 +439,7 @@ describe("Conversation: the user's language, per turn", () => {
 
   it("tells the model the language of the latest message, both ways, and 'ok' keeps it", async () => {
     const messages = ["Open Notepad", "notepad khol do", "ok", "Open Notepad", "thanks", "नोटपैड खोलो", "Thanks!", "kaisa chal raha hai"];
-    const { conversation, requests } = setup(messages.map(() => text("Hmm.")));
+    const { conversation, requests } = setup(messages.map(() => text("Hmm.")), {}, []);
     for (const message of messages) await conversation.run(message);
     const told = ["Reply in: English", hinglish, hinglish, "Reply in: English", "Reply in: English", hindi, hindi, hinglish];
     expect(requests.map((r) => r.messages.at(-1)!.content.split("\n").at(-1))).toEqual(told);
@@ -451,7 +451,7 @@ describe("Conversation: the user's language, per turn", () => {
   it("writes Totum's own lines in it too", async () => {
     const refused: CapabilityResult = { ok: false, code: "rejected", message: "No.", untrusted: false };
     const { conversation } = setup(
-      [calls(call("app_open", { name: "notepad" })), text("Theek hai."), text("कैमरा खुल गया।"), text("कैमरा खुल गया।"), text("")],
+      [calls(call("app_open", { name: "notepad" })), text("Theek hai."), text("कैमरा खुल गया।"), text("कैमरा खुल गया।"), text(""), text("")],
       { "app.open": refused },
     );
     expect(await conversation.run("notepad khol do")).toBe("Theek hai.\n\nNotepad nahi khola - aapne mana kiya.");
@@ -472,16 +472,69 @@ describe("Conversation: the user's language, per turn", () => {
   });
 });
 
+// Live, 2026-12-30: after one real open, the model only said it opened the next
+// apps, then repeated Totum's own "I didn't try" line, which showed as done.
+describe("Conversation: an order is done only when its tool was called", () => {
+  it("shows the model that the last open was a real call", async () => {
+    const { conversation, requests } = setup([calls(call("app_open", { name: "notepad" })), text("Notepad is open."), text("Hmm.")]);
+    await conversation.run("open notepad");
+    await conversation.run("thanks");
+    const past = requests[2]!.messages;
+    expect(past.map((m) => m.role)).toEqual(["system", "user", "assistant", "tool", "assistant", "user"]);
+    expect(past[2]).toMatchObject({ toolCalls: [{ name: "app_open", arguments: '{"name":"notepad"}' }] });
+  });
+
+  it.each(["Open Brave.", "open brave", "brave kholo", "ब्रेव खोल दो"])("%s: calls the tool on the one retry", async (order) => {
+    const { conversation, made, requests } = setup([text("I didn't try opening an app. Ask me again."), calls(call("app_open", { name: "brave" })), text("Okay.")]);
+    await conversation.run(order);
+    expect(made.map((c) => c.capability)).toEqual(["app.open"]);
+    expect(requests[1]!.messages.at(-1)!.content).toContain("no tool was called");
+    expect(conversation.lastFailed).toBe(false);
+  });
+
+  it.each(["I didn't try opening an app. Ask me again.", "Brave wasn't opened.", "Sure.", "Brave is now open.", "Which browser?"])(
+    "is never done without the call, whatever the model says: %s",
+    async (reply) => {
+      const { conversation, made, requests } = setup([text(reply), text(reply), text("Hi.")]);
+      const shown = await conversation.run("Open Brave.");
+      expect(made).toEqual([]);
+      expect(conversation.lastFailed).toBe(true);
+      expect(shown).toBe(reply.endsWith("?") ? reply : "I didn't try opening an app. Ask me again.");
+      // And it leaves nothing to copy.
+      await conversation.run("thanks");
+      expect(requests.at(-1)!.messages.map((m) => m.role)).toEqual(["system", "user"]);
+    },
+  );
+
+  it("says which part of a message nothing tried", async () => {
+    const { conversation } = setup([calls(call("system_status")), text("Battery is at 80%."), text("Battery is at 80%.")]);
+    expect(await conversation.run("check my battery and open Brave")).toBe("Battery is at 80%.\n\nI didn't try opening an app. Ask me again.");
+    expect(conversation.lastFailed).toBe(true);
+  });
+});
+
 describe("Conversation: context", () => {
-  it("keeps past turns as user text and final reply only", async () => {
-    const { conversation, requests } = setup([calls(call("system_status")), text("80%."), text("Theek hai.")]);
+  it("keeps past turns as the user's words, the calls with their outcomes, and the final reply", async () => {
+    const { conversation, requests } = setup([calls(call("system_status", { note: "x".repeat(200) })), text("80%."), text("Theek hai.")], {
+      "system.status": ok({ secret: "what the tool returned" }, true),
+    });
     await conversation.run("battery?");
     await conversation.run("thanks");
     expect(requests[2]!.messages.slice(1).map((m) => [m.role, m.content])).toEqual([
       ["user", "battery?"],
+      ["assistant", ""],
+      ["tool", '{"ok":true}'],
       ["assistant", "80%."],
       ["user", "thanks\n\nReply in: English"],
     ]);
+  });
+
+  it("shortens what an old call was given", async () => {
+    const { conversation, requests } = setup([calls(call("app_open", { name: "n".repeat(500) })), text("Open."), text("Hi.")]);
+    await conversation.run("open it");
+    await conversation.run("thanks");
+    const old = requests[2]!.messages.flatMap((m) => (m.role === "assistant" ? m.toolCalls : []));
+    expect(JSON.parse(old[0]!.arguments)).toEqual({ name: `${"n".repeat(80)}…` });
   });
 
   it("drops the oldest turns to stay under the prompt budget", async () => {
