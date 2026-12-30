@@ -9,6 +9,7 @@ import type {
   PermissionAnswerReply,
   SpeechReply,
 } from "./ipc/ui.js";
+import type { VoiceGetReply } from "./ipc/voice.js";
 import type { PermissionDecision } from "./permission.js";
 
 /**
@@ -46,4 +47,7 @@ export interface TotumApi {
   stopSpeech(): Promise<IslandReply>;
   /** Totum started or stopped speaking. */
   onSpeaking(listener: (payload: unknown) => void): () => void;
+  /** The microphone and what it is open for. */
+  getVoice(): Promise<VoiceGetReply>;
+  onVoice(listener: (payload: unknown) => void): () => void;
 }

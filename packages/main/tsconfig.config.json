@@ -9,6 +9,8 @@
   "include": [
     "electron.vite.config.ts",
     "agent.vite.config.ts",
-    "agent-preload.vite.config.ts"
+    "agent-preload.vite.config.ts",
+    "audio.vite.config.ts",
+    "audio-preload.vite.config.ts"
   ]
 }

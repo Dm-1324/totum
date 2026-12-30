@@ -20,9 +20,9 @@ export interface VoiceKeys {
 }
 
 export const DEFAULT_VOICE_KEYS: VoiceKeys = {
-  holdToTalk: "Ctrl + Space",
-  holdToDictate: "Right Alt",
-  muteEverything: "Ctrl + Shift + M",
+  holdToTalk: "Right Ctrl",
+  holdToDictate: "Right Ctrl + Right Shift",
+  muteEverything: "Ctrl + Alt + Shift + M",
 };
 
 export interface VoiceOption {
@@ -30,6 +30,10 @@ export interface VoiceOption {
   readonly name: string;
   readonly description: string;
 }
+
+/** Waking and following up can pick up words not meant for Totum, and a free model may keep them. */
+export const PAID_NOTE =
+  "Off until Totum has a paid model provider: a free one may use what it overhears. Holding the talk key is always fine.";
 
 export const RECORD_GOAL = 3;
 
@@ -178,7 +182,7 @@ export function VoiceSettings({
           <div>
             <h1 className="totum-settings-h1">Voice</h1>
             <p className="totum-settings-lead">
-              All listening and speaking runs on this laptop. Nothing is recorded or sent.
+              {"Your voice stays on this laptop. The words go to Totum's model, like typing."}
             </p>
           </div>
 
@@ -186,6 +190,7 @@ export function VoiceSettings({
             <h2 id={wakeHeadingId} className="totum-settings-h2">
               Wake Totum
             </h2>
+            <p className="totum-vs-label-sub">{PAID_NOTE}</p>
 
             <label className="totum-vs-toggle-row">
               <span>
@@ -368,6 +373,7 @@ export function VoiceSettings({
                 />
               </label>
             </div>
+            <p className="totum-vs-label-sub">{`Keep listening: ${PAID_NOTE.charAt(0).toLowerCase()}${PAID_NOTE.slice(1)}`}</p>
 
             <label className="totum-vs-toggle-row">
               <span>

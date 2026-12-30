@@ -7,3 +7,4 @@ export * from "./capability.js";
 export * from "./ui.js";
 export * from "./model.js";
 export * from "./island.js";
+export * from "./voice.js";

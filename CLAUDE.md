@@ -15,7 +15,7 @@ acts on their computer through permissioned capabilities.
 
 Only `packages/host` may touch the OS: files, shell, apps, clipboard, network
 to providers, SQLite, credentials. `packages/agent` and `packages/ui` request
-capabilities over IPC and never import `fs`, `child_process`, `net`, `http(s)`,
+capabilities over IPC; they and `packages/audio` never import `fs`, `child_process`, `net`, `http(s)`,
 `os`, `electron` (ui uses the preload bridge only) or anything from `@totum/host`.
 The agent's model adapter (`packages/agent/src/model/`) has no network: it sends
 model requests agent -> main -> host over the bridge, and host calls the provider (ADR 0008).
@@ -26,6 +26,7 @@ Never work around it; if a task seems to need it, stop and ask.
 
 - `shared`: capability contract, IPC message schemas (zod), shared types. No runtime OS access.
 - `main`: Electron main process. Windows, global hotkey, push-to-talk, IPC routing, starting the agent window and host process.
+- `audio`: hidden sandboxed page that holds the microphone (ADR 0017). No Node, no network, keeps no sound.
 - `ui`: sandboxed renderer. Command bar, task view, approval dialogs.
 - `agent`: hidden sandboxed renderer, no Node (ADR 0004). Agent loop, model adapter, context, memory, budgets.
 - `host`: utility process. Permission engine, grants, tiers, capabilities, audit log, undo.

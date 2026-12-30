@@ -6,6 +6,7 @@ import {
   type CapabilityResult,
   describeIssues,
   type HostAuditRefusal,
+  type Hold,
   type HostQuery,
   type HostQueryReply,
   HostToMain,
@@ -31,6 +32,8 @@ export interface HostClientOptions {
   onFullscreen?: (active: boolean) => void;
   /** Totum started or stopped speaking; false when host goes down. */
   onSpeaking?: (active: boolean) => void;
+  /** The keys held to talk or dictate; null when host goes down. */
+  onHold?: (hold: Hold | null) => void;
   /** Host went down; its open asks are void. */
   onDown?: () => void;
   newId?: () => string;
@@ -96,6 +99,7 @@ export class HostClient {
     for (const [id, waiting] of [...this.#models]) this.#finish(this.#models, id, waiting.fail(reason));
     this.#o.onFullscreen?.(false);
     this.#o.onSpeaking?.(false);
+    this.#o.onHold?.(null);
     this.#o.onDown?.();
   }
 
@@ -201,6 +205,9 @@ export class HostClient {
         return;
       case "speech.changed":
         this.#o.onSpeaking?.(message.active);
+        return;
+      case "hold.changed":
+        this.#o.onHold?.(message.hold);
         return;
       case "reminder.due":
         if (this.#o.onReminder) this.#o.onReminder(message);

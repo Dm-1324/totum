@@ -2,7 +2,7 @@
 import type { ChatSendReply, TotumApi } from "@totum/shared";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { App, APPROVED_MS, DONE_MS } from "./App.js";
+import { App, APPROVED_MS, DONE_MS, MUTE_HINT_MS } from "./App.js";
 import { fakeApi, fakeAskEvents } from "./fake-api.js";
 import { approvalAsk, ASK_2, grantAsk } from "./fixtures.js";
 import { watchPermissionAsks } from "./permission-asks.js";
@@ -15,10 +15,11 @@ afterEach(() => {
 
 function setup(overrides: Partial<TotumApi> = {}) {
   const events = fakeAskEvents();
-  const pushes: Record<"step" | "look" | "open", (payload: unknown) => void> = {
+  const pushes: Record<"step" | "look" | "open" | "voice", (payload: unknown) => void> = {
     step: () => {},
     look: () => {},
     open: () => {},
+    voice: () => {},
   };
   let finish: (reply: ChatSendReply) => void = () => {};
   const api = fakeApi({
@@ -26,6 +27,7 @@ function setup(overrides: Partial<TotumApi> = {}) {
     onStep: (l) => ((pushes.step = l), () => {}),
     onLook: (l) => ((pushes.look = l), () => {}),
     onOpen: (l) => ((pushes.open = l), () => {}),
+    onVoice: (l) => ((pushes.voice = l), () => {}),
     sendMessage: vi.fn(() => new Promise<ChatSendReply>((r) => (finish = r))),
     answerPermission: vi.fn<TotumApi["answerPermission"]>(async () => ({ ok: true })),
     setIslandSize: vi.fn(async () => ({ ok: true as const })),
@@ -325,5 +327,66 @@ describe("spoken replies", () => {
     click("Stop");
     expect(stopSpeech).toHaveBeenCalled();
     expect(api.stopTask).not.toHaveBeenCalled();
+  });
+});
+
+describe("the microphone on the island", () => {
+  const status = { mic: false, muted: false, mode: "idle", talkKey: "Right Ctrl", muteKey: "Ctrl + Alt + Shift + M" };
+  const face = () => screen.queryByTestId("totum-voice-island")?.getAttribute("data-voice-state");
+  const dot = () => screen.queryByTestId("totum-mic-dot");
+
+  it("shows the listening face only once the microphone is really open", () => {
+    const { push } = setup();
+    push("voice", { ...status, mode: "talk" });
+    expect(face()).toBeUndefined();
+    expect(dot()).toBeNull();
+    push("voice", { ...status, mode: "talk", mic: true });
+    expect(face()).toBe("push-to-talk");
+    expect(screen.getByText("Right Ctrl")).toBeTruthy();
+    push("voice", { ...status, mode: "dictate", mic: true });
+    expect(face()).toBe("dictation");
+  });
+
+  it("keeps a teal dot until the microphone is closed, even after the key is let go", () => {
+    const { push } = setup();
+    push("voice", { ...status, mic: true });
+    expect(face()).toBeUndefined();
+    expect(dot()).toBeTruthy();
+    push("voice", status);
+    expect(dot()).toBeNull();
+  });
+
+  it("a question stays on screen while the user talks, with the dot", async () => {
+    const { push, events } = setup();
+    act(() => events.ask(grantAsk()));
+    push("voice", { ...status, mode: "talk", mic: true });
+    expect(state()).toBe("ask");
+    expect(dot()).toBeTruthy();
+  });
+
+  it("muted: says how to unmute, then stays as the small muted pill", async () => {
+    const { push } = setup();
+    push("voice", { ...status, muted: true });
+    expect(face()).toBe("muted");
+    expect(screen.getByText("Ctrl + Alt + Shift + M to unmute")).toBeTruthy();
+    await wait(MUTE_HINT_MS);
+    expect(face()).toBeUndefined();
+    expect(state()).toBe("muted");
+    push("voice", status);
+    expect(state()).toBe("rest");
+  });
+
+  it("says why the microphone couldn't be used", () => {
+    const { push } = setup();
+    push("voice", { ...status, problem: "denied" });
+    expect(screen.getByText(/Windows is blocking the microphone/)).toBeTruthy();
+  });
+
+  it("reads the current state on load, and ignores malformed events", async () => {
+    const { push } = setup({ getVoice: async () => ({ ok: true, status: { ...status, mode: "idle", mic: true } }) });
+    await wait(0);
+    expect(dot()).toBeTruthy();
+    push("voice", { mic: false });
+    expect(dot()).toBeTruthy();
   });
 });

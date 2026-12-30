@@ -59,11 +59,11 @@ describe("VoiceIsland", () => {
 
   it("renders push-to-talk with listening text and Hold hotkey hint", () => {
     mockReducedMotion(false);
-    render(<VoiceIsland state="push-to-talk" pushToTalkKey="Ctrl + Space" />);
+    render(<VoiceIsland state="push-to-talk" pushToTalkKey="Right Ctrl" />);
 
     expect(screen.getByTestId("totum-voice-island").getAttribute("data-mic-open")).toBe("true");
     expect(screen.getByText("Listening while you hold")).toBeTruthy();
-    expect(screen.getByText("Ctrl + Space")).toBeTruthy();
+    expect(screen.getByText("Right Ctrl")).toBeTruthy();
     expect(screen.getByTestId("totum-pill").getAttribute("data-ring")).toBe("teal");
   });
 
@@ -122,7 +122,7 @@ describe("VoiceIsland", () => {
 
   it("renders muted with muted eyes, mic-off icon, unmute hint and zero teal", () => {
     mockReducedMotion(false);
-    const { container } = render(<VoiceIsland state="muted" muteKey="Ctrl + Shift + M" />);
+    const { container } = render(<VoiceIsland state="muted" muteKey="Ctrl + Alt + Shift + M" />);
 
     expect(isVoiceMicOpen("muted")).toBe(false);
     expect(screen.getByTestId("totum-voice-island").getAttribute("data-mic-open")).toBe("false");
@@ -130,7 +130,7 @@ describe("VoiceIsland", () => {
     expect(screen.getByTestId("totum-pill").getAttribute("data-ring")).toBe("none");
     expect(screen.getByTestId("totum-pill").style.height).toBe("46px");
     expect(screen.getByRole("img", { name: "Microphone off" })).toBeTruthy();
-    expect(screen.getByText("Ctrl + Shift + M to unmute")).toBeTruthy();
+    expect(screen.getByText("Ctrl + Alt + Shift + M to unmute")).toBeTruthy();
 
     // Teal only when the mic is open.
     expectNoTeal(container);

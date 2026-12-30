@@ -82,6 +82,8 @@ export interface IslandPillProps {
   radius?: number | undefined;
   /** Subtle outer ring highlight. Use teal only when the mic is open. */
   ring?: PillRing | undefined;
+  /** The microphone really is open, whatever this state is showing: a small steady teal dot. */
+  micOpen?: boolean | undefined;
   /** Extra CSS class on the pill shell. */
   className?: string | undefined;
   /** Current step text shown in `act` state. */
@@ -143,6 +145,7 @@ export function IslandPill({
   height,
   radius,
   ring = "none",
+  micOpen = false,
   className,
   stepText,
   stepProgress,
@@ -188,6 +191,7 @@ export function IslandPill({
       data-reduced-motion={isReducedMotion ? "true" : "false"}
       style={pillStyle}
     >
+      {micOpen && <span className="totum-pill-mic" data-testid="totum-mic-dot" role="img" aria-label="The microphone is on" />}
       {customCompact ? (
         onClick ? (
           <button

@@ -25,6 +25,11 @@ export function fakeApi(overrides: Partial<TotumApi> = {}): TotumApi {
     setSpeakReplies: async (on) => ({ ok: true, on }),
     stopSpeech: async () => ({ ok: true }),
     onSpeaking: () => () => {},
+    getVoice: async () => ({
+      ok: true,
+      status: { mic: false, muted: false, mode: "idle", talkKey: "Right Ctrl", muteKey: "Ctrl + Alt + Shift + M" },
+    }),
+    onVoice: () => () => {},
     ...overrides,
   };
 }

@@ -25,12 +25,16 @@ import {
   SPEECH_GET,
   SPEECH_SET,
   SPEECH_STOP,
+  VOICE_GET,
+  VOICE_STATE,
+  DEFAULT_VOICE_KEY_SETTINGS,
 } from "@totum/shared";
 import {
   app,
   globalShortcut,
   ipcMain,
   Notification,
+  powerMonitor,
   screen,
   session,
   type IpcMainInvokeEvent,
@@ -38,6 +42,7 @@ import {
 } from "electron";
 import { AgentClient } from "./agent-client.js";
 import { createAgentChild } from "./agent-window.js";
+import { createAudioChild } from "./audio-window.js";
 import { handleChatReset, handleChatSend } from "./chat.js";
 import { HostClient } from "./host-client.js";
 import { DEFAULT_HOTKEY, registerHotkey, type HotkeyStatus } from "./hotkey.js";
@@ -54,6 +59,7 @@ import {
   handleTaskStop,
   handleSpeechSetting,
   handleSpeechStop,
+  handleVoiceGet,
   type IslandDeps,
   handleAuditUndo,
   handleGrantsList,
@@ -69,6 +75,7 @@ import {
 import type { SenderInfo, TrustedRenderer } from "./sender.js";
 import { Supervisor } from "./supervisor.js";
 import { forkUtility } from "./utility.js";
+import { VoiceController } from "./voice.js";
 import { createIslandWindow, createLogWindow, createTray, LOG_SIZE, type UiWindow } from "./windows.js";
 
 
@@ -148,6 +155,7 @@ const hostClient = new HostClient({
   },
   onDown: () => broker.dropAll(),
   onSpeaking: (active) => void toIsland(SPEECH_CHANGED, { active }),
+  onHold: (hold) => voice.held(hold),
   onFullscreen: (active) => {
     fullscreen = active;
     summoned = false;
@@ -190,6 +198,34 @@ const host = new Supervisor({
   onDown: (reason) => hostClient.markDown(reason),
 });
 
+const voice: VoiceController = new VoiceController({
+  post: (message) => audio.post(message),
+  killPage: (reason) => void audio.restart(reason),
+  // Now, not at the next cursor poll: the microphone opens right after this.
+  showIsland: () => {
+    controller?.toCursor();
+    controller?.tick();
+  },
+  changed: (status) => void toIsland(VOICE_STATE, status),
+  keys: () => DEFAULT_VOICE_KEY_SETTINGS,
+  log,
+});
+
+/** The hidden page that holds the microphone (ADR 0017). */
+const audio: Supervisor = new Supervisor({
+  name: "audio",
+  spawn: () =>
+    createAudioChild({
+      pagePath: join(import.meta.dirname, "../audio/index.html"),
+      preloadPath: join(import.meta.dirname, "../audio-preload/audio.cjs"),
+      micWanted: () => voice.mode !== "idle",
+      log,
+    }),
+  log,
+  onMessage: (message) => voice.receive(message),
+  onDown: () => voice.pageDown(),
+});
+
 function showIsland(): void {
   const created = createIslandWindow();
   island = created;
@@ -207,7 +243,7 @@ function showIsland(): void {
     },
     cursor: () => screen.getCursorScreenPoint(),
     displayNearest: (point) => screen.getDisplayNearestPoint(point),
-    visible: () => !fullscreen || summoned || broker.openCount > 0,
+    visible: () => !fullscreen || summoned || broker.openCount > 0 || voice.mode !== "idle" || voice.status.mic,
     onShown: () => broker.shownAll(),
   });
   controller.start();
@@ -290,6 +326,10 @@ ipcMain.handle(TASK_STOP, (event, raw: unknown) => handleTaskStop(senderInfo(eve
 
 ipcMain.handle(SPEECH_STOP, (event, raw: unknown) => handleSpeechStop(senderInfo(event), raw, islandDeps));
 
+ipcMain.handle(VOICE_GET, (event, raw: unknown) =>
+  handleVoiceGet(senderInfo(event), raw, { trusted: () => island?.trusted, log, status: () => voice.status }),
+);
+
 ipcMain.handle(HOTKEY_STATUS, (event, raw: unknown) =>
   handleHotkeyStatus(senderInfo(event), raw, { trusted: () => island?.trusted, log, status: () => hotkey }),
 );
@@ -318,10 +358,24 @@ void app.whenReady().then(() => {
 
   agent.start();
   host.start();
+  audio.start();
   showIsland();
   tray = createTray({ open: openIsland, log: openLogWindow });
   hotkey = registerHotkey((accelerator) => globalShortcut.register(accelerator, openIsland), process.env);
   if (!hotkey.registered) log("warn", "main: couldn't register the hotkey", { hotkey: hotkey.hotkey });
+  if (!globalShortcut.register(DEFAULT_VOICE_KEY_SETTINGS.mute, () => voice.toggleMute())) {
+    log("warn", "main: couldn't register the mute key");
+  }
+  // Two facts: a PC that wakes up is usually still locked.
+  const away = { locked: false, asleep: false };
+  const setAway = (change: Partial<typeof away>) => {
+    Object.assign(away, change);
+    voice.setLocked(away.locked || away.asleep);
+  };
+  powerMonitor.on("lock-screen", () => setAway({ locked: true }));
+  powerMonitor.on("unlock-screen", () => setAway({ locked: false }));
+  powerMonitor.on("suspend", () => setAway({ asleep: true }));
+  powerMonitor.on("resume", () => setAway({ asleep: false }));
 });
 
 app.on("window-all-closed", () => {
@@ -337,9 +391,10 @@ app.on("will-quit", (event) => {
   globalShortcut.unregisterAll();
   // Ahead of host's stop, so nothing keeps talking after Totum closes.
   hostClient.stopSpeech();
+  voice.stop();
   controller?.stop();
   tray?.destroy();
-  void Promise.all([agent.stop(), host.stop()]).finally(() => {
+  void Promise.all([agent.stop(), host.stop(), audio.stop()]).finally(() => {
     stopped = true;
     app.quit();
   });

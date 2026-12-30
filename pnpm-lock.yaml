@@ -27,6 +27,12 @@ importers:
         specifier: workspace:*
         version: link:../shared
 
+  packages/audio:
+    dependencies:
+      '@totum/shared':
+        specifier: workspace:*
+        version: link:../shared
+
   packages/host:
     dependencies:
       '@totum/shared':
@@ -45,6 +51,9 @@ importers:
       '@totum/agent':
         specifier: workspace:*
         version: link:../agent
+      '@totum/audio':
+        specifier: workspace:*
+        version: link:../audio
       '@totum/host':
         specifier: workspace:*
         version: link:../host

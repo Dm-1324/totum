@@ -85,10 +85,14 @@ describe("VoiceSettings", () => {
     render(<VoiceSettings {...makeProps()} />);
 
     expect(screen.getByRole("heading", { name: "Voice", level: 1 })).toBeTruthy();
-    expect(screen.getByText("Ctrl + Space")).toBeTruthy();
-    expect(screen.getByText("Right Alt")).toBeTruthy();
-    expect(screen.getByText("Ctrl + Shift + M")).toBeTruthy();
+    expect(screen.getByText("Right Ctrl")).toBeTruthy();
+    expect(screen.getByText("Right Ctrl + Right Shift")).toBeTruthy();
+    expect(screen.getByText("Ctrl + Alt + Shift + M")).toBeTruthy();
     expect(screen.getByText("Speed: 1.0x")).toBeTruthy();
+    // Honest about what leaves the laptop, and about why waking is off.
+    expect(screen.getByText(/Your voice stays on this laptop\. The words go to Totum's model, like typing\./)).toBeTruthy();
+    expect(screen.queryByText(/Nothing is recorded or sent/)).toBeNull();
+    expect(screen.getAllByText(/off until Totum has a paid model provider/i)).toHaveLength(2);
     expect(screen.getByText("Keep listening after a reply: 8 s")).toBeTruthy();
     expect(screen.getByRole("radiogroup", { name: "Language" })).toBeTruthy();
   });

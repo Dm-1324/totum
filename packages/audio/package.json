@@ -1,0 +1,15 @@
+{
+  "name": "@totum/audio",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Hidden sandboxed page that holds the microphone and plays Totum's voice. No Node, no network, keeps nothing.",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@totum/shared": "workspace:*"
+  }
+}

@@ -1,6 +1,6 @@
 // @totum/host: Utility process: permission engine, capabilities, audit log. The only package with OS access.
 // Entry point when main forks this as an Electron utility process.
-import { HOST_APPDATA_ARG, HOST_DB_ARG, HOST_FOLDER_ARGS, type Log } from "@totum/shared";
+import { DEFAULT_VOICE_KEY_SETTINGS, HOST_APPDATA_ARG, HOST_DB_ARG, HOST_FOLDER_ARGS, type Log } from "@totum/shared";
 import { AuditLog } from "./audit.js";
 import { createTestCapabilities } from "./capabilities/test-capabilities.js";
 import { openDb } from "./db.js";
@@ -10,6 +10,7 @@ import { type HostModel, HostHandler, readyMessage } from "./handler.js";
 import { takeModelConfig, OpenAiCompatibleProvider, unconfiguredProvider } from "./model/openai-compatible.js";
 import { nodeFsProbe } from "./node-fs-probe.js";
 import { watchFullscreen } from "./os/fullscreen.js";
+import { watchHoldKeys } from "./os/hold-keys.js";
 import { windowsVoice } from "./os/speech.js";
 import { Speaker } from "./speaker.js";
 import { Reminders } from "./capabilities/reminder-set.js";
@@ -80,3 +81,5 @@ port.postMessage(readyMessage());
 reminders.start();
 // Main hides the island while a full-screen app runs.
 watchFullscreen({ log, onChange: (active) => port.postMessage({ type: "fullscreen.changed", active }) });
+// The keys held to talk or dictate; main opens the microphone.
+watchHoldKeys({ keys: DEFAULT_VOICE_KEY_SETTINGS, log, onChange: (hold) => port.postMessage({ type: "hold.changed", hold }) });

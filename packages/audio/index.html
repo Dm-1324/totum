@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      The audio page loads its own two scripts (audio.js, worklet.js) and nothing else.
+      connect-src 'none': sound can leave only through the port main hands it (ADR 0017).
+      The audio session's webRequest filter enforces the same as a second layer.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Totum audio</title>
+  </head>
+  <body>
+    <script type="module" src="./src/index.ts"></script>
+  </body>
+</html>

@@ -6,15 +6,17 @@
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
-    "dev": "node -e \"require('electron')\" && pnpm run build:agent:dev && electron-vite dev",
-    "build": "electron-vite build && pnpm run build:agent",
+    "dev": "node -e \"require('electron')\" && pnpm run build:agent:dev && pnpm run build:audio && electron-vite dev",
+    "build": "electron-vite build && pnpm run build:agent && pnpm run build:audio",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.config.json",
     "test": "vitest run --passWithNoTests",
     "build:agent": "vite build -c agent.vite.config.ts && vite build -c agent-preload.vite.config.ts",
-    "build:agent:dev": "vite build -c agent.vite.config.ts --mode development && vite build -c agent-preload.vite.config.ts"
+    "build:agent:dev": "vite build -c agent.vite.config.ts --mode development && vite build -c agent-preload.vite.config.ts",
+    "build:audio": "vite build -c audio.vite.config.ts && vite build -c audio-preload.vite.config.ts"
   },
   "devDependencies": {
     "@totum/agent": "workspace:*",
+    "@totum/audio": "workspace:*",
     "@totum/host": "workspace:*",
     "electron": "^44.5.1",
     "electron-vite": "^5.0.0",

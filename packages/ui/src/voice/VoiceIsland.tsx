@@ -37,9 +37,9 @@ export interface VoiceIslandProps {
   totalSeconds?: number | undefined;
   /** Active target app name shown in `dictation` state (e.g. "Notepad"). */
   targetApp?: string | undefined;
-  /** Hotkey displayed in the `push-to-talk` hint. Defaults to "Ctrl + Space". */
+  /** Hotkey displayed in the `push-to-talk` hint. Defaults to "Right Ctrl". */
   pushToTalkKey?: string | undefined;
-  /** Hotkey displayed in the `muted` hint. Defaults to "Ctrl + Shift + M". */
+  /** Hotkey displayed in the `muted` hint. Defaults to "Ctrl + Alt + Shift + M". */
   muteKey?: string | undefined;
   lookX?: number | undefined;
   lookY?: number | undefined;
@@ -135,8 +135,8 @@ export function VoiceIsland({
   secondsLeft = 5,
   totalSeconds = 8,
   targetApp,
-  pushToTalkKey = "Ctrl + Space",
-  muteKey = "Ctrl + Shift + M",
+  pushToTalkKey = "Right Ctrl",
+  muteKey = "Ctrl + Alt + Shift + M",
   lookX = 0,
   lookY = 0,
   reducedMotion,

@@ -4,6 +4,10 @@
  */
 
 /* Voice island */
+.totum-voice-box {
+  display: inline-block;
+}
+
 .totum-voice-wrap {
   display: inline-flex;
   flex-direction: column;

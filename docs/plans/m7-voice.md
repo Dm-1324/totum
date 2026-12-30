@@ -25,7 +25,7 @@ Plus typecheck, tests, lint and the boundary review.
 ## Slices (one commit each)
 
 1. [x] **Merge `ui-screens`.** A trial merge has no conflicts. All checks green. Nothing rebuilt; the chat and memory screens come along unused.
-2. [ ] **Audio window, mic state, mute.** Hidden mic page, audio channel to the speech process, hold keys, the mute key, `VoiceIsland` wired to the real mic state. Tests: the page has no Node or network; the mic closes on mute, lock, hide and crash.
+2. [x] **Audio window, mic state, mute.** Hidden mic page, audio channel to the speech process, hold keys, the mute key, `VoiceIsland` wired to the real mic state. Tests: the page has no Node or network; the mic closes on mute, lock, hide and crash.
 3. [ ] **Speech process, model download, speech-to-text pick.** Prove `sherpa-onnx-node` in built Electron first. You record 20 phrases; a script reports error rate, speed and memory per model. ADR with the table.
 4. [ ] **Push-to-talk, end to end.** Hold, live transcript, release, normal task flow. Esc cancels before anything is sent.
    - **`/handoff` point:** push-to-talk with the existing Windows voice is usable on its own.

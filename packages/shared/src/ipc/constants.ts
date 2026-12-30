@@ -51,3 +51,13 @@ export const SPEECH_GET = "speech.get";
 export const SPEECH_SET = "speech.set";
 export const SPEECH_STOP = "speech.stop";
 export const SPEECH_CHANGED = "speech.changed";
+
+/**
+ * main -> audio page preload -> audio page (ADR 0017): the control port, and the port
+ * that carries sound straight to the speech process. Only the ports are transferred.
+ */
+export const AUDIO_PORT_CHANNEL = "audio.port";
+export const AUDIO_SOUND_CHANNEL = "audio.sound";
+/** Voice: ui -> main request for the current state; main -> ui event when it changes. */
+export const VOICE_GET = "voice.get";
+export const VOICE_STATE = "voice.state";

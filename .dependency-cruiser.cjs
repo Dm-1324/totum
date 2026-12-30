@@ -22,6 +22,20 @@ module.exports = {
       to: { path: "^electron$|node_modules/electron/" },
     },
     {
+      name: "audio-no-node",
+      severity: "error",
+      comment: "packages/audio is a sandboxed page that holds the microphone (ADR 0017): no Node built-ins, no network code.",
+      from: { path: "^packages/audio/src" },
+      to: { dependencyTypes: ["core"] },
+    },
+    {
+      name: "audio-allowed-imports",
+      severity: "error",
+      comment: "packages/audio may import only its own files, @totum/shared and zod.",
+      from: { path: "^packages/audio/src", pathNot: "\\.test\\.ts$" },
+      to: { pathNot: "^packages/(audio|shared)/|node_modules/zod/" },
+    },
+    {
       name: "ui-no-os",
       severity: "error",
       comment: "The renderer is sandboxed; use the preload bridge (window.totum).",
@@ -61,7 +75,7 @@ module.exports = {
       name: "only-main-reaches-host",
       severity: "error",
       comment: "Nothing imports host internals. Host is reached only through IPC.",
-      from: { path: "^packages/(agent|ui|shared)/" },
+      from: { path: "^packages/(agent|audio|ui|shared)/" },
       to: { path: "^packages/host/|node_modules/@totum/host/" },
     },
     {
@@ -84,7 +98,7 @@ module.exports = {
       name: "shared-depends-on-nothing-internal",
       severity: "error",
       from: { path: "^packages/shared/" },
-      to: { path: "^packages/(agent|ui|main|host)/|node_modules/@totum/(agent|ui|main|host)/" },
+      to: { path: "^packages/(agent|audio|ui|main|host)/|node_modules/@totum/(agent|audio|ui|main|host)/" },
     },
     {
       name: "no-circular",

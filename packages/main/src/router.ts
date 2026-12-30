@@ -34,6 +34,9 @@ import {
   type ReplyLanguage,
   type Schema,
   type UiErrorCode,
+  VoiceGetRequest,
+  type VoiceGetReply,
+  type VoiceStatus,
 } from "@totum/shared";
 import type { AgentClient } from "./agent-client.js";
 import type { HostClient } from "./host-client.js";
@@ -388,4 +391,16 @@ export function handleHotkeyStatus(
     return { ok: false, code: checked.code as "invalid_request" | "untrusted_sender", message: checked.message };
   }
   return { ok: true, ...deps.status() };
+}
+
+export function handleVoiceGet(
+  sender: SenderInfo,
+  raw: unknown,
+  deps: Pick<UiDeps, "trusted" | "log"> & { status: () => VoiceStatus },
+): VoiceGetReply {
+  const checked = guard("voice.get", sender, raw, VoiceGetRequest, deps);
+  if (!checked.ok) {
+    return { ok: false, code: checked.code as "invalid_request" | "untrusted_sender", message: checked.message };
+  }
+  return { ok: true, status: deps.status() };
 }

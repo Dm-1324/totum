@@ -26,6 +26,9 @@ import {
   SPEECH_SET,
   SPEECH_STOP,
   type SpeechReply,
+  VOICE_GET,
+  VOICE_STATE,
+  type VoiceGetReply,
   type GrantsListReply,
   type GrantsRevokeReply,
   PERMISSION_ANSWER,
@@ -69,6 +72,8 @@ const api: TotumApi = {
   setSpeakReplies: (on) => ipcRenderer.invoke(SPEECH_SET, { on }) as Promise<SpeechReply>,
   stopSpeech: () => ipcRenderer.invoke(SPEECH_STOP, {}) as Promise<IslandReply>,
   onSpeaking: (listener) => subscribe(SPEECH_CHANGED, listener),
+  getVoice: () => ipcRenderer.invoke(VOICE_GET, {}) as Promise<VoiceGetReply>,
+  onVoice: (listener) => subscribe(VOICE_STATE, listener),
 };
 
 contextBridge.exposeInMainWorld("totum", api);

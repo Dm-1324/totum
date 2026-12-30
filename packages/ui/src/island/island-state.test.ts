@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type IslandInputs, islandState } from "./island-state.js";
 
-const idle: IslandInputs = { asking: false, approved: false, open: false, busy: false, speaking: false, step: undefined, done: false };
+const idle: IslandInputs = { asking: false, approved: false, open: false, busy: false, speaking: false, muted: false, step: undefined, done: false };
 
 describe("islandState", () => {
   it.each<[Partial<IslandInputs>, string]>([

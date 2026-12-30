@@ -1,14 +1,20 @@
-import { type AuditEntry, IslandLook, IslandStep, NOT_DONE, type PermissionDecision, type TotumApi, UiSpeaking } from "@totum/shared";
+import { type AuditEntry, IslandLook, IslandStep, NOT_DONE, type PermissionDecision, type TotumApi, UiSpeaking, VoiceStatus } from "@totum/shared";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { IslandApproval } from "./island/IslandApproval.js";
 import { IslandOpen, type OpenReply } from "./island/IslandOpen.js";
 import { IslandPill, PILL_SIZES } from "./island/IslandPill.js";
 import { islandState } from "./island/island-state.js";
 import { recentItems, type SessionTask } from "./island/recent.js";
+import { type VoiceFace, voiceFace, VOICE_PROBLEMS } from "./voice-face.js";
+import { VoiceIsland } from "./voice/VoiceIsland.js";
 import type { PermissionAsks } from "./permission-asks.js";
 
 export const APPROVED_MS = 800;
 export const DONE_MS = 4_000;
+/** How long "… to unmute" stays before the small muted pill. */
+export const MUTE_HINT_MS = 4_000;
+/** Until the voice pill has been measured. */
+const VOICE_SIZE = { width: 300, height: 100 };
 const UNREACHABLE = "Couldn't reach Totum. Try again, or restart Totum if this keeps happening.";
 
 /** The pill's one line: the reply, or for a task that didn't get done, what wasn't. */
@@ -40,6 +46,10 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   const [speaking, setSpeaking] = useState(false);
   const speakingRef = useRef(speaking);
   speakingRef.current = speaking;
+  const [voice, setVoice] = useState<VoiceStatus | undefined>();
+  const [muteHint, setMuteHint] = useState(false);
+  const [voiceSize, setVoiceSize] = useState(VOICE_SIZE);
+  const voiceBox = useRef<HTMLDivElement>(null);
   const [speakReplies, setSpeakReplies] = useState<boolean | undefined>();
   const [step, setStep] = useState<string | undefined>();
   const [done, setDone] = useState<OpenReply | undefined>();
@@ -58,7 +68,10 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   const [startedAt] = useState(() => Date.now());
   const nextTask = useRef(0);
 
-  const state = islandState({ asking: first !== undefined, approved, open, busy, speaking, step, done: done !== undefined });
+  const micOpen = voice?.mic === true;
+  const muted = voice?.muted === true;
+  const state = islandState({ asking: first !== undefined, approved, open, busy, speaking, muted, step, done: done !== undefined });
+  const face: VoiceFace | undefined = voiceFace(state, voice, muteHint);
 
   useEffect(() => {
     const offs = [
@@ -74,6 +87,10 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
         const parsed = UiSpeaking.safeParse(payload);
         if (parsed.success) setSpeaking(parsed.data.active);
       }),
+      api.onVoice((payload) => {
+        const parsed = VoiceStatus.safeParse(payload);
+        if (parsed.success) setVoice(parsed.data);
+      }),
       api.onOpen(() => {
         setOpen(true);
         setFocusSignal((n) => n + 1);
@@ -81,6 +98,42 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
     ];
     return () => offs.forEach((off) => off());
   }, [api]);
+
+  // The state when this page loaded, unless a newer one has arrived since.
+  useEffect(() => {
+    void api.getVoice().then(
+      (answer) => {
+        if (answer.ok) setVoice((newer) => newer ?? answer.status);
+      },
+      () => {},
+    );
+  }, [api]);
+
+  useEffect(() => {
+    setMuteHint(muted);
+    if (!muted) return;
+    const timer = setTimeout(() => setMuteHint(false), MUTE_HINT_MS);
+    return () => clearTimeout(timer);
+  }, [muted]);
+
+  const problem = voice?.problem;
+  useEffect(() => {
+    if (problem) setDone({ text: VOICE_PROBLEMS[problem], error: true, failed: true });
+  }, [problem]);
+
+  // The voice pill is as wide as its words.
+  useLayoutEffect(() => {
+    const box = voiceBox.current;
+    if (!box) return;
+    const measure = () => {
+      if (box.offsetWidth > 0) setVoiceSize({ width: Math.min(800, Math.ceil(box.offsetWidth)), height: Math.ceil(box.offsetHeight) });
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [face]);
 
   // Clicking away or Escape puts the open view back into the pill. A question
   // stays up: an app coming to the front must not put it away unanswered.
@@ -170,13 +223,14 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
     };
   }, [api, state]);
 
-  const { width } = PILL_SIZES[state];
+  const width = face ? voiceSize.width : PILL_SIZES[state].width;
   // Room below the top margin and the shadow; main accepts at most 1000.
   const maxHeight = Math.min(1000, Math.max(PILL_SIZES.open.height, window.screen.availHeight - 54));
-  const height =
+  const pillHeight =
     state === "ask" || state === "open"
       ? Math.min(maxHeight, Math.max(PILL_SIZES[state].height, contentHeight))
       : PILL_SIZES[state].height;
+  const height = face ? voiceSize.height : pillHeight;
   useEffect(() => {
     void api.setIslandSize({ width, height });
   }, [api, width, height]);
@@ -252,11 +306,29 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   const current = first && answering?.id === first.id ? answering : undefined;
   const rows = state === "open" ? recentItems(session, entries, startedAt, Date.now()) : [];
 
+  if (face && voice) {
+    return (
+      <div className="totum-stage">
+        <div ref={voiceBox} className="totum-voice-box">
+          <VoiceIsland
+            state={face}
+            pushToTalkKey={voice.talkKey}
+            muteKey={voice.muteKey}
+            lookX={look.x}
+            lookY={look.y}
+            onClick={face === "muted" ? () => setOpen(true) : undefined}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="totum-stage">
       <IslandPill
         state={state}
-        height={height}
+        height={pillHeight}
+        micOpen={micOpen}
         stepText={step}
         resultText={done && resultLine(done)}
         failed={done?.failed}
