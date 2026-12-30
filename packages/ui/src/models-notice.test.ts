@@ -18,6 +18,13 @@ describe("modelsNotice", () => {
     expect(modelsNotice(undefined)).toBeUndefined();
   });
 
+  it("says so in every state when the files don't go to the usual folder", () => {
+    const dir = "C:\\Users\\x\\AppData\\Local\\Totum\\models";
+    for (const state of ["missing", "downloading", "failed", "ready"] as const) {
+      expect(modelsNotice(status({ state, dir, fallback: true }))?.text).toContain(`couldn't be made private to you, so voice files go in ${dir}`);
+    }
+  });
+
   it("says what went wrong and offers another try for the rest", () => {
     const notice = modelsNotice(status({ state: "failed", problem: "offline", doneBytes: 700_000_000 }));
     expect(notice?.text).toBe("The voice download stopped: the connection was lost. Still to get: 16 MB, saved in D:\\Totum\\models.");

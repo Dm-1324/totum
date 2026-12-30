@@ -95,8 +95,8 @@ async function measure() {
   const vite = await createServer({ configFile: false, root, logLevel: "error", server: { middlewareMode: true, ws: false, watch: null }, appType: "custom", optimizeDeps: { noDiscovery: true } });
   const { createEngine } = await vite.ssrLoadModule("/packages/host/src/speech/engine.ts");
   const { SPEECH_MODELS } = await vite.ssrLoadModule("/packages/host/src/models/catalogue.ts");
-  const { defaultModelsDir } = await vite.ssrLoadModule("/packages/host/src/models/store.ts");
-  const modelsDir = arg("models") ?? defaultModelsDir();
+  const { modelsFolders } = await vite.ssrLoadModule("/packages/host/src/models/store.ts");
+  const modelsDir = arg("models") ?? modelsFolders().find(({ dir }) => existsSync(dir))?.dir ?? "Totum's models folder";
   const folder = (name) => join(modelsDir, name, SPEECH_MODELS.find((m) => m.name === name).version);
   for (const { name, files } of SPEECH_MODELS) {
     for (const file of files) if (!existsSync(join(folder(name), file.name))) throw new Error(`${name} isn't in ${modelsDir}. Download the voice models in Totum first.`);

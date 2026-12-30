@@ -143,6 +143,8 @@ export const ModelsStatus = z
     totalBytes: z.number().int().nonnegative(),
     /** Where they are, or will be. Empty when there is nowhere to put them. */
     dir: z.string().max(1000),
+    /** The usual folder couldn't be made private to the user, so `dir` is the second choice. */
+    fallback: z.literal(true).optional(),
   })
   .strict();
 export type ModelsStatus = z.infer<typeof ModelsStatus>;

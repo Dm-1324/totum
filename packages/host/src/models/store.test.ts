@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ModelsStatus } from "@totum/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Model, SPEECH_MODELS } from "./catalogue.js";
-import { defaultModelsDir, ModelStore } from "./store.js";
+import { type ModelsFolder, ModelStore, modelsFolders } from "./store.js";
 
 let dir: string;
 beforeEach(() => (dir = mkdtempSync(join(tmpdir(), "totum-models-"))));
@@ -20,11 +20,12 @@ const model = (sha256 = createHash("sha256").update(BODY).digest("hex")): Model 
   files: [{ name: "a.onnx", url: "https://example.com/a.onnx", bytes: BODY.length, sha256 }],
 });
 
-function setup(options: { body?: string; sha256?: string; free?: number; dir?: string | undefined } = {}) {
+function setup(options: { body?: string; sha256?: string; free?: number; folders?: ModelsFolder[]; lock?: (dir: string) => Promise<boolean> } = {}) {
   const seen: ModelsStatus[] = [];
   const get = vi.fn(async () => new Response(options.body ?? BODY));
   const store = new ModelStore({
-    dir: "dir" in options ? options.dir : dir,
+    folders: options.folders ?? [{ dir, lock: false }],
+    lock: options.lock ?? (async () => true),
     models: [model(options.sha256)],
     changed: (status) => seen.push(status),
     log: () => {},
@@ -91,7 +92,7 @@ describe("the model store", () => {
     const full = setup({ free: 1000 });
     await full.store.download();
     expect(full.store.status.problem).toBe("no_space");
-    const none = setup({ dir: undefined });
+    const none = setup({ folders: [] });
     await none.store.download();
     expect(none.store.status.problem).toBe("no_folder");
     expect(full.get).not.toHaveBeenCalled();
@@ -105,12 +106,60 @@ describe("the model store", () => {
   });
 });
 
+describe("the folder on D:", () => {
+  const first = () => join(dir, "Totum", "models");
+  const second = () => join(dir, "local", "models");
+  const folders = () => [{ dir: first(), lock: true }, { dir: second(), lock: false }];
+
+  it("is locked, with the parent made for it, before anything is written there", async () => {
+    const locked: string[] = [];
+    const lock = async (path: string) => {
+      expect(readdirSync(first())).toEqual([]);
+      return locked.push(path) > 0;
+    };
+    const { store } = setup({ folders: folders(), lock });
+    await store.download();
+    expect(locked).toEqual([join(dir, "Totum"), first()]);
+    expect(store.status).toMatchObject({ state: "ready", dir: first() });
+    expect(store.status.fallback).toBeUndefined();
+  });
+
+  it("leaves a parent that was already there alone", async () => {
+    mkdirSync(join(dir, "Totum"));
+    const lock = vi.fn(async () => true);
+    await setup({ folders: folders(), lock }).store.download();
+    expect(lock.mock.calls).toEqual([[first()]]);
+  });
+
+  it("that can't be locked is given up for the next one, and the status says so", async () => {
+    const { store, seen } = setup({ folders: folders(), lock: async () => false });
+    await store.download();
+    expect(store.status).toMatchObject({ state: "ready", dir: second(), fallback: true });
+    expect(seen.find((s) => s.state === "downloading")).toMatchObject({ dir: second(), fallback: true });
+    expect(existsSync(join(dir, "Totum"))).toBe(false);
+    // The next start finds the files there, without trying the first again.
+    const again = setup({ folders: folders(), lock: async () => false });
+    await again.store.check();
+    expect(again.store.status).toMatchObject({ state: "ready", dir: second() });
+    expect(again.get).not.toHaveBeenCalled();
+  });
+
+  it("isn't trusted at a later start if it can't be locked any more, and its files are kept", async () => {
+    await setup({ folders: folders() }).store.download();
+    const { store } = setup({ folders: folders(), lock: async () => false });
+    await store.check();
+    expect(store.status).toMatchObject({ state: "missing", dir: second(), fallback: true });
+    expect(existsSync(join(first(), "m", "1", "a.onnx"))).toBe(true);
+  });
+});
+
 describe("where and what", () => {
   it("prefers D:, and falls back to local app data", () => {
     const env = { LOCALAPPDATA: "C:\\Users\\x\\AppData\\Local" };
-    expect(defaultModelsDir(env, () => true)).toBe("D:\\Totum\\models");
-    expect(defaultModelsDir(env, () => false)).toBe("C:\\Users\\x\\AppData\\Local\\Totum\\models");
-    expect(defaultModelsDir({}, () => false)).toBeUndefined();
+    const local = { dir: "C:\\Users\\x\\AppData\\Local\\Totum\\models", lock: false };
+    expect(modelsFolders(env, () => true)).toEqual([{ dir: "D:\\Totum\\models", lock: true }, local]);
+    expect(modelsFolders(env, () => false)).toEqual([local]);
+    expect(modelsFolders({}, () => false)).toEqual([]);
   });
 
   it("every file has a pinned https address, a size and a SHA-256", () => {

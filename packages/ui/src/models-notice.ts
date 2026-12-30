@@ -19,18 +19,20 @@ const mb = (bytes: number) => Math.ceil(bytes / 1e6);
 export function modelsNotice(status: ModelsStatus | undefined): ModelsNotice | undefined {
   if (!status) return undefined;
   const { state, doneBytes, totalBytes, dir, problem } = status;
+  const elsewhere = status.fallback ? ` The usual folder on D: couldn't be made private to you, so voice files go in ${dir}.` : "";
   const left = `${mb(totalBytes - doneBytes)} MB, saved in ${dir}`;
   switch (state) {
     case "checking":
-    case "ready":
       return undefined;
+    case "ready":
+      return elsewhere ? { text: `Voice is ready.${elsewhere}` } : undefined;
     case "downloading":
-      return { text: `Downloading voice: ${Math.floor(doneBytes / 1e6)} of ${mb(totalBytes)} MB` };
+      return { text: `Downloading voice: ${Math.floor(doneBytes / 1e6)} of ${mb(totalBytes)} MB${elsewhere && `.${elsewhere}`}` };
     case "failed":
-      return { text: `${PROBLEMS[problem ?? "failed"]} Still to get: ${left}.`, button: "Try again" };
+      return { text: `${PROBLEMS[problem ?? "failed"]} Still to get: ${left}.${elsewhere}`, button: "Try again" };
     case "missing":
       return {
-        text: `To talk to Totum, download its voice files once: ${left}. Models by Udgam Labs, NVIDIA (CC BY 4.0) and Silero.`,
+        text: `To talk to Totum, download its voice files once: ${left}. Models by Udgam Labs, NVIDIA (CC BY 4.0) and Silero.${elsewhere}`,
         button: "Download",
       };
   }

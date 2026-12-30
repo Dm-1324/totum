@@ -3,16 +3,25 @@
 // the folder may be one other programs can write to (ADR 0019).
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
-import { mkdir, open, rename, rm, stat, statfs } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { mkdir, open, rename, rm, rmdir, stat, statfs } from "node:fs/promises";
+import { dirname, isAbsolute, join } from "node:path";
 import type { Log, ModelsProblem, ModelsStatus } from "@totum/shared";
+import { lockFolder } from "../os/lock-folder.js";
 import type { Model, ModelFile } from "./catalogue.js";
 
-/** D:\Totum\models, or the user's local app data when there is no D: drive. */
-export function defaultModelsDir(env: Record<string, string | undefined> = process.env, exists: (path: string) => boolean = existsSync): string | undefined {
-  if (exists("D:\\")) return join("D:\\", "Totum", "models");
+export interface ModelsFolder {
+  dir: string;
+  /** Other accounts may write there by default: it must be locked before use. */
+  lock: boolean;
+}
+
+/** Where models may live, best first: D:\Totum\models, then the user's local app data. */
+export function modelsFolders(env: Record<string, string | undefined> = process.env, exists: (path: string) => boolean = existsSync): ModelsFolder[] {
+  const folders: ModelsFolder[] = [];
+  if (exists("D:\\")) folders.push({ dir: join("D:\\", "Totum", "models"), lock: true });
   const local = env["LOCALAPPDATA"];
-  return local && isAbsolute(local) ? join(local, "Totum", "models") : undefined;
+  if (local && isAbsolute(local)) folders.push({ dir: join(local, "Totum", "models"), lock: false });
+  return folders;
 }
 
 const REPORT_MS = 250;
@@ -28,12 +37,13 @@ class ModelsError extends Error {
 }
 
 export interface ModelStoreOptions {
-  dir: string | undefined;
+  folders: readonly ModelsFolder[];
   models: readonly Model[];
   changed: (status: ModelsStatus) => void;
   log: Log;
   fetch?: typeof fetch;
   freeBytes?: (dir: string) => Promise<number>;
+  lock?: (dir: string) => Promise<boolean>;
 }
 
 export class ModelStore {
@@ -45,7 +55,7 @@ export class ModelStore {
   constructor(options: ModelStoreOptions) {
     this.#o = options;
     this.#total = options.models.flatMap((m) => m.files).reduce((sum, f) => sum + f.bytes, 0);
-    this.#status = { state: "checking", doneBytes: 0, totalBytes: this.#total, dir: options.dir ?? "" };
+    this.#status = { state: "checking", doneBytes: 0, totalBytes: this.#total, dir: options.folders[0]?.dir ?? "" };
   }
 
   get status(): ModelsStatus {
@@ -55,6 +65,7 @@ export class ModelStore {
   /** Are all the files here and right? Downloads nothing. */
   check(): Promise<void> {
     return this.#run(async () => {
+      await this.#choose(false);
       const missing = await this.#missing();
       this.#set({ state: missing.length === 0 ? "ready" : "missing", doneBytes: this.#total - bytesOf(missing) });
     });
@@ -63,6 +74,7 @@ export class ModelStore {
   /** Fetches what is missing or wrong. The user asked for it. */
   download(): Promise<void> {
     return this.#run(async () => {
+      await this.#choose(true);
       const missing = await this.#missing();
       let done = this.#total - bytesOf(missing);
       this.#set({ state: "downloading", doneBytes: done });
@@ -101,9 +113,52 @@ export class ModelStore {
     this.#set({ state: "downloading", doneBytes });
   }
 
+  /**
+   * Picks the first folder that is there (or can be made) and is safe to use.
+   * One that can't be locked is passed over, and the island says so.
+   */
+  async #choose(create: boolean): Promise<void> {
+    let refused = false;
+    for (const { dir, lock } of this.#o.folders) {
+      if (!create && !existsSync(dir)) continue;
+      if (await this.#open(dir, lock)) return this.#use(dir, refused);
+      this.#o.log("warn", "host: a models folder can't be used", { dir });
+      refused = true;
+    }
+    if (create) throw new ModelsError("no_folder");
+    // None there yet: a download goes to the first that wasn't refused.
+    const next = this.#o.folders[refused ? 1 : 0];
+    this.#use(next?.dir ?? "", refused);
+  }
+
+  #use(dir: string, fallback: boolean): void {
+    const { fallback: _old, ...rest } = this.#status;
+    this.#status = { ...rest, dir, ...(fallback ? { fallback } : {}) };
+  }
+
+  /** Makes the folder if needed, and locks it (and a parent made for it) when it has to be. */
+  async #open(dir: string, lock: boolean): Promise<boolean> {
+    const parent = dirname(dir);
+    const newDir = !existsSync(dir);
+    const newParent = !existsSync(parent);
+    try {
+      await mkdir(dir, { recursive: true });
+      if (!lock) return true;
+      const lockIt = this.#o.lock ?? lockFolder;
+      // A parent others can rename would let them swap the whole folder.
+      if ((!newParent || (await lockIt(parent))) && (await lockIt(dir))) return true;
+    } catch {
+      // Not usable; tidied up below.
+    }
+    // Only folders made just now, and only while empty.
+    if (newDir) await rmdir(dir).catch(() => {});
+    if (newParent) await rmdir(parent).catch(() => {});
+    return false;
+  }
+
   #dirOf(model: Model): string {
-    if (!this.#o.dir) throw new ModelsError("no_folder");
-    return join(this.#o.dir, model.name, model.version);
+    if (!this.#status.dir) throw new ModelsError("no_folder");
+    return join(this.#status.dir, model.name, model.version);
   }
 
   async #missing(): Promise<Array<{ dir: string; file: ModelFile }>> {
@@ -116,14 +171,7 @@ export class ModelStore {
   }
 
   async #room(bytes: number): Promise<void> {
-    const dir = this.#o.dir;
-    if (!dir) throw new ModelsError("no_folder");
-    try {
-      await mkdir(dir, { recursive: true });
-    } catch {
-      throw new ModelsError("no_folder");
-    }
-    const free = await (this.#o.freeBytes ?? freeBytes)(dir);
+    const free = await (this.#o.freeBytes ?? freeBytes)(this.#status.dir);
     if (free < bytes + SPARE_BYTES) throw new ModelsError("no_space");
   }
 

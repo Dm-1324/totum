@@ -10,6 +10,10 @@ full on the user's laptop.
 
 ## Decision
 - Folder: `D:\Totum\models\<name>\<version>\`, or `%LOCALAPPDATA%\Totum\models` without a D: drive.
+- D: usually lets every account on the PC change files, so host locks the folder before using it:
+  `icacls` (arguments as an array) removes inherited rights and leaves the current user and SYSTEM
+  only. The same goes for `D:\Totum` if host made it. This is redone and read back at every start.
+  If it fails, `%LOCALAPPDATA%\Totum\models` is used instead and the island says so.
 - Only host downloads, only after the user clicks, and only the files in
   `packages/host/src/models/catalogue.ts`: https addresses at a pinned revision, with exact size and
   SHA-256. No message can name an address or a file.
@@ -26,5 +30,3 @@ full on the user's laptop.
 ## Consequences
 The download is 716 MB. A download that breaks off starts that file again. A program running as the
 user could still swap a file between the check and the load; it could equally change Totum itself.
-On D: Windows usually lets every account on the PC change files, so another account could do it too.
-That is accepted for a one-person laptop; on a shared PC the folder should be under `%LOCALAPPDATA%`.

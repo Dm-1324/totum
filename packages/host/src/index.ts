@@ -9,7 +9,7 @@ import { GrantStore } from "./grants.js";
 import { type HostModel, HostHandler, readyMessage } from "./handler.js";
 import { takeModelConfig, OpenAiCompatibleProvider, unconfiguredProvider } from "./model/openai-compatible.js";
 import { SPEECH_MODELS } from "./models/catalogue.js";
-import { defaultModelsDir, ModelStore } from "./models/store.js";
+import { ModelStore, modelsFolders } from "./models/store.js";
 import { nodeFsProbe } from "./node-fs-probe.js";
 import { watchFullscreen } from "./os/fullscreen.js";
 import { watchHoldKeys } from "./os/hold-keys.js";
@@ -77,7 +77,7 @@ if (modelConfig) {
 
 const speaker = new Speaker(db, windowsVoice(), (active) => port.postMessage({ type: "speech.changed", active }), log);
 const models = new ModelStore({
-  dir: defaultModelsDir(),
+  folders: modelsFolders(),
   models: SPEECH_MODELS,
   changed: (status) => port.postMessage({ type: "models.changed", status }),
   log,
