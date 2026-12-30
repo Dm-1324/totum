@@ -27,12 +27,12 @@ Plus typecheck, tests, lint and the boundary review.
 1. [x] **Merge `ui-screens`.** A trial merge has no conflicts. All checks green. Nothing rebuilt; the chat and memory screens come along unused.
 2. [x] **Audio window, mic state, mute.** Hidden mic page, audio channel to the speech process, hold keys, the mute key, `VoiceIsland` wired to the real mic state. Tests: the page has no Node or network; the mic closes on mute, lock, hide and crash.
 3. [x] **Speech process, model download, speech-to-text pick.** Prove `sherpa-onnx-node` in built Electron first. You record 20 phrases; a script reports error rate, speed and memory per model. ADR with the table.
-4. [ ] **Push-to-talk, end to end.** Hold, live transcript, release, normal task flow. Esc cancels before anything is sent.
+4. [x] **Push-to-talk, end to end.** Hold, live transcript, release, normal task flow. Esc cancels before anything is sent.
    - **`/handoff` point:** push-to-talk with the existing Windows voice is usable on its own.
 5. [ ] **Kokoro voice.** Spoken sentence by sentence, Hindi and English, speed, samples, Stop. Windows voice as fallback.
-6. [ ] **Wake and settings.** "Hey Totum", own phrase, double clap, and `VoiceSettings` wired and saved. All three wake options start off.
+6. [ ] **Wake and settings.** Also the model credits (Parakeet is CC-BY-4.0). "Hey Totum", own phrase, double clap, and `VoiceSettings` wired and saved. All three wake options start off.
 7. [ ] **Conversation.** Follow-up window, talk over it, "bas" / "that's all". Taint still resets only with the conversation.
-8. [ ] **Dictation.** Hold, speak, text typed at the cursor.
+8. [ ] **Dictation.** Hold, speak, text typed at the cursor. Until then its keys only cancel a talk (`VoiceController.mode`).
 
 Close: boundary review, fixes, live check, `/handoff`.
 

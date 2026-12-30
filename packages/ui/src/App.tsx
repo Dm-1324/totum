@@ -1,11 +1,12 @@
-import { type AuditEntry, IslandLook, IslandStep, NOT_DONE, type PermissionDecision, type TotumApi, UiSpeaking, VoiceStatus } from "@totum/shared";
+import { type AuditEntry, IslandLook, IslandStep, ModelsStatus, NOT_DONE, type PermissionDecision, type TotumApi, UiSpeaking, VoiceHeard, VoiceStatus } from "@totum/shared";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { IslandApproval } from "./island/IslandApproval.js";
 import { IslandOpen, type OpenReply } from "./island/IslandOpen.js";
 import { IslandPill, PILL_SIZES } from "./island/IslandPill.js";
 import { islandState } from "./island/island-state.js";
 import { recentItems, type SessionTask } from "./island/recent.js";
-import { type VoiceFace, voiceFace, VOICE_PROBLEMS } from "./voice-face.js";
+import { modelsNotice } from "./models-notice.js";
+import { transcriptTail, type VoiceFace, voiceFace, VOICE_FIXES, VOICE_PROBLEMS } from "./voice-face.js";
 import { VoiceIsland } from "./voice/VoiceIsland.js";
 import type { PermissionAsks } from "./permission-asks.js";
 
@@ -47,6 +48,7 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
   const speakingRef = useRef(speaking);
   speakingRef.current = speaking;
   const [voice, setVoice] = useState<VoiceStatus | undefined>();
+  const [models, setModels] = useState<ModelsStatus | undefined>();
   const [muteHint, setMuteHint] = useState(false);
   const [voiceSize, setVoiceSize] = useState(VOICE_SIZE);
   const voiceBox = useRef<HTMLDivElement>(null);
@@ -70,7 +72,7 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
 
   const micOpen = voice?.mic === true;
   const muted = voice?.muted === true;
-  const state = islandState({ asking: first !== undefined, approved, open, busy, speaking, muted, step, done: done !== undefined });
+  const state = islandState({ asking: first !== undefined, approved, open, busy, speaking, reading: voice?.reading === true, muted, step, done: done !== undefined });
   const face: VoiceFace | undefined = voiceFace(state, voice, muteHint);
 
   useEffect(() => {
@@ -91,6 +93,10 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
         const parsed = VoiceStatus.safeParse(payload);
         if (parsed.success) setVoice(parsed.data);
       }),
+      api.onModels((payload) => {
+        const parsed = ModelsStatus.safeParse(payload);
+        if (parsed.success) setModels(parsed.data);
+      }),
       api.onOpen(() => {
         setOpen(true);
         setFocusSignal((n) => n + 1);
@@ -107,6 +113,12 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
       },
       () => {},
     );
+    void api.getModels().then(
+      (answer) => {
+        if (answer.ok) setModels((newer) => newer ?? answer.status);
+      },
+      () => {},
+    );
   }, [api]);
 
   useEffect(() => {
@@ -118,7 +130,10 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
 
   const problem = voice?.problem;
   useEffect(() => {
-    if (problem) setDone({ text: VOICE_PROBLEMS[problem], error: true, failed: true });
+    if (!problem) return;
+    setDone({ text: VOICE_PROBLEMS[problem], error: false, failed: true });
+    const fix = VOICE_FIXES[problem];
+    if (fix) setReply({ text: fix, error: true, failed: true });
   }, [problem]);
 
   // The voice pill is as wide as its words.
@@ -273,6 +288,27 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
     [api, finish],
   );
 
+  // What was said goes the same way as what is typed.
+  useEffect(
+    () =>
+      api.onHeard((payload) => {
+        const parsed = VoiceHeard.safeParse(payload);
+        if (!parsed.success) return;
+        if (busyRef.current) setDone({ text: VOICE_PROBLEMS.working, error: false, failed: true });
+        else void send(parsed.data.text);
+      }),
+    [api, send],
+  );
+
+  const downloadModels = useCallback(() => {
+    void api.downloadModels().then(
+      (answer) => {
+        if (!answer.ok) setNotice(answer.message);
+      },
+      () => setNotice(UNREACHABLE),
+    );
+  }, [api]);
+
   const newConversation = useCallback(async () => {
     if (busyRef.current) return;
     try {
@@ -312,6 +348,7 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
         <div ref={voiceBox} className="totum-voice-box">
           <VoiceIsland
             state={face}
+            transcript={voice.transcript && transcriptTail(voice.transcript)}
             pushToTalkKey={voice.talkKey}
             muteKey={voice.muteKey}
             lookX={look.x}
@@ -359,7 +396,10 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
               maxHeight={maxHeight}
               items={rows}
               reply={reply}
-            notice={notice}
+              notice={notice}
+              voiceNotice={modelsNotice(models)}
+              onDownloadVoice={downloadModels}
+              talkKey={voice?.talkKey}
               busy={busy}
               speaking={speaking}
               speakReplies={speakReplies}

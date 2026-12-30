@@ -12,6 +12,8 @@ const MAX_PIECE_SAMPLES = SAMPLE_RATE * 20;
 export const PREVIEW_MS = 700;
 /** Sound may still be on its way this long after a turn ended. Later, the microphone is open when it shouldn't be. */
 export const LATE_SOUND_MS = 1_500;
+/** Reported again this often while it goes on, as main may have been busy with a hold the first time. */
+export const REPORT_MS = 1_000;
 
 export class Listener {
   readonly #vad: Vad;
@@ -22,7 +24,7 @@ export class Listener {
   #turn: { id: string; language: VoiceLanguage; text: string[] } | undefined;
   #nextPreview = 0;
   #endedAt = -Infinity;
-  #reported = false;
+  #reportedAt = -Infinity;
 
   constructor(
     private readonly engine: Engine,
@@ -34,7 +36,6 @@ export class Listener {
 
   listen(id: string, language: VoiceLanguage): void {
     this.#end();
-    this.#reported = false;
     this.#turn = { id, language, text: [] };
     this.#nextPreview = this.now() + PREVIEW_MS;
   }
@@ -61,8 +62,9 @@ export class Listener {
     if (!isSoundFrame(data)) return;
     const turn = this.#turn;
     if (!turn) {
-      if (this.#reported || this.now() - this.#endedAt < LATE_SOUND_MS) return;
-      this.#reported = true;
+      const now = this.now();
+      if (now - this.#endedAt < LATE_SOUND_MS || now - this.#reportedAt < REPORT_MS) return;
+      this.#reportedAt = now;
       return this.post({ type: "speech.unexpected_sound" });
     }
     const frame = new Float32Array(FRAME_SAMPLES);

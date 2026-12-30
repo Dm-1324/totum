@@ -34,6 +34,7 @@ describe("voice messages", () => {
   it("host tells main which hold is active", () => {
     for (const hold of ["talk", "dictate", null]) expect(HostToMain.safeParse({ type: "hold.changed", hold }).success).toBe(true);
     expect(HostToMain.safeParse({ type: "hold.changed", hold: "wake" }).success).toBe(false);
+    expect(HostToMain.safeParse({ type: "hold.changed", hold: null, cancelled: true }).success).toBe(true);
   });
 
   it("sound is exactly one 16-bit frame", () => {
@@ -52,7 +53,7 @@ describe("voice messages", () => {
   });
 
   it("the ui status is strict", () => {
-    const status = { mic: true, muted: false, mode: "talk", talkKey: "Right Ctrl", muteKey: "M" };
+    const status = { mic: true, muted: false, mode: "talk", reading: false, talkKey: "Right Ctrl", muteKey: "M" };
     expect(VoiceStatus.safeParse(status).success).toBe(true);
     expect(VoiceStatus.safeParse({ ...status, mode: "recording" }).success).toBe(false);
   });

@@ -30,6 +30,7 @@ Never work around it; if a task seems to need it, stop and ask.
 - `ui`: sandboxed renderer. Command bar, task view, approval dialogs.
 - `agent`: hidden sandboxed renderer, no Node (ADR 0004). Agent loop, model adapter, context, memory, budgets.
 - `host`: utility process. Permission engine, grants, tiers, capabilities, audit log, undo.
+  `host/src/speech` is a second, separate utility process that turns sound into text: no network, database or key (ADR 0018).
 
 ## Commands (run from repo root, PowerShell or Git Bash)
 

@@ -1,7 +1,7 @@
 import { FRAME_SAMPLES, SAMPLE_RATE, type SpeechToMain } from "@totum/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { Engine } from "./engine.js";
-import { LATE_SOUND_MS, Listener, PREVIEW_MS } from "./listener.js";
+import { LATE_SOUND_MS, Listener, PREVIEW_MS, REPORT_MS } from "./listener.js";
 
 const FRAME_MS = (FRAME_SAMPLES / SAMPLE_RATE) * 1000;
 
@@ -99,15 +99,18 @@ describe("listening to one turn", () => {
 });
 
 describe("sound nobody asked for", () => {
-  it("is forgiven right after a turn, then reported once and never read", () => {
+  it("is forgiven right after a turn, then reported for as long as it goes on, and never read", () => {
     const t = setup();
     t.listener.listen("a", "auto");
     t.listener.cancel("a");
     t.say(0.5);
     expect(t.sent).toEqual([]);
     t.wait(LATE_SOUND_MS);
-    t.say(1);
+    t.say(0.5);
     expect(t.sent).toEqual([{ type: "speech.unexpected_sound" }]);
+    t.wait(REPORT_MS);
+    t.say(0.1);
+    expect(t.sent).toHaveLength(2);
     expect(t.transcribe).not.toHaveBeenCalled();
   });
 

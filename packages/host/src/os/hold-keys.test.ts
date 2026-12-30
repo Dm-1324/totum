@@ -9,11 +9,11 @@ afterEach(() => vi.useRealTimers());
 function setup() {
   vi.useFakeTimers();
   const runs: Array<EventEmitter & { stdout: EventEmitter; kill: ReturnType<typeof vi.fn> }> = [];
-  const changes: Array<Hold | null> = [];
+  const changes: Array<Hold | "cancelled" | null> = [];
   let codes: readonly number[] = [];
   const watcher = watchHoldKeys({
     keys: DEFAULT_VOICE_KEY_SETTINGS,
-    onChange: (hold) => changes.push(hold),
+    onChange: (hold, cancelled) => changes.push(cancelled ? "cancelled" : hold),
     log: () => {},
     spawn: (asked) => {
       codes = asked;
@@ -39,17 +39,23 @@ describe("watchHoldKeys", () => {
     expect(changes).toEqual(["talk", "dictate", null]);
   });
 
+  it("Esc during a hold cancels it, until every key is up", () => {
+    const { changes, say } = setup();
+    say("1\n5\n1\n3\n0\n1\n0\n");
+    expect(changes).toEqual(["talk", "cancelled", "talk", null]);
+  });
+
   it("a stuck or dead process means nothing is held, and it is restarted", async () => {
     const { runs, changes, say } = setup();
     say("1\n");
     await vi.advanceTimersByTimeAsync(SILENCE_MS);
-    expect(changes).toEqual(["talk", null]);
+    expect(changes).toEqual(["talk", "cancelled"]);
     expect(runs[0]!.kill).toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(RESTART_MS);
     expect(runs).toHaveLength(2);
     say("1\n");
     runs[1]!.emit("exit");
-    expect(changes).toEqual(["talk", null, "talk", null]);
+    expect(changes).toEqual(["talk", "cancelled", "talk", "cancelled"]);
   });
 
   it("gives up after repeated failures", async () => {
@@ -62,7 +68,7 @@ describe("watchHoldKeys", () => {
     const { runs, changes, say, watcher } = setup();
     say("1\n");
     watcher.stop();
-    expect(changes).toEqual(["talk", null]);
+    expect(changes).toEqual(["talk", "cancelled"]);
     expect(runs[0]!.kill).toHaveBeenCalled();
   });
 });
@@ -80,7 +86,7 @@ describe.runIf(process.platform === "win32")("the real check", () => {
           if (got.length >= 2) resolve(got.map((l) => l.trim()));
         });
       });
-      for (const line of lines) expect(line).toMatch(/^[0-3]$/);
+      for (const line of lines) expect(line).toMatch(/^[0-7]$/);
     } finally {
       probe.kill();
     }

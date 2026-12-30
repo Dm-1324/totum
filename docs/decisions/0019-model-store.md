@@ -26,3 +26,5 @@ full on the user's laptop.
 ## Consequences
 The download is 716 MB. A download that breaks off starts that file again. A program running as the
 user could still swap a file between the check and the load; it could equally change Totum itself.
+On D: Windows usually lets every account on the PC change files, so another account could do it too.
+That is accepted for a one-person laptop; on a shared PC the folder should be under `%LOCALAPPDATA%`.

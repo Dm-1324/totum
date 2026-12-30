@@ -61,6 +61,8 @@ export const AUDIO_SOUND_CHANNEL = "audio.sound";
 /** Voice: ui -> main request for the current state; main -> ui event when it changes. */
 export const VOICE_GET = "voice.get";
 export const VOICE_STATE = "voice.state";
+/** main -> ui event: what the user said. */
+export const VOICE_HEARD = "voice.heard";
 /** Speech models: ui -> main requests to read their state and to download them; main -> ui event. */
 export const MODELS_GET = "models.get";
 export const MODELS_DOWNLOAD = "models.download";

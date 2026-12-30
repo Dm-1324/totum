@@ -90,6 +90,6 @@ reminders.start();
 // Main hides the island while a full-screen app runs.
 watchFullscreen({ log, onChange: (active) => port.postMessage({ type: "fullscreen.changed", active }) });
 // The keys held to talk or dictate; main opens the microphone.
-watchHoldKeys({ keys: DEFAULT_VOICE_KEY_SETTINGS, log, onChange: (hold) => port.postMessage({ type: "hold.changed", hold }) });
+watchHoldKeys({ keys: DEFAULT_VOICE_KEY_SETTINGS, log, onChange: (hold, cancelled) => port.postMessage({ type: "hold.changed", hold, ...(cancelled ? { cancelled } : {}) }) });
 // Reads every model file once to check it; main starts the speech process when they are all right.
 void models.check();

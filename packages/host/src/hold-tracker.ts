@@ -10,6 +10,12 @@ export class HoldTracker {
 
   constructor(private readonly keys: Pick<VoiceKeySettings, "talk" | "dictate">) {}
 
+  /** Ends the hold now. Nothing starts again until every key is up. */
+  cancel(): void {
+    this.#hold = null;
+    this.#ending = true;
+  }
+
   update(down: ReadonlySet<HoldKey>): Hold | null {
     const all = (combo: readonly HoldKey[]) => combo.every((key) => down.has(key));
     const { talk, dictate } = this.keys;

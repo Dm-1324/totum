@@ -1,8 +1,9 @@
 // Are the talk and dictate keys down? One long-lived PowerShell process asks
 // Windows about those keys only (GetAsyncKeyState), about 60 times a second.
-// There is no keyboard hook: no other key is ever looked at. It prints a line
+// There is no keyboard hook, and no other key is ever looked at, except Esc
+// (cancel) while one of them is down. It prints a line
 // when the answer changes and once a second as a sign of life. If it dies or
-// stops printing, the answer is "nothing held", which closes the microphone.
+// stops printing, the hold counts as cancelled, which closes the microphone.
 import { spawn } from "node:child_process";
 import type { Hold, HoldKey, Log, VoiceKeySettings } from "@totum/shared";
 import { HoldTracker } from "../hold-tracker.js";
@@ -41,11 +42,13 @@ using System.Runtime.InteropServices;
 using System.Threading;
 public static class TotumKeys {
   [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+  static bool Down(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; }
   public static void Watch(int[] keys) {
     int last = -1, quiet = 0;
     while (true) {
       int down = 0;
-      for (int i = 0; i < keys.Length; i++) if ((GetAsyncKeyState(keys[i]) & 0x8000) != 0) down |= 1 << i;
+      for (int i = 0; i < keys.Length; i++) if (Down(keys[i])) down |= 1 << i;
+      if (down != 0 && Down(0x1B)) down |= 1 << keys.Length;
       if (down != last || ++quiet >= 60) {
         Console.Out.WriteLine(down);
         Console.Out.Flush();
@@ -74,8 +77,8 @@ export function spawnHoldProbe(codes: readonly number[]): WatchedProcess {
 
 export interface HoldWatcherOptions {
   keys: Pick<VoiceKeySettings, "talk" | "dictate">;
-  /** Called only when the answer changes. Starts as null. */
-  onChange: (hold: Hold | null) => void;
+  /** Called only when the answer changes. Starts as null. `cancelled`: it ended, but the user didn't let go. */
+  onChange: (hold: Hold | null, cancelled: boolean) => void;
   log: Log;
   spawn?: (codes: readonly number[]) => WatchedProcess;
 }
@@ -90,10 +93,10 @@ export function watchHoldKeys({ keys, onChange, log, spawn: start = spawnHoldPro
   let silence: ReturnType<typeof setTimeout> | undefined;
   let restart: ReturnType<typeof setTimeout> | undefined;
 
-  const report = (next: Hold | null) => {
+  const report = (next: Hold | null, cancelled = false) => {
     if (next === current) return;
     current = next;
-    onChange(next);
+    onChange(next, cancelled);
   };
 
   const drop = (run: WatchedProcess, why: string) => {
@@ -101,7 +104,7 @@ export function watchHoldKeys({ keys, onChange, log, spawn: start = spawnHoldPro
     child = undefined;
     clearTimeout(silence);
     run.kill();
-    report(null);
+    report(null, true);
     failures++;
     const again = !stopped && failures < MAX_FAILURES;
     log(again ? "warn" : "error", `host: the hold-key check ${why}${again ? "; restarting it" : "; push-to-talk is off until Totum restarts"}`);
@@ -133,6 +136,11 @@ export function watchHoldKeys({ keys, onChange, log, spawn: start = spawnHoldPro
         failures = 0;
         wait(SILENCE_MS);
         const bits = Number(line);
+        if ((bits >> watched.length) & 1) {
+          tracker.cancel();
+          report(null, true);
+          continue;
+        }
         report(tracker.update(new Set(watched.filter((_, i) => (bits >> i) & 1))));
       }
     });
@@ -148,7 +156,7 @@ export function watchHoldKeys({ keys, onChange, log, spawn: start = spawnHoldPro
       clearTimeout(restart);
       child?.kill();
       child = undefined;
-      report(null);
+      report(null, true);
     },
   };
 }

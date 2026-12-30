@@ -762,6 +762,13 @@ html.island body {
   color: var(--totum-text-muted);
 }
 
+.totum-open-voice-notice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .totum-open-speak {
   display: inline-flex;
   align-items: center;

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App, APPROVED_MS, DONE_MS, MUTE_HINT_MS } from "./App.js";
 import { fakeApi, fakeAskEvents } from "./fake-api.js";
 import { approvalAsk, ASK_2, grantAsk } from "./fixtures.js";
+import { VOICE_PROBLEMS } from "./voice-face.js";
 import { watchPermissionAsks } from "./permission-asks.js";
 
 beforeEach(() => vi.useFakeTimers());
@@ -15,11 +16,13 @@ afterEach(() => {
 
 function setup(overrides: Partial<TotumApi> = {}) {
   const events = fakeAskEvents();
-  const pushes: Record<"step" | "look" | "open" | "voice", (payload: unknown) => void> = {
+  const pushes: Record<"step" | "look" | "open" | "voice" | "heard" | "models", (payload: unknown) => void> = {
     step: () => {},
     look: () => {},
     open: () => {},
     voice: () => {},
+    heard: () => {},
+    models: () => {},
   };
   let finish: (reply: ChatSendReply) => void = () => {};
   const api = fakeApi({
@@ -28,6 +31,8 @@ function setup(overrides: Partial<TotumApi> = {}) {
     onLook: (l) => ((pushes.look = l), () => {}),
     onOpen: (l) => ((pushes.open = l), () => {}),
     onVoice: (l) => ((pushes.voice = l), () => {}),
+    onHeard: (l) => ((pushes.heard = l), () => {}),
+    onModels: (l) => ((pushes.models = l), () => {}),
     sendMessage: vi.fn(() => new Promise<ChatSendReply>((r) => (finish = r))),
     answerPermission: vi.fn<TotumApi["answerPermission"]>(async () => ({ ok: true })),
     setIslandSize: vi.fn(async () => ({ ok: true as const })),
@@ -331,7 +336,7 @@ describe("spoken replies", () => {
 });
 
 describe("the microphone on the island", () => {
-  const status = { mic: false, muted: false, mode: "idle", talkKey: "Right Ctrl", muteKey: "Ctrl + Alt + Shift + M" };
+  const status = { mic: false, muted: false, mode: "idle", reading: false, talkKey: "Right Ctrl", muteKey: "Ctrl + Alt + Shift + M" };
   const face = () => screen.queryByTestId("totum-voice-island")?.getAttribute("data-voice-state");
   const dot = () => screen.queryByTestId("totum-mic-dot");
 
@@ -379,7 +384,9 @@ describe("the microphone on the island", () => {
   it("says why the microphone couldn't be used", () => {
     const { push } = setup();
     push("voice", { ...status, problem: "denied" });
-    expect(screen.getByText(/Windows is blocking the microphone/)).toBeTruthy();
+    expect(screen.getByText("Windows is blocking the mic")).toBeTruthy();
+    click("Not done; click to open");
+    expect(screen.getByText(/Allow it in Settings/)).toBeTruthy();
   });
 
   it("reads the current state on load, and ignores malformed events", async () => {
@@ -388,5 +395,58 @@ describe("the microphone on the island", () => {
     expect(dot()).toBeTruthy();
     push("voice", { mic: false });
     expect(dot()).toBeTruthy();
+  });
+});
+
+describe("talking to Totum", () => {
+  it("every problem fits the pill's one line", () => {
+    for (const line of Object.values(VOICE_PROBLEMS)) expect(line.length).toBeLessThanOrEqual(34);
+  });
+
+  const status = { mic: false, muted: false, mode: "idle", reading: false, talkKey: "Right Ctrl", muteKey: "Ctrl + Alt + Shift + M" };
+
+  it("shows the live words, thinks while reading, then sends the text like a typed message", async () => {
+    const { api, push, reply } = setup();
+    push("voice", { ...status, mode: "talk", mic: true, transcript: "battery कितनी" });
+    expect(screen.getByText("battery कितनी")).toBeTruthy();
+    push("voice", { ...status, reading: true });
+    expect(state()).toBe("think");
+    push("voice", status);
+    push("heard", { text: "battery कितनी है" });
+    expect(api.sendMessage).toHaveBeenCalledWith("battery कितनी है");
+    expect(state()).toBe("think");
+    await reply({ ok: true, text: "80 percent." });
+    expect(state()).toBe("done");
+  });
+
+  it("keeps the end of a long sentence in view", () => {
+    const { push } = setup();
+    push("voice", { ...status, mode: "talk", mic: true, transcript: "one two three four five six seven eight nine ten eleven twelve" });
+    expect(screen.getByText("… five six seven eight nine ten eleven twelve")).toBeTruthy();
+  });
+
+  it("sends nothing while a task runs, and nothing malformed", async () => {
+    const { api, push } = setup();
+    push("heard", { text: "one" });
+    push("heard", { text: "two" });
+    push("heard", { text: "  " });
+    push("heard", { transcript: "three" });
+    expect(api.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the voice download with its size, and only downloads on a click", async () => {
+    const downloadModels = vi.fn<TotumApi["downloadModels"]>(async () => ({ ok: false, code: "host_unavailable", message: "The host is down." }));
+    const { push } = setup({ downloadModels });
+    push("models", { state: "missing", doneBytes: 0, totalBytes: 716_000_000, dir: "D:\\Totum\\models" });
+    push("voice", { ...status, problem: "no_models" });
+    expect(screen.getByText("Click to download voice (once)")).toBeTruthy();
+    click("Not done; click to open");
+    expect(screen.getByText(/716 MB, saved in D:/)).toBeTruthy();
+    expect(downloadModels).not.toHaveBeenCalled();
+    await act(async () => void click("Download"));
+    expect(downloadModels).toHaveBeenCalledOnce();
+    expect(screen.getByText("The host is down.")).toBeTruthy();
+    push("models", { state: "ready", doneBytes: 716_000_000, totalBytes: 716_000_000, dir: "D:\\Totum\\models" });
+    expect(screen.queryByText(/716 MB/)).toBeNull();
   });
 });

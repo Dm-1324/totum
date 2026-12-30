@@ -50,7 +50,10 @@ export const Hold = z.enum(["talk", "dictate"]);
 export type Hold = z.infer<typeof Hold>;
 
 // Route: host -> main, one-way. A hold key went down or up; null when nothing is held.
-export const HoldChanged = z.object({ type: z.literal("hold.changed"), hold: Hold.nullable() }).strict();
+// `cancelled`: it ended without the user letting go (Esc, or host lost track of the keys).
+export const HoldChanged = z
+  .object({ type: z.literal("hold.changed"), hold: Hold.nullable(), cancelled: z.literal(true).optional() })
+  .strict();
 export type HoldChanged = z.infer<typeof HoldChanged>;
 
 // ---- The audio page (ADR 0017) ----
@@ -84,18 +87,42 @@ export const AudioToMain = MicState;
 
 // ---- ui ----
 
+/** Why talking didn't work. */
+export const VoiceProblem = z.enum([
+  ...MicProblem.options,
+  /** The speech models aren't on this PC yet. */
+  "no_models",
+  "downloading",
+  /** The models are being checked or loaded. */
+  "starting",
+  /** A task is still running. */
+  "working",
+  "reader_failed",
+  "nothing_heard",
+  "too_long",
+]);
+export type VoiceProblem = z.infer<typeof VoiceProblem>;
+
 /** main -> ui event and the reply to voice.get. `mic` is the real microphone, not what was asked for. */
 export const VoiceStatus = z
   .object({
     mic: z.boolean(),
     muted: z.boolean(),
     mode: z.enum(["idle", "talk", "dictate"]),
-    problem: MicProblem.optional(),
+    /** The key was let go and the last words are still being read. */
+    reading: z.boolean(),
+    /** What it sounds like so far. */
+    transcript: z.string().max(MAX_TEXT_LENGTH).optional(),
+    problem: VoiceProblem.optional(),
     talkKey: z.string().min(1).max(64),
     muteKey: z.string().min(1).max(64),
   })
   .strict();
 export type VoiceStatus = z.infer<typeof VoiceStatus>;
+
+/** main -> ui event: what the user said. The ui sends it on like a typed message. */
+export const VoiceHeard = z.object({ text: z.string().trim().min(1).max(MAX_TEXT_LENGTH) }).strict();
+export type VoiceHeard = z.infer<typeof VoiceHeard>;
 
 export const VoiceGetRequest = z.object({}).strict();
 export const VoiceGetReply = z.discriminatedUnion("ok", [

@@ -19,7 +19,11 @@ user must always be able to see when it is open.
   (32 ms) of 16 kHz, 16-bit mono per message. Main, the UI and the agent never carry it.
 - The microphone is open only while a key is held, 60 s at most, never while muted or locked.
 - Host watches the hold keys: one PowerShell process asks Windows about the configured keys only
-  (`GetAsyncKeyState`, ~60 times a second). `globalShortcut` can't see a key being released.
+  (`GetAsyncKeyState`, ~60 times a second), and about Esc while one of them is down.
+  `globalShortcut` can't see a key being released, and Windows keeps Ctrl+Esc for itself.
+- Only letting go of the key, after at least 0.3 s, sends what was said. A hold that ends any other
+  way (Esc, mute, lock, dictation, the time limit, a crash, host losing track of the keys) is
+  cancelled and its words are dropped. While the last words are read, Esc is a global shortcut.
 
 ## Alternatives considered
 - A native capture module in host: more moving parts, and no echo cancellation.
@@ -28,5 +32,5 @@ user must always be able to see when it is open.
 
 ## Consequences
 One more renderer and one more PowerShell process run while Totum does. The hold keys aren't
-seen while an administrator's window is in front. Totum's voice must be played by this page for
+seen while an administrator's window is in front. Esc pressed with Ctrl held also opens Start. Totum's voice must be played by this page for
 echo cancellation to work.

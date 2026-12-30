@@ -33,6 +33,8 @@ import {
   SPEECH_NATIVE_ARG,
   SpeechToMain,
   VOICE_GET,
+  VOICE_HEARD,
+  type VoiceProblem,
   VOICE_STATE,
   DEFAULT_VOICE_KEY_SETTINGS,
 } from "@totum/shared";
@@ -164,7 +166,7 @@ const hostClient = new HostClient({
   },
   onDown: () => broker.dropAll(),
   onSpeaking: (active) => void toIsland(SPEECH_CHANGED, { active }),
-  onHold: (hold) => voice.held(hold),
+  onHold: (hold, cancelled) => voice.held(hold, cancelled),
   onModels: (status) => modelsChanged(status),
   onFullscreen: (active) => {
     fullscreen = active;
@@ -210,6 +212,17 @@ const host = new Supervisor({
 
 const voice: VoiceController = new VoiceController({
   post: (message) => audio.post(message),
+  speech: (message) => speech?.post(message) ?? false,
+  blocked: voiceBlocked,
+  hush: () => hostClient.stopSpeech(),
+  heard: (text) => {
+    // The island sends it on as if it was typed: same checks, same task flow.
+    if (!toIsland(VOICE_HEARD, { text })) log("warn", "main: the island wasn't there to take what was said");
+  },
+  watchEscape: (on) => {
+    if (on) globalShortcut.register("Escape", () => voice.cancel());
+    else globalShortcut.unregister("Escape");
+  },
   killPage: (reason) => void audio.restart(reason),
   // Now, not at the next cursor poll: the microphone opens right after this.
   showIsland: () => {
@@ -249,7 +262,19 @@ const audio: Supervisor = new Supervisor({
 
 /** The speech process (ADR 0018), started once host has checked the models. */
 let speech: Supervisor | undefined;
+let speechReady = false;
+let models: ModelsStatus | undefined;
+
+function voiceBlocked(): VoiceProblem | undefined {
+  if (models?.state === "missing" || models?.state === "failed") return "no_models";
+  if (models?.state === "downloading") return "downloading";
+  if (speech?.state === "down") return "reader_failed";
+  if (!speechReady) return "starting";
+  return agentClient.pendingTaskIds().length > 0 ? "working" : undefined;
+}
+
 function modelsChanged(status: ModelsStatus): void {
+  models = status;
   toIsland(MODELS_STATE, status);
   if (status.state !== "ready" || speech) return;
   speech = new Supervisor({
@@ -263,12 +288,25 @@ function modelsChanged(status: ModelsStatus): void {
       )),
     log,
     onUp: connectSound,
+    onDown: () => {
+      speechReady = false;
+      voice.speechDown();
+    },
     onMessage: (raw) => {
       const message = SpeechToMain.safeParse(raw);
       if (!message.success) return log("warn", "main: dropped invalid message from speech");
-      const { type } = message.data;
-      if (type === "speech.unexpected_sound") return voice.unexpectedSound();
-      if (type === "speech.engine" || type === "speech.ready") log("info", `main: ${type}`, message.data);
+      switch (message.data.type) {
+        case "speech.partial":
+        case "speech.final":
+          return voice.read(message.data);
+        case "speech.unexpected_sound":
+          return voice.unexpectedSound();
+        case "speech.ready":
+          speechReady = true;
+          return log("info", "main: speech is ready", { loadMs: message.data.loadMs });
+        case "speech.engine":
+          return log("info", "main: speech engine loaded", { version: message.data.version });
+      }
     },
   });
   speech.start();

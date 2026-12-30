@@ -9,6 +9,8 @@ export interface IslandInputs {
   open: boolean;
   busy: boolean;
   speaking: boolean;
+  /** What the user said is being turned into text. */
+  reading: boolean;
   muted: boolean;
   step: string | undefined;
   done: boolean;
@@ -19,6 +21,7 @@ export function islandState(i: IslandInputs): IslandState {
   if (i.approved) return "approved";
   if (i.open) return "open";
   if (i.busy) return i.step === undefined ? "think" : "act";
+  if (i.reading) return "think";
   if (i.speaking) return "speak";
   if (i.done) return "done";
   return i.muted ? "muted" : "rest";

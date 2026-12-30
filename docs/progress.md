@@ -5,8 +5,12 @@ The handoff note between Claude Code sessions. Read it first; update it last
 
 ## Current state
 
-- **Milestone 5 (MVP scope) closed 2026-12-25** (`docs/plans/m5.md`, ADRs 0013-0016) with MVP-day Session D (spoken replies). Live checks passed that day: find + summarise a PDF, copy, `files.open`, `context.active`, spoken reply stopped with Esc.
-- Last full run (2026-12-25): 1,273 tests green (shared 154, host 432, agent 338, ui 137, main 212); typecheck and lint clean. Boundary review: one blocker (folder grants reached subfolders), fixed after the live checks; the rest is listed below.
+- **Milestone 7 (voice) is halfway: slices 1-4 of 8 done** (`docs/plans/m7-voice.md`, approved; ADRs 0017-0020). Stopped at the `/handoff` point for the user's live push-to-talk check, which has not happened yet.
+- **Push-to-talk:** hold Right Ctrl, live words on the island, let go, normal task flow, reply in the Windows voice. `main/src/voice.ts` decides everything: only letting go sends; Esc, mute, lock, a crash or 60 s cancel. Mute is Ctrl+Alt+Shift+M.
+- **Processes:** `packages/audio` holds the microphone and sends sound straight to the speech process (`host/src/speech`, sherpa-onnx). Shruti reads Hindi/Hinglish, Parakeet English; about 1 GB of memory.
+- **Models** (716 MB) download from the open view after a click, to `D:\Totum\models`, SHA-256 checked at every start.
+- Proven in real Electron with recorded clips as the microphone: text 0.8 s after Hinglish, 1.2-1.7 s after English. Not yet run with a real microphone or a real key press.
+- Last full run (2026-12-30): 1,431 tests green (shared 163, host 467, agent 338, audio 7, ui 205, main 251); typecheck and lint clean. No boundary review of milestone 7 yet: it runs at the close.
 - **Files** (`host/src/capabilities/files-*.ts`): Documents, Downloads, Desktop only; links off the computer refused; PDF and .docx parsed in a killable worker. A folder grant is that folder only (ADR 0016).
 - **Permissions:** a step needing a grant and an approval asks once, granting for the session (ADR 0014). `CallRefused` fails impossible calls before any question. Scope and `describe()` are re-checked right before `run`. Untrusted results taint the conversation: every later call asks.
 - **Agent** (`agent/src/loop.ts`): 10 steps; one retry for a bad tool call and one for a false reply: claimed actions (`claims.ts`), denied abilities (`inability.ts`), PC state answered from memory (`live.ts`). New conversation or Stop restarts it (memory and taint reset).
@@ -15,8 +19,10 @@ The handoff note between Claude Code sessions. Read it first; update it last
 
 ## Next
 
-1. Milestone 7, voice (`docs/plans/m7-voice.md`, a draft to approve first). Done when: "Hey Totum", a custom phrase or a double clap wakes it; push-to-talk works; it understands and answers aloud in English, Hindi and Hinglish; you can talk over it; dictation types into any app.
-2. Then milestones 6 (shell) and 8, in the MVP-day order (`docs/plans/mvp-day.md`).
+1. The user's live check: download the voice files, hold Right Ctrl, speak English, Hindi and Hinglish. Fix what it shows.
+2. The user records 20 phrases (`node scripts/voice-phrases.mjs record`, then `measure`, then `delete`); ADR 0020 goes from provisional to accepted, or changes.
+3. Milestone 7 slices 5-8: Kokoro voice, wake word and settings, conversation, dictation; then boundary review and close. Done when: "Hey Totum", a custom phrase or a double clap wakes it; push-to-talk works; it understands and answers aloud in English, Hindi and Hinglish; you can talk over it; dictation types into any app.
+4. Then milestones 6 (shell) and 8, in the MVP-day order (`docs/plans/mvp-day.md`).
 
 ## Done
 
@@ -45,6 +51,7 @@ The handoff note between Claude Code sessions. Read it first; update it last
   - `files-read.ts`: no test reaches the file-swap check (`changed_since_asked`).
 - `files.search` seemed to take ~25 s live: the walk is ~30 ms; the wait was the next model call on NIM's free tier (~30 s).
 - Esc stops speech only while the island has focus. `supervisor.process.test.ts` (5 s limit) times out if all suites run at once; `host-db.process.test.ts` sometimes fails deleting its temp folder (Windows still holds the database), a rerun passes.
+- Voice: Esc with Right Ctrl held also opens the Start menu. On D: other Windows accounts could change the model files (ADR 0019). While someone speaks English, the live text can flash Hindi script. Hindi shows in its own script until the converter in slice 5. `.claude/hooks/check-boundary.mjs` doesn't cover `packages/audio` or `host/src/speech`; lint does.
 - A hung host is noticed only by timeouts; a ping from main would catch it.
 - **Milestone 9 (hardening):** approving without a pointer (screen readers); DPAPI for `TOTUM_MODEL_KEY`; a full `.lnk` parser for app.open; volume undo via Core Audio; `test.danger` text can understate what runs; undo tokens skip redaction; rejected approvals have no same-action memory. Packaging: no DevTools in production, the installer's AppUserModelId.
 - A new capability needs words in `shared/capabilities/labels.ts`, `agent/outcomes.ts`, `phrases.ts`, `claims.ts`, `inability.ts`, and its entry removed from `missing.ts`; `live.ts` too if it reads PC state.

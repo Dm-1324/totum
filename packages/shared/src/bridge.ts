@@ -50,6 +50,8 @@ export interface TotumApi {
   /** The microphone and what it is open for. */
   getVoice(): Promise<VoiceGetReply>;
   onVoice(listener: (payload: unknown) => void): () => void;
+  /** The user said something: send it like a typed message. */
+  onHeard(listener: (payload: unknown) => void): () => void;
   /** The speech models: are they here, and fetch them. */
   getModels(): Promise<ModelsReply>;
   downloadModels(): Promise<ModelsReply>;

@@ -34,7 +34,7 @@ export interface HostClientOptions {
   /** Totum started or stopped speaking; false when host goes down. */
   onSpeaking?: (active: boolean) => void;
   /** The keys held to talk or dictate; null when host goes down. */
-  onHold?: (hold: Hold | null) => void;
+  onHold?: (hold: Hold | null, cancelled: boolean) => void;
   /** The speech models arrived, are arriving, or couldn't. */
   onModels?: (status: ModelsStatus) => void;
   /** Host went down; its open asks are void. */
@@ -102,7 +102,7 @@ export class HostClient {
     for (const [id, waiting] of [...this.#models]) this.#finish(this.#models, id, waiting.fail(reason));
     this.#o.onFullscreen?.(false);
     this.#o.onSpeaking?.(false);
-    this.#o.onHold?.(null);
+    this.#o.onHold?.(null, true);
     this.#o.onDown?.();
   }
 
@@ -210,7 +210,7 @@ export class HostClient {
         this.#o.onSpeaking?.(message.active);
         return;
       case "hold.changed":
-        this.#o.onHold?.(message.hold);
+        this.#o.onHold?.(message.hold, message.cancelled === true);
         return;
       case "models.changed":
         this.#o.onModels?.(message.status);
