@@ -267,6 +267,18 @@ describe("when the page misbehaves", () => {
     expect(events).toContain("speech.finish");
   });
 
+  it.each(["blocked", "speech down"])("a new press that is refused (%s) doesn't call off the replacement", (why) => {
+    const t = setup();
+    t.talk();
+    t.voice.held(null);
+    if (why === "blocked") t.block("starting");
+    else t.setSpeechUp(false);
+    t.voice.held("talk");
+    expect(t.voice.mode).toBe("idle");
+    vi.advanceTimersByTime(CLOSE_TIMEOUT_MS);
+    expect(t.events.at(-1)).toBe("kill");
+  });
+
   it("is told to close, then replaced, if it opens the microphone unasked", () => {
     const { voice, events, page } = setup();
     page(true);

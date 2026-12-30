@@ -10,7 +10,7 @@ The handoff note between Claude Code sessions. Read it first; update it last
 - **Processes:** `packages/audio` holds the microphone and sends sound straight to the speech process (`host/src/speech`, sherpa-onnx). Shruti reads Hindi/Hinglish, Parakeet English; about 1 GB of memory.
 - **Models** (716 MB) download from the open view after a click, to `D:\Totum\models`, SHA-256 checked at every start.
 - Proven in real Electron with recorded clips as the microphone: text 0.8 s after Hinglish, 1.2-1.7 s after English. Not yet run with a real microphone or a real key press.
-- Last full run (2026-12-30): 1,431 tests green (shared 163, host 467, agent 338, audio 7, ui 205, main 251); typecheck and lint clean. No boundary review of milestone 7 yet: it runs at the close.
+- Last full run (2026-12-30): 1,433 tests green (shared 163, host 467, agent 338, audio 7, ui 205, main 253); typecheck and lint clean. No boundary review of milestone 7 yet: it runs at the close.
 - **Files** (`host/src/capabilities/files-*.ts`): Documents, Downloads, Desktop only; links off the computer refused; PDF and .docx parsed in a killable worker. A folder grant is that folder only (ADR 0016).
 - **Permissions:** a step needing a grant and an approval asks once, granting for the session (ADR 0014). `CallRefused` fails impossible calls before any question. Scope and `describe()` are re-checked right before `run`. Untrusted results taint the conversation: every later call asks.
 - **Agent** (`agent/src/loop.ts`): 10 steps; one retry for a bad tool call and one for a false reply: claimed actions (`claims.ts`), denied abilities (`inability.ts`), PC state answered from memory (`live.ts`). New conversation or Stop restarts it (memory and taint reset).

@@ -219,7 +219,6 @@ export class VoiceController {
     this.#dropTurn();
     this.#problem = undefined;
     this.#d.showIsland();
-    clearTimeout(this.#closeTimer);
     const blocked = this.#d.blocked();
     if (blocked) return this.#fail(blocked);
     this.#d.hush();
@@ -227,6 +226,8 @@ export class VoiceController {
     // Speech first, so it is listening when the first sound arrives.
     if (!this.#d.speech({ type: "speech.listen", id: turn.id, language: "auto" })) return this.#fail("reader_failed");
     this.#turn = turn;
+    // Only now: a close still pending from the last hold must be enforced if this one is refused.
+    clearTimeout(this.#closeTimer);
     if (!this.#d.post({ type: "mic.open" })) return this.#fail("failed");
     this.#holdTimer = setTimeout(() => this.#update(() => this.#fail("too_long")), MAX_HOLD_MS);
   }
