@@ -18,6 +18,7 @@ export {
   type CompactIslandState,
   type IslandPillProps,
   type IslandState,
+  type PillRing,
   type PillSize,
 } from "./IslandPill.js";
 export { IslandApproval, type IslandApprovalProps } from "./IslandApproval.js";
