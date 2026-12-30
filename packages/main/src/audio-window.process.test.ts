@@ -24,6 +24,7 @@ interface Result {
   loud: number;
   openMs: number;
   perSecond: number;
+  perSecondAgain: number;
   closeMs: number;
   afterClose: number;
   states: MicState[];
@@ -89,6 +90,11 @@ describe("the audio page (real window)", () => {
     // 16,000 samples a second in frames of 512 is 31.25.
     expect(result.perSecond).toBeGreaterThan(26);
     expect(result.perSecond).toBeLessThan(37);
+  });
+
+  it("opens again at the same rate: nothing is left over from the last hold", () => {
+    expect(result.perSecondAgain).toBeGreaterThan(24);
+    expect(result.perSecondAgain).toBeLessThan(39);
   });
 
   it("closes when told: says so, and no sound follows", () => {

@@ -2,7 +2,7 @@
 // and closes it when main says so and passes the sound on to the speech process.
 // It keeps no sound, sees no text and can reach nothing else.
 import { AUDIO_PORT_CHANNEL, AUDIO_SOUND_CHANNEL, MainToAudio, type MicState } from "@totum/shared";
-import { openMicrophone } from "./capture.js";
+import { openMicrophone, prepare } from "./capture.js";
 import { Mic } from "./mic.js";
 
 let control: MessagePort | undefined;
@@ -14,6 +14,8 @@ const mic = new Mic(
   (frame) => soundPort?.postMessage(frame),
   (state: MicState) => control?.postMessage(state),
 );
+
+void prepare().catch((error: unknown) => console.warn("the sound graph couldn't be prepared", String(error)));
 
 window.addEventListener("message", (event) => {
   // Only our preload posts to this page: it has no frames and opens no windows.

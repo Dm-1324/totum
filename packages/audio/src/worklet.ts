@@ -11,11 +11,15 @@ registerProcessor(
   "totum-frames",
   class extends AudioWorkletProcessor {
     readonly #framer: Framer;
+    #ended = false;
     constructor(options: { processorOptions: { frameSamples: number } }) {
       super();
       this.#framer = new Framer(options.processorOptions.frameSamples);
+      this.port.onmessage = () => (this.#ended = true);
     }
     process(inputs: Float32Array[][]): boolean {
+      // False lets the browser drop this processor, and the last bit of sound with it.
+      if (this.#ended) return false;
       const samples = inputs[0]?.[0];
       if (samples) this.#framer.push(samples, (frame) => this.port.postMessage(frame, [frame.buffer]));
       return true;

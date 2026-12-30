@@ -76,10 +76,16 @@ async function run() {
   audio.post({ type: "camera.open" });
   audio.post({ type: "mic.open" });
   await until(() => states.at(-1)?.open === true, "the microphone again");
+  // The page keeps its sound graph between holds: the last one must not play along.
+  const again = frames;
+  await until(() => frames > again, "sound again");
+  const fromAgain = frames;
+  await sleep(1_000);
+  const perSecondAgain = frames - fromAgain;
   page.webContents.forcefullyCrashRenderer();
   await until(() => current !== page && audio.state === "running", "a new page");
   await audio.stop();
-  return { node, fetched, worker, unasked, camera, both, screen, bad, loud, openMs, firstMs, perSecond, closeMs, afterClose, frames, states, logs };
+  return { node, fetched, worker, unasked, camera, both, screen, bad, loud, openMs, firstMs, perSecond, perSecondAgain, closeMs, afterClose, frames, states, logs };
 }
 
 app.on("window-all-closed", () => {});
