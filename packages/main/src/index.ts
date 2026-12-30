@@ -87,6 +87,7 @@ import {
 import type { SenderInfo, TrustedRenderer } from "./sender.js";
 import { Supervisor } from "./supervisor.js";
 import { bareEnv, forkUtility, type UtilityChild } from "./utility.js";
+import { IslandVisibility } from "./visibility.js";
 import { VoiceController } from "./voice.js";
 import { createIslandWindow, createLogWindow, createTray, LOG_SIZE, type UiWindow } from "./windows.js";
 
@@ -123,9 +124,15 @@ let controller: IslandController | undefined;
 let logView: UiWindow | undefined;
 let tray: Tray | undefined;
 let hotkey: HotkeyStatus = { hotkey: DEFAULT_HOTKEY, registered: false };
-/** A full-screen app hides the island, unless it has a question or the user summoned it. */
-let fullscreen = false;
-let summoned = false;
+const visibility = new IslandVisibility({
+  log,
+  needed: () => {
+    if (broker.openCount > 0) return "a question";
+    const { mode, mic, reading } = voice.status;
+    if (mode !== "idle" || mic || reading) return "talking";
+    return undefined;
+  },
+});
 
 const toIsland = (channel: string, payload: unknown): boolean => {
   const window = island?.window;
@@ -167,12 +174,12 @@ const hostClient = new HostClient({
   },
   onDown: () => broker.dropAll(),
   onSpeaking: (active) => void toIsland(SPEECH_CHANGED, { active }),
-  onHold: (hold, cancelled) => voice.held(hold, cancelled),
-  onModels: (status) => modelsChanged(status),
-  onFullscreen: (active) => {
-    fullscreen = active;
-    summoned = false;
+  onHold: (hold, cancelled) => {
+    log("info", "main: hold.changed", { hold, cancelled });
+    voice.held(hold, cancelled);
   },
+  onModels: (status) => modelsChanged(status),
+  onFullscreen: (active) => visibility.setFullscreen(active),
 });
 
 const agent = new Supervisor({
@@ -227,6 +234,7 @@ const voice: VoiceController = new VoiceController({
   killPage: (reason) => void audio.restart(reason),
   // Now, not at the next cursor poll: the microphone opens right after this.
   showIsland: () => {
+    visibility.summon();
     controller?.toCursor();
     controller?.tick();
   },
@@ -330,7 +338,7 @@ function showIsland(): void {
     },
     cursor: () => screen.getCursorScreenPoint(),
     displayNearest: (point) => screen.getDisplayNearestPoint(point),
-    visible: () => !fullscreen || summoned || broker.openCount > 0 || voice.mode !== "idle" || voice.status.mic,
+    visible: () => visibility.visible(),
     onShown: () => broker.shownAll(),
   });
   controller.start();
@@ -345,7 +353,7 @@ function showIsland(): void {
 /** The hotkey and the tray: bring the island forward with the message box ready. */
 function openIsland(): void {
   if (!island || island.window.isDestroyed()) return;
-  summoned = true;
+  visibility.summon();
   controller?.toCursor();
   island.window.show();
   island.window.focus();
@@ -400,7 +408,8 @@ const islandDeps: IslandDeps = {
   restartAgent: (reason) => agent.restart(reason),
   resize: (size) => {
     // Back at rest: a summoned island may hide again.
-    if (size.width === REST_SIZE.width && size.height === REST_SIZE.height) summoned = false;
+    // A task from a talk or a message may still be running behind the thinking face.
+    if (size.width === REST_SIZE.width && size.height === REST_SIZE.height && agentClient.pendingTaskIds().length === 0) visibility.rested();
     controller?.resize(size);
   },
   openLog: openLogWindow,
@@ -460,6 +469,7 @@ void app.whenReady().then(() => {
   const away = { locked: false, asleep: false };
   const setAway = (change: Partial<typeof away>) => {
     Object.assign(away, change);
+    log("info", "main: PC locked or asleep", { ...away });
     voice.setLocked(away.locked || away.asleep);
   };
   powerMonitor.on("lock-screen", () => setAway({ locked: true }));

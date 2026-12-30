@@ -49,6 +49,8 @@ async function run() {
   const js = (code: string) => window.webContents.executeJavaScript(code) as Promise<unknown>;
   const settle = () => new Promise((r) => setTimeout(r, 600));
   await js(`document.querySelector('button[aria-label="Open Totum"]').click()`);
+  // On a busy PC the open view takes longer than a fixed wait. If it never comes, the test's width check says so.
+  for (let i = 0; i < 100 && ((await js("innerWidth")) as number) < 400; i++) await new Promise((r) => setTimeout(r, 100));
   const out: Record<string, unknown> = {};
   for (const [name, status] of Object.entries(STATES)) {
     window.webContents.send("models", status);

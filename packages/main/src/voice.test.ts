@@ -10,6 +10,7 @@ function setup() {
   const events: string[] = [];
   const statuses: VoiceStatus[] = [];
   const heard: string[] = [];
+  const logs: string[] = [];
   let up = true;
   let blocked: VoiceProblem | undefined;
   let speechUp = true;
@@ -29,7 +30,7 @@ function setup() {
     showIsland: () => void events.push("show"),
     changed: (status) => statuses.push(status),
     keys: () => DEFAULT_VOICE_KEY_SETTINGS,
-    log: () => {},
+    log: (_level, message, data) => void logs.push(`${message} ${JSON.stringify(data ?? {})}`),
   });
   const page = (open: boolean, problem?: string) => voice.receive({ type: "mic.state", open, ...(problem ? { problem } : {}) });
   const text = (type: "speech.partial" | "speech.final", words: string, turn = id) => voice.read({ type, id: turn, text: words });
@@ -40,7 +41,7 @@ function setup() {
     vi.advanceTimersByTime(1_000);
   };
   return {
-    voice, events, statuses, heard, page, text, talk,
+    voice, events, statuses, heard, logs, page, text, talk,
     turn: () => id,
     setUp: (next: boolean) => (up = next),
     setSpeechUp: (next: boolean) => (speechUp = next),
@@ -251,6 +252,35 @@ describe("what was said", () => {
     down.voice.held("talk");
     expect(down.events).not.toContain("mic.open");
     expect(down.voice.status.problem).toBe("reader_failed");
+  });
+});
+
+describe("the log", () => {
+  it("says why the microphone wasn't opened", () => {
+    const t = setup();
+    t.voice.toggleMute();
+    t.voice.held("talk");
+    expect(t.logs).toEqual(['main: talk key ignored {"muted":true,"locked":false}']);
+    t.voice.held(null);
+    t.voice.toggleMute();
+    t.block("starting");
+    t.voice.held("talk");
+    expect(t.logs.at(-1)).toBe('main: talking didn\'t work {"problem":"starting"}');
+  });
+
+  it("follows a talk from start to end, without a word of it", () => {
+    const t = setup();
+    t.talk();
+    t.text("speech.partial", "my secret");
+    t.voice.held(null);
+    t.page(false);
+    t.text("speech.final", "my secret");
+    expect(t.logs).toEqual([
+      'main: microphone open {"afterMs":0}',
+      'main: talk ended {"heldMs":1000,"micOpened":true,"outcome":"reading"}',
+      "main: microphone closed {}",
+      'main: speech read {"characters":9}',
+    ]);
   });
 });
 

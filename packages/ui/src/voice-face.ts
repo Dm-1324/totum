@@ -1,14 +1,15 @@
 // When the island shows a voice face instead of its usual one. A question always
-// stays on screen. A listening face needs the real microphone to be open; in
+// stays on screen. The key press shows at once, but a listening face needs the real microphone to be open; in
 // every other state the pill's teal dot says so instead.
 import type { VoiceProblem, VoiceStatus } from "@totum/shared";
 import type { IslandState } from "./island/IslandPill.js";
 
-export type VoiceFace = "push-to-talk" | "dictation" | "muted";
+export type VoiceFace = "opening" | "push-to-talk" | "dictation" | "muted";
 
 export function voiceFace(state: IslandState, voice: VoiceStatus | undefined, muteHint: boolean): VoiceFace | undefined {
   if (!voice || state === "ask" || state === "approved") return undefined;
   if (voice.mic && voice.mode !== "idle") return voice.mode === "talk" ? "push-to-talk" : "dictation";
+  if (voice.mode === "talk") return "opening";
   return state === "muted" && muteHint ? "muted" : undefined;
 }
 

@@ -1,5 +1,7 @@
+import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { powerShellExe, windowsDir } from "./powershell.js";
 import { MAX_FAILURES, RESTART_MS, SILENCE_MS, spawnFullscreenProbe, watchFullscreen, type WatchedProcess } from "./fullscreen.js";
 
 afterEach(() => vi.useRealTimers());
@@ -91,4 +93,44 @@ describe("watchFullscreen", () => {
     },
     30_000,
   );
+
+  // Such a window made the island vanish: screenshot and automation tools draw them.
+  it.runIf(process.platform === "win32")(
+    "a see-through window over the whole screen isn't a full-screen app",
+    async () => {
+      const overlay = spawn(powerShellExe(windowsDir()!), ["-NoProfile", "-NonInteractive", "-Command", OVERLAY], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+      const child = spawnFullscreenProbe();
+      try {
+        await new Promise((resolve) => overlay.stdout.once("data", resolve));
+        let after = 0;
+        const answers = await new Promise<string[]>((resolve) => {
+          const seen: string[] = [];
+          child.stdout!.on("data", (c) => {
+            seen.push(...String(c).trim().split(/\s+/));
+            if (++after === 4) resolve(seen.slice(-3));
+          });
+        });
+        expect(answers).toEqual(["0", "0", "0"]);
+      } finally {
+        overlay.kill();
+        child.kill();
+      }
+    },
+    30_000,
+  );
 });
+
+/** Nearly invisible, click-through, never active. */
+const OVERLAY = `
+Add-Type -ReferencedAssemblies System.Windows.Forms,System.Drawing @'
+using System.Windows.Forms;
+public class Overlay : Form {
+  public Overlay() { FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual; Bounds = Screen.PrimaryScreen.Bounds; TopMost = true; ShowInTaskbar = false; Opacity = 0.01; }
+  protected override bool ShowWithoutActivation { get { return true; } }
+  protected override CreateParams CreateParams { get { CreateParams c = base.CreateParams; c.ExStyle |= 0x080800A0; return c; } }
+  protected override void OnShown(System.EventArgs e) { System.Console.WriteLine("up"); System.Console.Out.Flush(); }
+}
+'@
+Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.Application]::Run((New-Object Overlay))
+`;

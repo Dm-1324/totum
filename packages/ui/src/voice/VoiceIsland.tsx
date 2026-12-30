@@ -13,7 +13,8 @@ export const VOICE_ISLAND_STATES = [
   "muted",
 ] as const;
 
-export type VoiceIslandState = (typeof VOICE_ISLAND_STATES)[number];
+/** `opening`: the key is down, the microphone isn't open yet. No teal. */
+export type VoiceIslandState = (typeof VOICE_ISLAND_STATES)[number] | "opening";
 
 const WOKEN_BAR_DELAYS = ["0s", "0.15s", "0.3s", "0.45s"] as const;
 const SPEAKING_BAR_DELAYS = ["0s", "0.2s", "0.4s"] as const;
@@ -68,12 +69,14 @@ function clampCountdown(secondsLeft: number, totalSeconds: number): {
 function pillStateFor(state: VoiceIslandState): IslandState {
   if (state === "speaking") return "speak";
   if (state === "muted") return "muted";
+  if (state === "opening") return "rest";
   return "listen";
 }
 
 function eyeMoodFor(state: VoiceIslandState): EyeMood {
   if (state === "speaking") return "speak";
   if (state === "muted") return "muted";
+  if (state === "opening") return "rest";
   return "listen";
 }
 
@@ -85,6 +88,8 @@ function ringFor(state: VoiceIslandState): PillRing {
 
 function defaultAriaLabel(state: VoiceIslandState, targetApp?: string): string {
   switch (state) {
+    case "opening":
+      return "Opening the microphone";
     case "woken":
       return "Totum is listening";
     case "push-to-talk":
@@ -202,6 +207,8 @@ export function VoiceIsland({
           </>
         )}
 
+        {state === "opening" && <div className="totum-voice-text totum-voice-text-soft">Opening the microphone…</div>}
+
         {state === "push-to-talk" && (
           <div className="totum-voice-text">
             {trimmedTranscript !== "" ? transcript : "Listening while you hold"}
@@ -259,7 +266,7 @@ export function VoiceIsland({
         {state === "muted" && <VoiceMicOffIcon />}
       </IslandPill>
 
-      {state === "push-to-talk" && (
+      {(state === "push-to-talk" || state === "opening") && (
         <div className="totum-voice-hint-chip">
           Hold <span className="totum-voice-hint-key">{pushToTalkKey}</span>
         </div>

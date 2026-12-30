@@ -340,10 +340,12 @@ describe("the microphone on the island", () => {
   const face = () => screen.queryByTestId("totum-voice-island")?.getAttribute("data-voice-state");
   const dot = () => screen.queryByTestId("totum-mic-dot");
 
-  it("shows the listening face only once the microphone is really open", () => {
+  it("shows the key press at once, but listens only once the microphone is really open", () => {
     const { push } = setup();
     push("voice", { ...status, mode: "talk" });
-    expect(face()).toBeUndefined();
+    expect(face()).toBe("opening");
+    expect(screen.getByText("Opening the microphone…")).toBeTruthy();
+    expect(screen.getByTestId("totum-voice-island").getAttribute("data-mic-open")).toBe("false");
     expect(dot()).toBeNull();
     push("voice", { ...status, mode: "talk", mic: true });
     expect(face()).toBe("push-to-talk");

@@ -59,6 +59,8 @@ interface Turn {
 
 export class VoiceController {
   readonly #d: VoiceDeps;
+  /** When the microphone was asked for, to log how long it took. */
+  #askedAt = 0;
   #hold: Hold | null = null;
   /** This hold is used up (muted, locked, cancelled or timed out during it): it takes a new press. */
   #spent = false;
@@ -98,6 +100,9 @@ export class VoiceController {
   /** The keys the user holds, as host saw them. `cancelled`: the hold ended, but the user didn't let go. */
   held(hold: Hold | null, cancelled = false): void {
     const released = hold === null && !cancelled;
+    if (hold === "talk" && this.#hold === null && (this.#muted || this.#locked)) {
+      this.#d.log("info", "main: talk key ignored", { muted: this.#muted, locked: this.#locked });
+    }
     this.#update(() => {
       if (hold === null) {
         this.#spent = false;
@@ -144,6 +149,7 @@ export class VoiceController {
       return;
     }
     const { open, problem } = parsed.data;
+    if (open !== this.#mic) this.#d.log("info", `main: microphone ${open ? "open" : "closed"}`, open ? { afterMs: Date.now() - this.#askedAt } : undefined);
     this.#mic = open;
     if (problem) {
       this.#d.log("warn", "main: the microphone couldn't be used", { problem });
@@ -165,6 +171,8 @@ export class VoiceController {
     } else if (turn.phase === "reading") {
       this.#endTurn();
       const text = message.text.trim();
+      // Its size only: what was said is never logged.
+      this.#d.log("info", "main: speech read", { characters: text.length });
       if (text) this.#d.heard(text);
       else this.#problem = "nothing_heard";
     }
@@ -208,7 +216,10 @@ export class VoiceController {
     else if (before !== "idle" && after === "idle") {
       clearTimeout(this.#holdTimer);
       const turn = this.#turn;
-      if (turn && released && Date.now() - turn.startedAt >= MIN_HOLD_MS) turn.phase = "closing";
+      const heldMs = turn ? Date.now() - turn.startedAt : 0;
+      const send = turn !== undefined && released && heldMs >= MIN_HOLD_MS;
+      if (turn) this.#d.log("info", "main: talk ended", { heldMs, micOpened: this.#mic, outcome: send ? "reading" : released ? "too short" : "cancelled" });
+      if (turn && send) turn.phase = "closing";
       else this.#dropTurn();
       this.#close();
     }
@@ -228,12 +239,14 @@ export class VoiceController {
     this.#turn = turn;
     // Only now: a close still pending from the last hold must be enforced if this one is refused.
     clearTimeout(this.#closeTimer);
+    this.#askedAt = Date.now();
     if (!this.#d.post({ type: "mic.open" })) return this.#fail("failed");
     this.#holdTimer = setTimeout(() => this.#update(() => this.#fail("too_long")), MAX_HOLD_MS);
   }
 
   /** This hold is over, for a reason the user should see. */
   #fail(problem: VoiceProblem): void {
+    this.#d.log("info", "main: talking didn't work", { problem });
     this.#problem = problem;
     this.#spent = this.#hold !== null;
     clearTimeout(this.#holdTimer);

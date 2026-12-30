@@ -7,7 +7,7 @@ open view, live prototype, eyes component). Build milestone 4 from that design.
 
 A small black pill at the **top centre** of the screen with two eyes. It replaces the
 normal window. It grows only as much as each moment needs; clicks pass through the
-empty area around it. Hidden over full-screen apps; follows the monitor with the cursor.
+empty area around it. Hidden while a full-screen app is in front (its window covers the screen; see-through overlays don't count); follows the monitor with the cursor.
 
 ## States (eyes tell you what Totum is doing)
 

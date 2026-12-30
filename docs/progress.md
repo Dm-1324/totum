@@ -5,12 +5,13 @@ The handoff note between Claude Code sessions. Read it first; update it last
 
 ## Current state
 
-- **Milestone 7 (voice) is halfway: slices 1-4 of 8 done** (`docs/plans/m7-voice.md`, approved; ADRs 0017-0020). Stopped at the `/handoff` point for the user's live push-to-talk check, which has not happened yet.
+- **Milestone 7 (voice) is halfway: slices 1-4 of 8 done** (`docs/plans/m7-voice.md`, approved; ADRs 0017-0020). Stopped at the `/handoff` point; the user's live push-to-talk check is under way.
 - **Push-to-talk:** hold Right Ctrl, live words on the island, let go, normal task flow, reply in the Windows voice. `main/src/voice.ts` decides everything: only letting go sends; Esc, mute, lock, a crash or 60 s cancel. Mute is Ctrl+Alt+Shift+M.
 - **Processes:** `packages/audio` holds the microphone and sends sound straight to the speech process (`host/src/speech`, sherpa-onnx). Shruti reads Hindi/Hinglish, Parakeet English; about 1 GB of memory.
 - **Models** (716 MB) download from the open view after a click (progress, Cancel, Retry), to `D:\Totum\models` (locked to the user and SYSTEM, else `%LOCALAPPDATA%`), SHA-256 checked at every start.
-- Proven in real Electron with recorded clips as the microphone: text 0.8 s after Hinglish, 1.2-1.7 s after English. Not yet run with a real microphone or a real key press.
-- Last full run (2026-12-30): 1,450 tests green (shared 163, host 478, agent 338, audio 7, ui 206, main 258); typecheck and lint clean. No boundary review of milestone 7 yet: it runs at the close.
+- Proven in real Electron with recorded clips as the microphone: text 0.8 s after Hinglish, 1.2-1.7 s after English. The real app also opens the real microphone 0.2 s after a simulated Right Ctrl; speech through it isn't checked yet.
+- **Full screen** (`host/src/os/fullscreen.ts`, `main/src/visibility.ts`): only an ordinary window that is in front and covers its screen hides the island. Before, any see-through overlay (screenshot or automation tools) did. The terminal says why it hides, shows, or doesn't listen; host's lines now reach it too (`utility.ts`).
+- Last full run (2026-12-30): 1,458 tests green (shared 163, host 479, agent 338, audio 7, ui 206, main 265); typecheck and lint clean. No boundary review of milestone 7 yet: it runs at the close.
 - **Files** (`host/src/capabilities/files-*.ts`): Documents, Downloads, Desktop only; links off the computer refused; PDF and .docx parsed in a killable worker. A folder grant is that folder only (ADR 0016).
 - **Permissions:** a step needing a grant and an approval asks once, granting for the session (ADR 0014). `CallRefused` fails impossible calls before any question. Scope and `describe()` are re-checked right before `run`. Untrusted results taint the conversation: every later call asks.
 - **Agent** (`agent/src/loop.ts`): 10 steps; one retry for a bad tool call and one for a false reply: claimed actions (`claims.ts`), denied abilities (`inability.ts`), PC state answered from memory (`live.ts`). New conversation or Stop restarts it (memory and taint reset).
@@ -19,7 +20,7 @@ The handoff note between Claude Code sessions. Read it first; update it last
 
 ## Next
 
-1. The user's live check: download the voice files, hold Right Ctrl, speak English, Hindi and Hinglish. Fix what it shows.
+1. The user's live check again, after restarting `pnpm dev`: hold Right Ctrl (between Fn and the left arrow), speak English, Hindi and Hinglish. Fix what it shows.
 2. The user records 20 phrases (`node scripts/voice-phrases.mjs record`, then `measure`, then `delete`); ADR 0020 goes from provisional to accepted, or changes.
 3. Milestone 7 slices 5-8: Kokoro voice, wake word and settings, conversation, dictation; then boundary review and close. Done when: "Hey Totum", a custom phrase or a double clap wakes it; push-to-talk works; it understands and answers aloud in English, Hindi and Hinglish; you can talk over it; dictation types into any app.
 4. Then milestones 6 (shell) and 8, in the MVP-day order (`docs/plans/mvp-day.md`).
