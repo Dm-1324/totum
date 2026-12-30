@@ -25,6 +25,7 @@ import {
   SPEECH_GET,
   SPEECH_SET,
   SPEECH_STOP,
+  MODELS_CANCEL,
   MODELS_DOWNLOAD,
   MODELS_GET,
   MODELS_STATE,
@@ -425,6 +426,7 @@ ipcMain.handle(SPEECH_GET, (event, raw: unknown) => handleSpeechSetting(SPEECH_G
 ipcMain.handle(SPEECH_SET, (event, raw: unknown) => handleSpeechSetting(SPEECH_SET, senderInfo(event), raw, uiDeps));
 ipcMain.handle(MODELS_GET, (event, raw: unknown) => handleModels(MODELS_GET, senderInfo(event), raw, uiDeps));
 ipcMain.handle(MODELS_DOWNLOAD, (event, raw: unknown) => handleModels(MODELS_DOWNLOAD, senderInfo(event), raw, uiDeps));
+ipcMain.handle(MODELS_CANCEL, (event, raw: unknown) => handleModels(MODELS_CANCEL, senderInfo(event), raw, uiDeps));
 ipcMain.handle(PERMISSION_ANSWER, (event, raw: unknown) => handlePermissionAnswer(senderInfo(event), raw, uiDeps));
 /** The Log and Grants are readable from either window (trustFor); everything else only from the island. */
 const viewDeps = (event: IpcMainInvokeEvent, channel: string): UiDeps => ({

@@ -407,9 +407,9 @@ export function handleVoiceGet(
   return { ok: true, status: deps.status() };
 }
 
-/** Reads the state of the speech models (models.get) or fetches them (models.download). */
+/** Reads the state of the speech models (models.get) fetches them (models.download) or stops that (models.cancel). */
 export async function handleModels(
-  channel: "models.get" | "models.download",
+  channel: "models.get" | "models.download" | "models.cancel",
   sender: SenderInfo,
   raw: unknown,
   deps: UiDeps,

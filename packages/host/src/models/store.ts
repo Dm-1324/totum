@@ -36,6 +36,9 @@ class ModelsError extends Error {
   }
 }
 
+/** The user pressed Cancel: not a problem. */
+class Cancelled extends Error {}
+
 export interface ModelStoreOptions {
   folders: readonly ModelsFolder[];
   models: readonly Model[];
@@ -51,6 +54,8 @@ export class ModelStore {
   readonly #total: number;
   #status: ModelsStatus;
   #working: Promise<void> | undefined;
+  /** The running download's; aborted by cancel(). */
+  #stop: AbortController | undefined;
 
   constructor(options: ModelStoreOptions) {
     this.#o = options;
@@ -74,17 +79,41 @@ export class ModelStore {
   /** Fetches what is missing or wrong. The user asked for it. */
   download(): Promise<void> {
     return this.#run(async () => {
-      await this.#choose(true);
-      const missing = await this.#missing();
-      let done = this.#total - bytesOf(missing);
-      this.#set({ state: "downloading", doneBytes: done });
-      await this.#room(bytesOf(missing));
-      for (const { dir, file } of missing) {
-        await this.#fetch(dir, file, (bytes) => this.#progress(done + bytes));
-        done += file.bytes;
+      const { signal } = (this.#stop = new AbortController());
+      let done = this.#status.doneBytes;
+      const goOn = () => {
+        if (signal.aborted) throw new Cancelled();
+      };
+      try {
+        // At once: choosing and checking take a moment, and the click should show.
+        this.#set({ state: "downloading" });
+        await this.#choose(true);
+        goOn();
+        const missing = await this.#missing();
+        done = this.#total - bytesOf(missing);
+        await this.#room(bytesOf(missing));
+        const of = this.#o.models.reduce((sum, m) => sum + m.files.length, 0);
+        for (const [i, { dir, file }] of missing.entries()) {
+          goOn();
+          this.#set({ state: "downloading", doneBytes: done, file: { name: file.name, number: of - missing.length + i + 1, of } });
+          await this.#fetch(dir, file, signal, (bytes) => this.#progress(done + bytes));
+          done += file.bytes;
+        }
+        this.#set({ state: "ready", doneBytes: this.#total });
+      } catch (error) {
+        // Whole files stay; the one under way was deleted.
+        this.#status = { ...this.#status, doneBytes: done };
+        if (!signal.aborted) throw error;
+        this.#set({ state: "missing" });
+      } finally {
+        this.#stop = undefined;
       }
-      this.#set({ state: "ready", doneBytes: this.#total });
     });
+  }
+
+  /** Stops the download. What arrived whole is kept. */
+  cancel(): void {
+    this.#stop?.abort();
   }
 
   /** One thing at a time; asking again while it works joins in. */
@@ -100,8 +129,8 @@ export class ModelStore {
   }
 
   #set(change: Pick<ModelsStatus, "state"> & Partial<ModelsStatus>): void {
-    const { problem: _old, ...rest } = this.#status;
-    this.#status = { ...rest, ...change };
+    const { problem: _old, file, ...rest } = this.#status;
+    this.#status = { ...rest, ...(file && change.state === "downloading" ? { file } : {}), ...change };
     this.#o.changed(this.#status);
   }
 
@@ -175,7 +204,7 @@ export class ModelStore {
     if (free < bytes + SPARE_BYTES) throw new ModelsError("no_space");
   }
 
-  async #fetch(dir: string, file: ModelFile, progress: (bytes: number) => void): Promise<void> {
+  async #fetch(dir: string, file: ModelFile, cancel: AbortSignal, progress: (bytes: number) => void): Promise<void> {
     await mkdir(dir, { recursive: true });
     const target = join(dir, file.name);
     const partial = `${target}.partial`;
@@ -187,7 +216,7 @@ export class ModelStore {
     };
     const out = await open(partial, "w");
     try {
-      const response = await (this.#o.fetch ?? fetch)(file.url, { signal: stall.signal, redirect: "follow" }).catch(() => {
+      const response = await (this.#o.fetch ?? fetch)(file.url, { signal: AbortSignal.any([stall.signal, cancel]), redirect: "follow" }).catch(() => {
         throw new ModelsError("offline");
       });
       if (!response.ok || !response.body) throw new ModelsError("offline");

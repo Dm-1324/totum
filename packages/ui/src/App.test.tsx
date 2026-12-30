@@ -435,18 +435,28 @@ describe("talking to Totum", () => {
   });
 
   it("offers the voice download with its size, and only downloads on a click", async () => {
+    const cancelModels = vi.fn<TotumApi["cancelModels"]>(async () => ({ ok: false, code: "host_unavailable", message: "x" }));
     const downloadModels = vi.fn<TotumApi["downloadModels"]>(async () => ({ ok: false, code: "host_unavailable", message: "The host is down." }));
-    const { push } = setup({ downloadModels });
+    const { push } = setup({ downloadModels, cancelModels });
     push("models", { state: "missing", doneBytes: 0, totalBytes: 716_000_000, dir: "D:\\Totum\\models" });
     push("voice", { ...status, problem: "no_models" });
     expect(screen.getByText("Click to download voice (once)")).toBeTruthy();
     click("Not done; click to open");
-    expect(screen.getByText(/716 MB, saved in D:/)).toBeTruthy();
+    expect(screen.getByText(/saved in D:/)).toBeTruthy();
     expect(downloadModels).not.toHaveBeenCalled();
-    await act(async () => void click("Download"));
+    await act(async () => void click("Download voice files (716 MB)"));
     expect(downloadModels).toHaveBeenCalledOnce();
     expect(screen.getByText("The host is down.")).toBeTruthy();
+    push("models", { state: "downloading", doneBytes: 5_000_000, totalBytes: 716_000_000, dir: "D:\\Totum\\models", file: { name: "encode.onnx", number: 3, of: 10 } });
+    expect(screen.getByText("5 of 716 MB. encode.onnx (file 3 of 10)")).toBeTruthy();
+    expect(screen.getByRole<HTMLProgressElement>("progressbar", { name: "Voice download" }).value).toBe(5_000_000);
+    await act(async () => void click("Cancel"));
+    expect(cancelModels).toHaveBeenCalledOnce();
+    push("models", { state: "failed", problem: "offline", doneBytes: 5_000_000, totalBytes: 716_000_000, dir: "D:\\Totum\\models" });
+    expect(screen.getByRole("alert").textContent).toContain("the connection was lost");
+    await act(async () => void click("Retry"));
+    expect(downloadModels).toHaveBeenCalledTimes(2);
     push("models", { state: "ready", doneBytes: 716_000_000, totalBytes: 716_000_000, dir: "D:\\Totum\\models" });
-    expect(screen.queryByText(/716 MB/)).toBeNull();
+    expect(screen.queryByTestId("totum-voice-download")).toBeNull();
   });
 });

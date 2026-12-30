@@ -143,6 +143,8 @@ export const ModelsStatus = z
     totalBytes: z.number().int().nonnegative(),
     /** Where they are, or will be. Empty when there is nowhere to put them. */
     dir: z.string().max(1000),
+    /** The file being fetched, while downloading. */
+    file: z.object({ name: z.string().min(1).max(200), number: z.number().int().positive(), of: z.number().int().positive() }).strict().optional(),
     /** The usual folder couldn't be made private to the user, so `dir` is the second choice. */
     fallback: z.literal(true).optional(),
   })
@@ -153,7 +155,7 @@ export type ModelsStatus = z.infer<typeof ModelsStatus>;
 export const ModelsChanged = z.object({ type: z.literal("models.changed"), status: ModelsStatus }).strict();
 export type ModelsChanged = z.infer<typeof ModelsChanged>;
 
-/** ui -> main: read the state of the models, or download them (the user clicked). */
+/** ui -> main: read the state of the models, download them, or stop the download (the user clicked). */
 export const ModelsRequest = z.object({}).strict();
 export const ModelsReply = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), status: ModelsStatus }).strict(),

@@ -239,11 +239,13 @@ export class HostHandler {
         this.#deps.speaker?.set(query.on);
         return { kind: "speech.set", on: this.#deps.speaker?.on ?? false };
       case "models.get":
-      case "models.download": {
+      case "models.download":
+      case "models.cancel": {
         const { models } = this.#deps;
         if (!models) throw new Error("no model store");
         // Progress follows as models.changed events.
         if (query.kind === "models.download") void models.download();
+        if (query.kind === "models.cancel") models.cancel();
         return { kind: query.kind, status: models.status };
       }
     }

@@ -66,6 +66,7 @@ export const VOICE_HEARD = "voice.heard";
 /** Speech models: ui -> main requests to read their state and to download them; main -> ui event. */
 export const MODELS_GET = "models.get";
 export const MODELS_DOWNLOAD = "models.download";
+export const MODELS_CANCEL = "models.cancel";
 export const MODELS_STATE = "models.state";
 /** The speech process's command line: where the native engine and the models are. */
 export const SPEECH_NATIVE_ARG = "--native=";

@@ -274,7 +274,8 @@ describe("host handler: speech models", () => {
   it("reading the state downloads nothing; asking for the download starts it", async () => {
     const status = { state: "missing", doneBytes: 0, totalBytes: 10, dir: "D:\\Totum\\models" };
     const download = vi.fn(async () => {});
-    const models = { status, download } as unknown as ModelStore;
+    const cancel = vi.fn();
+    const models = { status, download, cancel } as unknown as ModelStore;
     const posted: HostToMain[] = [];
     const f = makeEngine();
     const handler = new HostHandler({ engine: f.engine, grants: f.grants, audit: f.audit, log: () => {}, models, post: (m) => posted.push(m) });
@@ -287,6 +288,10 @@ describe("host handler: speech models", () => {
     handler.handle({ type: "host.query", id: id(3), origin: "ui", query: { kind: "models.download" } });
     await new Promise((r) => setTimeout(r, 0));
     expect(download).toHaveBeenCalledOnce();
-    expect(posted).toMatchObject([{ reply: { kind: "models.get", status } }, { reply: { kind: "models.download", status } }]);
+    expect(cancel).not.toHaveBeenCalled();
+    handler.handle({ type: "host.query", id: id(4), origin: "ui", query: { kind: "models.cancel" } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(posted.map((m) => (m as { reply: unknown }).reply)).toEqual(["models.get", "models.download", "models.cancel"].map((kind) => ({ kind, status })));
   });
 });

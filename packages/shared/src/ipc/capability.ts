@@ -92,6 +92,7 @@ export const HostQuery = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("speech.set"), on: z.boolean() }).strict(),
   z.object({ kind: z.literal("models.get") }).strict(),
   z.object({ kind: z.literal("models.download") }).strict(),
+  z.object({ kind: z.literal("models.cancel") }).strict(),
 ]);
 export type HostQuery = z.infer<typeof HostQuery>;
 
@@ -104,6 +105,7 @@ export const HostQueryReply = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("speech.set"), on: z.boolean() }).strict(),
   z.object({ kind: z.literal("models.get"), status: ModelsStatus }).strict(),
   z.object({ kind: z.literal("models.download"), status: ModelsStatus }).strict(),
+  z.object({ kind: z.literal("models.cancel"), status: ModelsStatus }).strict(),
 ]);
 export type HostQueryReply = z.infer<typeof HostQueryReply>;
 

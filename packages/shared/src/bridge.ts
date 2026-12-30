@@ -55,5 +55,6 @@ export interface TotumApi {
   /** The speech models: are they here, and fetch them. */
   getModels(): Promise<ModelsReply>;
   downloadModels(): Promise<ModelsReply>;
+  cancelModels(): Promise<ModelsReply>;
   onModels(listener: (payload: unknown) => void): () => void;
 }

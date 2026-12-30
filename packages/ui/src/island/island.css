@@ -762,11 +762,59 @@ html.island body {
   color: var(--totum-text-muted);
 }
 
-.totum-open-voice-notice {
+.totum-open-voice {
+  /* A column: the notice never shrinks, so beside the button it ran off the edge. */
   flex: none;
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.totum-open-voice .totum-open-notice {
+  line-height: 1.45;
+  /* A folder path is one long word. */
+  overflow-wrap: anywhere;
+}
+
+.totum-open-voice .totum-open-voice-error {
+  color: var(--totum-amber);
+}
+
+.totum-open-voice-progress {
+  width: 100%;
+  height: 4px;
+  border: none;
+  border-radius: 2px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--totum-border);
+}
+
+.totum-open-voice-progress::-webkit-progress-bar {
+  background: var(--totum-border);
+}
+
+.totum-open-voice-progress::-webkit-progress-value {
+  background: var(--totum-text-primary);
+}
+
+.totum-open-voice-button {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 16px;
+  border: none;
+  background: var(--totum-text-primary);
+  color: var(--totum-island-bg);
+  font-family: var(--totum-font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.totum-open-voice-button:focus-visible {
+  outline: 2px solid var(--totum-text-primary);
+  outline-offset: 2px;
 }
 
 .totum-open-speak {

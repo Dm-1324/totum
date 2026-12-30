@@ -26,6 +26,7 @@ import {
   SPEECH_SET,
   SPEECH_STOP,
   type SpeechReply,
+  MODELS_CANCEL,
   MODELS_DOWNLOAD,
   MODELS_GET,
   MODELS_STATE,
@@ -82,6 +83,7 @@ const api: TotumApi = {
   onHeard: (listener) => subscribe(VOICE_HEARD, listener),
   getModels: () => ipcRenderer.invoke(MODELS_GET, {}) as Promise<ModelsReply>,
   downloadModels: () => ipcRenderer.invoke(MODELS_DOWNLOAD, {}) as Promise<ModelsReply>,
+  cancelModels: () => ipcRenderer.invoke(MODELS_CANCEL, {}) as Promise<ModelsReply>,
   onModels: (listener) => subscribe(MODELS_STATE, listener),
 };
 

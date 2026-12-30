@@ -1,4 +1,4 @@
-import { type AuditEntry, IslandLook, IslandStep, ModelsStatus, NOT_DONE, type PermissionDecision, type TotumApi, UiSpeaking, VoiceHeard, VoiceStatus } from "@totum/shared";
+import { type AuditEntry, IslandLook, IslandStep, type ModelsReply, ModelsStatus, NOT_DONE, type PermissionDecision, type TotumApi, UiSpeaking, VoiceHeard, VoiceStatus } from "@totum/shared";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { IslandApproval } from "./island/IslandApproval.js";
 import { IslandOpen, type OpenReply } from "./island/IslandOpen.js";
@@ -300,14 +300,12 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
     [api, send],
   );
 
-  const downloadModels = useCallback(() => {
-    void api.downloadModels().then(
-      (answer) => {
-        if (!answer.ok) setNotice(answer.message);
-      },
+  const askModels = useCallback((request: Promise<ModelsReply>) => {
+    void request.then(
+      (answer) => setNotice(answer.ok ? undefined : answer.message),
       () => setNotice(UNREACHABLE),
     );
-  }, [api]);
+  }, []);
 
   const newConversation = useCallback(async () => {
     if (busyRef.current) return;
@@ -398,7 +396,8 @@ export function App({ api, asks }: { api: TotumApi; asks: PermissionAsks }) {
               reply={reply}
               notice={notice}
               voiceNotice={modelsNotice(models)}
-              onDownloadVoice={downloadModels}
+              onDownloadVoice={() => askModels(api.downloadModels())}
+              onCancelVoice={() => askModels(api.cancelModels())}
               talkKey={voice?.talkKey}
               busy={busy}
               speaking={speaking}

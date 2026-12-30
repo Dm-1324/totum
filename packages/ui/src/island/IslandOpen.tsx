@@ -1,7 +1,9 @@
 import { MAX_TEXT_LENGTH } from "@totum/shared";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Eyes } from "./Eyes.js";
+import type { ModelsNotice } from "../models-notice.js";
 import { useReducedMotion } from "./useReducedMotion.js";
+import { VoiceDownload } from "./VoiceDownload.js";
 import "./island.css";
 
 export interface RecentItem {
@@ -29,8 +31,9 @@ export interface IslandOpenProps {
   /** Something the user should know about Totum itself. */
   notice?: string | undefined;
   /** The speech models: what they need, and the button that fetches them. */
-  voiceNotice?: { readonly text: string; readonly button?: string | undefined } | undefined;
+  voiceNotice?: ModelsNotice | undefined;
   onDownloadVoice?: (() => void) | undefined;
+  onCancelVoice?: (() => void) | undefined;
   /** The key to hold to talk. */
   talkKey?: string | undefined;
   /** Change it to put the cursor in the message box again. */
@@ -117,6 +120,7 @@ export function IslandOpen({
   notice,
   voiceNotice,
   onDownloadVoice,
+  onCancelVoice,
   talkKey = "Right Ctrl",
   focusSignal,
   busy = false,
@@ -224,16 +228,7 @@ export function IslandOpen({
           </p>
         )}
 
-        {voiceNotice !== undefined && (
-          <div className="totum-open-voice-notice">
-            <p className="totum-open-notice">{voiceNotice.text}</p>
-            {voiceNotice.button !== undefined && (
-              <button type="button" className="totum-open-review" onClick={onDownloadVoice}>
-                {voiceNotice.button}
-              </button>
-            )}
-          </div>
-        )}
+        {voiceNotice && <VoiceDownload notice={voiceNotice} onDownload={onDownloadVoice} onCancel={onCancelVoice} />}
 
         {reply && (
           <p

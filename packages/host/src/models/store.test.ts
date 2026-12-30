@@ -99,6 +99,60 @@ describe("the model store", () => {
     expect(none.get).not.toHaveBeenCalled();
   });
 
+  it("names the file under way, and shows the click at once", async () => {
+    const { store, seen } = setup();
+    const running = store.download();
+    expect(store.status.state).toBe("downloading");
+    await running;
+    expect(seen.find((s) => s.file)?.file).toEqual({ name: "a.onnx", number: 1, of: 1 });
+    expect(store.status.file).toBeUndefined();
+  });
+
+  it("Cancel stops it, keeps whole files, deletes the half one, and it can go on later", async () => {
+    let part: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const bytes = new TextEncoder().encode(BODY);
+    let hang = true;
+    const get = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith("a.onnx") || !hang) return new Response(BODY);
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            part = controller;
+            controller.enqueue(bytes.slice(0, 4));
+            init.signal!.addEventListener("abort", () => controller.error(new Error("aborted")));
+          },
+        }),
+      );
+    });
+    const two = { ...model(), files: [...model().files, { ...model().files[0]!, name: "b.onnx", url: "https://example.com/b.onnx" }] };
+    const store = new ModelStore({
+      folders: [{ dir, lock: false }],
+      models: [two],
+      changed: () => {},
+      log: () => {},
+      fetch: get as unknown as typeof fetch,
+      freeBytes: async () => 1e12,
+    });
+    const running = store.download();
+    await vi.waitFor(() => expect(part).toBeDefined());
+    store.cancel();
+    await running;
+    expect(store.status).toMatchObject({ state: "missing", doneBytes: BODY.length });
+    expect(store.status.problem).toBeUndefined();
+    expect(readdirSync(join(dir, "m", "1"))).toEqual(["a.onnx"]);
+    hang = false;
+    await store.download();
+    expect(store.status.state).toBe("ready");
+    expect(get).toHaveBeenCalledTimes(3);
+  });
+
+  it("Cancel with nothing running does nothing", async () => {
+    const { store } = setup();
+    store.cancel();
+    await store.download();
+    expect(store.status.state).toBe("ready");
+  });
+
   it("two requests at once share one download", async () => {
     const { store, get } = setup();
     await Promise.all([store.download(), store.download()]);
@@ -135,7 +189,7 @@ describe("the folder on D:", () => {
     const { store, seen } = setup({ folders: folders(), lock: async () => false });
     await store.download();
     expect(store.status).toMatchObject({ state: "ready", dir: second(), fallback: true });
-    expect(seen.find((s) => s.state === "downloading")).toMatchObject({ dir: second(), fallback: true });
+    expect(seen.find((s) => s.file !== undefined)).toMatchObject({ dir: second(), fallback: true });
     expect(existsSync(join(dir, "Totum"))).toBe(false);
     // The next start finds the files there, without trying the first again.
     const again = setup({ folders: folders(), lock: async () => false });
