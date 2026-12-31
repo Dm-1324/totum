@@ -1,6 +1,6 @@
 // The add-capability skill's required tests, shared by every real capability.
 // All go through the engine's public call path, never `run` directly.
-import type { Scope, Tier } from "@totum/shared";
+import { canBeUndone, type Scope, type Tier } from "@totum/shared";
 import { describe, expect, it } from "vitest";
 import type { Db } from "../db.js";
 import type { AnyCapability } from "../engine.js";
@@ -28,6 +28,10 @@ export function requiredCapabilityTests(c: RequiredCase): void {
   const engine = () => makeEngine({ capabilities: c.make, ...(c.fs ? { fs: c.fs } : {}) });
 
   describe(`${c.id}: required tests`, () => {
+    it("a question about it says \"can be undone\" only if it can", () => {
+      if (canBeUndone(c.id)) expect(c.undoable ?? c.tier === 1).toBe(true);
+    });
+
     it("without a grant asks; denying fails with not_granted and a hint, and nothing runs", async () => {
       const f = engine();
       const before = c.effects();

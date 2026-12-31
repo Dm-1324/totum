@@ -1,6 +1,6 @@
 // The fixed words around a permission question, in the user's language. The exact
 // action an approval shows is written by host, in English.
-import type { GrantLifetime, ReplyLanguage, Tier } from "@totum/shared";
+import { canBeUndone, type GrantLifetime, type ReplyLanguage, type Tier } from "@totum/shared";
 import { lifetimeLabel, tierLabel } from "../format.js";
 
 export interface ApprovalWords {
@@ -10,7 +10,7 @@ export interface ApprovalWords {
   hidden: string;
   /** Under text that needs scrolling. */
   lines: (count: number, readAll: boolean) => string;
-  tier: (tier: Tier) => string;
+  tier: (tier: Tier, capability: string) => string;
   logged: string;
   askedByYou: string;
   /** Approving also grants this for the session. */
@@ -25,13 +25,13 @@ export interface ApprovalWords {
 
 const HINGLISH_TIERS: Record<Tier, string> = {
   0: "Tier 0 · sirf dekhta hai",
-  1: "Tier 1 · wapas ho sakta hai",
+  1: "Tier 1 · kam risk",
   2: "Tier 2 · wapas karna mushkil",
   3: "Tier 3 · computer se bahar jata hai",
 };
 const HINDI_TIERS: Record<Tier, string> = {
   0: "टियर 0 · सिर्फ़ देखता है",
-  1: "टियर 1 · वापस हो सकता है",
+  1: "टियर 1 · कम जोखिम",
   2: "टियर 2 · वापस करना मुश्किल",
   3: "टियर 3 · कंप्यूटर से बाहर जाता है",
 };
@@ -58,7 +58,7 @@ export const APPROVAL_WORDS: Record<ReplyLanguage, ApprovalWords> = {
     run: (capability) => `${capability} chalaun?`,
     hidden: "Is text mein chhupe characters hain, [U+…] ki tarah dikhaye gaye.",
     lines: (count, readAll) => `${count} lines. ${readAll ? "Aap end tak pahunch gaye." : "Pehle end tak scroll karo."}`,
-    tier: (tier) => HINGLISH_TIERS[tier],
+    tier: (tier, capability) => (tier === 1 && canBeUndone(capability) ? "Tier 1 · wapas ho sakta hai" : HINGLISH_TIERS[tier]),
     logged: "Log mein likha jayega",
     askedByYou: "Aapne kaha · log mein likha jayega",
     grantsSession: "Haan karne se ye Totum band hone tak yahan allow rahega.",
@@ -74,7 +74,7 @@ export const APPROVAL_WORDS: Record<ReplyLanguage, ApprovalWords> = {
     run: (capability) => `${capability} चलाऊँ?`,
     hidden: "इस टेक्स्ट में छिपे अक्षर हैं, [U+…] की तरह दिखाए गए।",
     lines: (count, readAll) => `${count} लाइनें। ${readAll ? "आप अंत तक पहुँच गए।" : "पहले अंत तक स्क्रॉल करें।"}`,
-    tier: (tier) => HINDI_TIERS[tier],
+    tier: (tier, capability) => (tier === 1 && canBeUndone(capability) ? "टियर 1 · वापस हो सकता है" : HINDI_TIERS[tier]),
     logged: "लॉग में लिखा जाएगा",
     askedByYou: "आपने कहा · लॉग में लिखा जाएगा",
     grantsSession: "हाँ करने से Totum बंद होने तक यहाँ इसकी अनुमति रहेगी।",

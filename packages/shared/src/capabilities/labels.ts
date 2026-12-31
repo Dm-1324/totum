@@ -134,6 +134,15 @@ export function askWords(
   return target ? { title: title(target), about } : undefined;
 }
 
+/**
+ * Capabilities whose every action Totum can undo. Not media.control: only its volume steps
+ * can be, and one question covers them all. Host's tests check each one here really gives an undo.
+ */
+const UNDOABLE: ReadonlySet<string> = new Set(["reminder.set", "clipboard.write", "test.note"]);
+
+/** Whether a question about this capability may say "can be undone". Unknown: no. */
+export const canBeUndone = (capability: string): boolean => UNDOABLE.has(capability);
+
 /** What untrusted content each capability brings in: completes "Uses ...". */
 const SOURCES: Record<string, Words> = {
   "files.search": { english: "file names Totum found", hinglish: "Totum ko mile file ke naam", hindi: "Totum को मिले फ़ाइलों के नाम" },

@@ -11,7 +11,7 @@ The handoff note between Claude Code sessions. Read it first; update it last
 - **Models** (716 MB) download from the open view after a click (progress, Cancel, Retry), to `D:\Totum\models` (locked to the user and SYSTEM, else `%LOCALAPPDATA%`), SHA-256 checked at every start.
 - Proven in real Electron with recorded clips as the microphone: text 0.8 s after Hinglish, 1.2-1.7 s after English. The real app also opens the real microphone 0.2 s after a simulated Right Ctrl; speech through it isn't checked yet.
 - **Full screen** (`host/src/os/fullscreen.ts`, `main/src/visibility.ts`): only an ordinary window that is in front and covers its screen hides the island. Before, any see-through overlay (screenshot or automation tools) did. The terminal says why it hides, shows, or doesn't listen; host's lines now reach it too (`utility.ts`).
-- Last full run (2026-12-31): 1,578 tests green (shared 163, host 505, agent 431, audio 7, ui 206, main 266); typecheck and lint clean. No boundary review of milestone 7 yet: it runs at the close.
+- Last full run (2026-12-31): 1,593 tests green (shared 163, host 517, agent 431, audio 7, ui 209, main 266); typecheck and lint clean. No boundary review of milestone 7 yet: it runs at the close.
 - **Files** (`host/src/capabilities/files-*.ts`): Documents, Downloads, Desktop only; links off the computer refused; PDF and .docx parsed in a killable worker. A folder grant is that folder only (ADR 0016).
 - **Permissions:** a step needing a grant and an approval asks once, granting for the session (ADR 0014). `CallRefused` fails impossible calls before any question. Scope and `describe()` are re-checked right before `run`. Untrusted results taint the conversation: every later call asks.
 - **Agent** (`agent/src/loop.ts`): 10 steps; an order ("open Brave") is done only if its tool was called (`demands.ts`), and past turns keep the calls (outcomes only), or the model copies "X is open" without calling; one retry for a bad tool call and one for a false reply: claimed actions (`claims.ts`), denied abilities (`inability.ts`), PC state answered from memory (`live.ts`). New conversation or Stop restarts it (memory and taint reset).
@@ -48,7 +48,6 @@ The handoff note between Claude Code sessions. Read it first; update it last
 - From the 2026-12-25 review, not fixed:
   - `engine.ts`: a call refused before asking logs `{ refused: true }`, not which file. Store the redacted input.
   - `os/active-window.ts`: Totum's path goes to PowerShell as raw UTF-8, so a non-ASCII install path may not be skipped; send base64.
-  - "Tier 1 · can be undone" (`format.ts`, `approval-words.ts`) is untrue for `files.open`, `app.open` and `app.close`.
   - Guessed file names can be probed without a grant ("no such file", "type not opened"); accept and note in ADR 0013, or change.
   - `files-read.ts`: no test reaches the file-swap check (`changed_since_asked`).
 - `files.search` seemed to take ~25 s live: the walk is ~30 ms; the wait was the next model call on NIM's free tier (~30 s).

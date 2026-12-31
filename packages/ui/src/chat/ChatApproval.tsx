@@ -195,7 +195,7 @@ function InlineQuestion({
 
       <div className="totum-chat-approval-meta">
         <span className="totum-chat-approval-tier" data-testid="totum-chat-approval-tier">
-          {tierLabel(ask.tier)}
+          {tierLabel(ask.tier, ask.capability)}
         </span>
         <span className="totum-chat-approval-note">
           {ask.shapedByUntrusted ? "Will be logged" : "Asked by you · will be logged"}

@@ -223,7 +223,7 @@ function Question({
 
       <div className="totum-approval-meta">
         <span className="totum-approval-tier" data-testid="totum-approval-tier">
-          {words.tier(ask.tier)}
+          {words.tier(ask.tier, ask.capability)}
         </span>
         <span className="totum-approval-note">
           {ask.shapedByUntrusted ? words.logged : words.askedByYou}
