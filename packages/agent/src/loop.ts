@@ -315,6 +315,7 @@ function stable(value: unknown): string {
 
 const CAPABILITY_OF: Record<ClaimKind, readonly string[]> = {
   app: ["app.open", "files.open"],
+  close: ["app.close"],
   reminder: ["reminder.set"],
   media: ["media.control"],
   other: [],

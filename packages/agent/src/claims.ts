@@ -19,7 +19,7 @@ export interface Step {
 export const baseName = (path: unknown): string => (typeof path === "string" ? (path.split(/[\\/]/).at(-1) ?? "") : "");
 
 /** What a sentence claimed, in fixed words fit for the model and the user. */
-export type ClaimKind = "app" | "reminder" | "media" | "other" | "task";
+export type ClaimKind = "app" | "close" | "reminder" | "media" | "other" | "task";
 
 export interface ClaimCheck {
   /** The sentences whose claims the results support (or that claim nothing), as written. */
@@ -56,13 +56,14 @@ interface Claim {
 
 /** An app or a file: "report.pdf is open" is claimed in the same words. */
 const isApp = (s: Step) => s.capability === "app.open" || s.capability === "files.open";
+const isClose = (s: Step) => s.capability === "app.close";
 const isReminder = (s: Step) => s.capability === "reminder.set";
 const isCopy = (s: Step) => s.capability === "clipboard.write";
 const media =
   (...actions: string[]) =>
   (s: Step) =>
     s.capability === "media.control" && actions.includes(String(s.input["action"]));
-const KNOWN = new Set(["app.open", "reminder.set", "media.control", "system.status", "files.search", "files.list", "files.read", "clipboard.read", "clipboard.write", "files.open", "context.active"]);
+const KNOWN = new Set(["app.open", "app.close", "reminder.set", "media.control", "system.status", "files.search", "files.list", "files.read", "clipboard.read", "clipboard.write", "files.open", "context.active"]);
 const isUnknown = (s: Step) => !KNOWN.has(s.capability);
 const either =
   (...tests: Array<(s: Step) => boolean>) =>
@@ -87,6 +88,16 @@ const CLAIMS: readonly Claim[] = [
   { kind: "app", by: isApp, pattern: re(String.raw`\b(?:khul[aie]?|open)\s+(?:hai|hain|h)\b`) },
   { kind: "app", by: isApp, pattern: re(`(?:खुल|खोल|ओपन|लॉन्च)${D_PAST}`) },
   { kind: "app", by: isApp, pattern: re("(?:खुल[ाीे]|ओपन)\\s*(?:है|हैं)") },
+  // app.close. A file, a tab or a timer isn't an app, but nothing closes those either.
+  { kind: "close", by: isClose, pattern: re(`${FIRST}(?:closed|quit|exited)\\b|${WILL}(?:close|quit|exit)\\b|${DOING}(?:closing|quitting)\\b`) },
+  {
+    kind: "close",
+    state: true,
+    by: isClose,
+    pattern: re(String.raw`(?:(?:${STATE})(?:closed|shut down)|^\S+(?:\s\S+){0,3}\s+closed)\b(?!-|\s+(?:until|till|from|on|to|for|at|today|tomorrow|by|in|\d))`),
+  },
+  { kind: "close", by: isClose, pattern: re(`\\b(?:close|quit)\\s+${PAST}|(?:क्लोज़|क्लोज)${D_PAST}`) },
+  { kind: "close", by: either(isClose, QUIET, isUnknown), pattern: re(`\\bband\\s+${PAST}|बंद${D_PAST}`) },
   // reminder.set
   { kind: "reminder", by: isReminder, pattern: re(`${FIRST}(?:set|started|created|added|scheduled)\\b.*${TIMER}`) },
   { kind: "reminder", by: isReminder, pattern: re(`${DOING}(?:setting|starting|creating|adding)\\b.*${TIMER}`) },
@@ -115,17 +126,16 @@ const CLAIMS: readonly Claim[] = [
   {
     kind: "other",
     by: either(isUnknown),
-    pattern: re(`${FIRST}(?:sent|emailed|messaged|texted|deleted|closed|moved|renamed|saved|pasted|installed|uninstalled|downloaded|uploaded|locked|restarted|rebooted|shut down|booked|ordered|posted|typed|clicked|cancell?ed|emptied)\\b`),
+    pattern: re(`${FIRST}(?:sent|emailed|messaged|texted|deleted|moved|renamed|saved|pasted|installed|uninstalled|downloaded|uploaded|locked|restarted|rebooted|shut down|booked|ordered|posted|typed|clicked|cancell?ed|emptied)\\b`),
   },
-  { kind: "other", by: either(isUnknown), pattern: re(`${WILL}(?:send|email|message|delete|close|move|rename|save|install|uninstall|download|upload|lock|restart|shut down|book|order|post|cancel)\\b`) },
+  { kind: "other", by: either(isUnknown), pattern: re(`${WILL}(?:send|email|message|delete|move|rename|save|install|uninstall|download|upload|lock|restart|shut down|book|order|post|cancel)\\b`) },
   {
     kind: "other",
     state: true,
     by: either(isUnknown),
-    pattern: re(String.raw`\b(?:e-?mail|message|mail|file|folder|app|window|screenshot|wi-?fi|bluetooth|timer|reminder|alarm)s?\b.*(?:${STATE})(?:sent|deleted|closed|moved|renamed|saved|installed|uninstalled|downloaded|uploaded|cancell?ed|turned (?:on|off))\b`),
+    pattern: re(String.raw`\b(?:e-?mail|message|mail|file|folder|app|window|screenshot|wi-?fi|bluetooth|timer|reminder|alarm)s?\b.*(?:${STATE})(?:sent|deleted|moved|renamed|saved|installed|uninstalled|downloaded|uploaded|cancell?ed|turned (?:on|off))\b`),
   },
-  { kind: "other", by: either(isUnknown), pattern: re(`\\b(?:bhej|delete|hata|save|install|download|close|lock|restart|cancel)\\s+${PAST}|(?:भेज|डिलीट|हटा|सेव|इंस्टॉल|डाउनलोड)${D_PAST}`) },
-  { kind: "other", by: either(isUnknown, QUIET), pattern: re(`\\bband\\s+${PAST}|बंद${D_PAST}`) },
+  { kind: "other", by: either(isUnknown), pattern: re(`\\b(?:bhej|delete|hata|save|install|download|lock|restart|cancel)\\s+${PAST}|(?:भेज|डिलीट|हटा|सेव|इंस्टॉल|डाउनलोड)${D_PAST}`) },
   // clipboard.write
   { kind: "other", by: isCopy, pattern: re(`${FIRST}copied\\b|${WILL}copy\\b|${STATE}copied\\b|\\bcopy\\s+${PAST}|कॉपी${D_PAST}`) },
   // A bare "Done." claims whatever was asked.
@@ -150,6 +160,7 @@ export const ASKS_HINDI = /\b(?:kya|kab|kaun|kaunsa|kahan|kyu|kyun|kyon|kaise|ka
 /** Words of a request for each kind of action. Generous: a match only means the user may have asked for it. */
 export const REQUESTS: Record<Exclude<ClaimKind, "task">, RegExp> = {
   app: /\b(?:open|launch|start|run|khol|khul|chala|chalu|shuru|laga)\w*|खोल|खुल|ओपन|लॉन्च|चला|चालू|शुरू|लगा/iu,
+  close: /\b(?:clos|quit|exit|shut|band)\w*|बंद|क्लोज/iu,
   reminder: /\b(?:timer|reminder|remind|alarm|yaad|wake|notify|jaga)\w*|टाइमर|टाईमर|रिमाइंडर|अलार्म|याद|जगा/iu,
   media: /\b(?:volume|sound|awaa?z|mute|unmute|pause|play|resume|music|song|gaan|gana|track|video|next|skip|rok|ruk|baja|badha|ghata|loud|quiet|turn)\w*|वॉल्यूम|आवाज|आवाज़|म्यूट|गान|बजा|रोक|बढ़ा|घटा|कम कर/iu,
   other:
@@ -166,6 +177,7 @@ export function neverAskedFor(kind: ClaimKind, userText: string): boolean {
 const FILLER = new Set(
   ("a an the my your our app apps application window program and also too now already just is are was were has have been i i'm i've we you it its it's for in on of to please pls " +
     "open opened opening launch launched launching start started running up ok okay sure yes done ready successfully " +
+    "close closed closing quit exit exited band बंद " +
     "khol kholo khola khul khula khuli khule gaya gayi gaye gya gyi do de dena diya diye di kar karo karke kr ho hai hain h aur bhi ab maine mene apka aapka aapki aapke raha rahi rahe hoon hu ko ka ki ke zara")
     .split(" "),
 );
@@ -208,11 +220,19 @@ export function checkClaims(reply: string, steps: readonly Step[], userText: str
   const mark = (i: number, kind: ClaimKind) => bad.set(i, (bad.get(i) ?? new Set<ClaimKind>()).add(kind));
 
   const nameOf = (s: Step) => words(s.capability === "files.open" ? baseName(s.input["path"]) : String(s.input["name"] ?? ""));
-  const opened = succeeded.filter(isApp).map(nameOf);
-  const refused = steps.filter((s) => isApp(s) && !s.ok).map(nameOf);
-  const asked = [...words(userText), ...refused.flat()];
-  /** Apps the reply says are open, by the words the user (or a refused call) used for them. */
-  const named: Array<{ sentence: number; name: string[] }> = [];
+  /** For the kinds that name an app. Notepad opened says nothing about Camera, or about Notepad closed. */
+  const apps = ([["app", isApp], ["close", isClose]] as const).map(([kind, by]) => {
+    const did = succeeded.filter(by).map(nameOf);
+    const refused = steps.filter((s) => by(s) && !s.ok).map(nameOf);
+    return {
+      kind,
+      did,
+      refused,
+      asked: [...words(userText), ...refused.flat()],
+      /** Apps the reply says this happened to, by the words the user (or a refused call) used for them. */
+      named: [] as Array<{ sentence: number; name: string[] }>,
+    };
+  });
 
   sentences.forEach((sentence, i) => {
     if (/\?\s*$/u.test(sentence)) return;
@@ -221,22 +241,28 @@ export function checkClaims(reply: string, steps: readonly Step[], userText: str
     const possible = clauses.map((_, j) => j > 0 && !SUBJECT.test(clauses[j]!) && MODAL.test(clauses.slice(0, j).join(" ")));
     const claimed = clauses.map((clause, j) => possible[j] ? [] : CLAIMS.filter((c) => !(c.state && plainQuestion) && claims(clause, c)));
     for (const claim of claimed.flat()) if (!succeeded.some(claim.by)) mark(i, claim.kind);
-    if (!claimed.flat().some((c) => c.kind === "app")) return;
-    clauses.forEach((clause, j) => {
-      const own = claimed[j]!.some((c) => c.kind === "app");
-      // "Notepad and Camera are open": a bare name beside the claim belongs to it.
-      const bare = claimed[j]!.length === 0 && !/\d|\b(?:is|are|was|hai|hain|tha)\b|है/iu.test(clause) && !NOT_HINDI.test(clause) && !NOT_ENGLISH.test(clause) && words(clause).length <= 4;
-      if (!own && !bare) return;
-      const name = words(clause).filter((w) => asked.some((a) => alike(a, w)) || opened.flat().some((o) => alike(o, w)));
-      if (name.length > 0 && !named.some((n) => overlap(n.name, name))) named.push({ sentence: i, name });
-    });
+    for (const { kind, did, asked, named } of apps) {
+      if (!claimed.flat().some((c) => c.kind === kind)) continue;
+      clauses.forEach((clause, j) => {
+        const own = claimed[j]!.some((c) => c.kind === kind);
+        // "Notepad and Camera are open": a bare name beside the claim belongs to it.
+        const bare = claimed[j]!.length === 0 && !/\d|\b(?:is|are|was|hai|hain|tha)\b|है/iu.test(clause) && !NOT_HINDI.test(clause) && !NOT_ENGLISH.test(clause) && words(clause).length <= 4;
+        if (!own && !bare) return;
+        const name = words(clause).filter((w) => asked.some((a) => alike(a, w)) || did.flat().some((o) => alike(o, w)));
+        if (name.length > 0 && !named.some((n) => overlap(n.name, name))) named.push({ sentence: i, name });
+      });
+    }
   });
 
-  // One open can go by another name ("browser" for Chrome), so an unmatched name
-  // counts only when no opened app is left to stand for it, or its own call failed.
-  const unmatched = named.filter((n) => !opened.some((o) => overlap(o, n.name)));
-  const spare = opened.length - (named.length - unmatched.length);
-  for (const n of unmatched) if (unmatched.length > spare || refused.some((r) => overlap(r, n.name))) mark(n.sentence, "app");
+  // One app can go by another name ("browser" for Chrome), so an unmatched name
+  // counts only when no app is left to stand for it, or its own call failed.
+  for (const { kind, did, refused, named } of apps) {
+    // "Band kar diya" was about music: nothing to compare.
+    if (did.length === 0 && refused.length === 0) continue;
+    const unmatched = named.filter((n) => !did.some((o) => overlap(o, n.name)));
+    const spare = did.length - (named.length - unmatched.length);
+    for (const n of unmatched) if (unmatched.length > spare || refused.some((r) => overlap(r, n.name))) mark(n.sentence, kind);
+  }
 
   return {
     kept: sentences.filter((_, i) => !bad.has(i)).join("").trim(),

@@ -12,7 +12,7 @@ const TROUBLE =
 /** "Not" alone may belong to an answer ("the moon is not a planet"); with one of ABLE it's about doing something. */
 const NEGATED = /\b(?:not|no|cannot|never|nahi|nahin|nahii|nhi)\b|n't\b|नहीं|नही/iu;
 const ABLE =
-  /\b(?:can|cannot|can't|could|couldn't|able|available|allow(?:ed)?|open(?:ed|ing)?|launch(?:ed)?|start(?:ed)?|set|find|found|exist|access(?:ible)?|work(?:ed|ing)?|respond(?:ing|ed)?|install(?:ed)?|support(?:ed)?|complete[d]?|done|did|didn't|check(?:ed)?|read|get|change[d]?|khol\w*|khul\w*|kar|kiya|ho|hua|hui|mil[aie]?|paya|payi|paaya|sak[at]\w*|chal\w*|lag\w*|uplabdh|maujood)\b|खोल|खुल|कर|हो|हुआ|हुई|मिल|पाय|पाई|सक|चल|लग|उपलब्ध|मौजूद/iu;
+  /\b(?:can|cannot|can't|could|couldn't|able|available|allow(?:ed)?|open(?:ed|ing)?|launch(?:ed)?|clos(?:e|ed|ing)|start(?:ed)?|set|find|found|exist|access(?:ible)?|work(?:ed|ing)?|respond(?:ing|ed)?|install(?:ed)?|support(?:ed)?|complete[d]?|done|did|didn't|check(?:ed)?|read|get|change[d]?|khol\w*|khul\w*|kar|kiya|ho|hua|hui|mil[aie]?|paya|payi|paaya|sak[at]\w*|chal\w*|lag\w*|uplabdh|maujood)\b|खोल|खुल|कर|हो|हुआ|हुई|मिल|पाय|पाई|सक|चल|लग|उपलब्ध|मौजूद/iu;
 /** Goes on about the sentence before it. */
 const GOES_ON = /^\W*(?:(?:it|this|that|they|you|try|please|maybe|perhaps|check|because|ye|yeh|ise|iska|iske|isko|aap|aapko|shayad|kyunki)\b|(?:यह|ये|इसे|इसका|इसके|इसको|आप|आपको|शायद|क्योंकि)(?=\s))/iu;
 /** A clause that can stand alone when the rest of its sentence goes. */
@@ -25,7 +25,7 @@ const SUBJECTS: Record<string, RegExp> = {
 };
 
 const appWords = (steps: readonly Step[]) =>
-  steps.filter((s) => s.capability === "app.open").flatMap((s) => words(String(s.input["name"] ?? "")));
+  steps.filter((s) => s.capability === "app.open" || s.capability === "app.close").flatMap((s) => words(String(s.input["name"] ?? "")));
 
 /**
  * `reply` without the model's own reasons for steps that failed. Answers, and

@@ -60,6 +60,10 @@ const TOOLS: Record<string, Tool> = {
   "context.active": {
     asks: [re("see|tell|know|check|detect|access|dekh\\w*|bata\\w*", "देख|बता"), re("(?:which|what|active|current|foreground|open) (?:app|application|window|program)s?|window titles?|(?:kaun ?s[ai]|konsi?|kis) (?:app|window)", "(?:कौन सा|कौनसा|किस) ऐप|विंडो")],
   },
+  "app.close": {
+    asks: [re("close|quit|exit|band", "बंद")],
+    not: re("tabs?|files?|folders?|timers?|reminders?|alarms?|music|songs?|wi-?fi|bluetooth|computer|laptop|pc|force\\w*", "टैब|फ़ाइल|फाइल|टाइमर|कंप्यूटर|लैपटॉप|गान"),
+  },
   "reminder.set": {
     asks: [re("set|create|start|add|remind|laga\\w*", "लगा|सेट|याद"), re("timers?|reminders?|alarms?|remind", "टाइमर|रिमाइंडर|अलार्म|याद")],
     not: re("cancel|delete|remove|stop|change|repeat\\w*|recurring", "कैंसल|हटा|बंद"),

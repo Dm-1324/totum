@@ -4,6 +4,7 @@
 // capability's zod schema first).
 import { execFile } from "node:child_process";
 import { isAbsolute, join } from "node:path";
+import type { StopSignal } from "@totum/shared";
 
 /** The Windows folder, or undefined if the environment doesn't name an absolute one (then nothing runs). */
 export function windowsDir(env: Record<string, string | undefined> = process.env): string | undefined {
@@ -39,8 +40,8 @@ export interface ExecResult {
 const noWindows: ExecResult = { ok: false, stdout: "", stderr: "SystemRoot is not set to an absolute path" };
 
 /** Runs `program(windowsDir)` with `args`. Fails without running when the Windows folder is unknown. */
-/** `input`, when given, is written to the program's stdin. */
-export function runProgram(program: (dir: string) => string, args: readonly string[], timeoutMs = 10_000, input?: string): Promise<ExecResult> {
+/** `input`, when given, is written to the program's stdin. Aborting `signal` ends the program early. */
+export function runProgram(program: (dir: string) => string, args: readonly string[], timeoutMs = 10_000, input?: string, signal?: StopSignal): Promise<ExecResult> {
   const dir = windowsDir();
   if (!dir) return Promise.resolve(noWindows);
   return new Promise((resolve) => {
@@ -50,6 +51,7 @@ export function runProgram(program: (dir: string) => string, args: readonly stri
       { cwd: system32(dir), env: childEnv(), timeout: timeoutMs, windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
       (error, stdout, stderr) => resolve({ ok: error === null, stdout: String(stdout), stderr: String(stderr) }),
     );
+    signal?.addEventListener("abort", () => child.kill());
     if (input !== undefined) {
       // A program that ended early closes the pipe; its result already says so.
       child.stdin?.on("error", () => {});

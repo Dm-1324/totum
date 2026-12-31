@@ -18,6 +18,7 @@ Ask two questions: **can it be undone?** and **does it leave the machine?**
 | `files.write` with backup | 1 | Backup makes it undoable |
 | `email.draft` | 1 | Draft can be deleted; nothing is sent |
 | `app.open` | 1 (2 for installers, shells, regedit, admin; via `tierOf`) | Closing the app undoes it; Totum doesn't close it for you |
+| `app.close` | 1 (2 for the same entries as `app.open`) | The app closes itself and can ask to save; opening it again is one step |
 | `shell.execute` | 2 | A command can do anything; no general undo |
 | `files.delete`, `files.move` | 2 | Hard to undo reliably across folders |
 | `email.send`, `message.send` | 3 | Leaves the machine |

@@ -34,6 +34,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
     noReply: "I don't have a good answer to that. Try asking it another way.",
     kinds: {
       app: "opening an app",
+      close: "closing an app",
       reminder: "setting a reminder",
       media: "using media controls",
       other: "something Totum has no tool for",
@@ -41,6 +42,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
     },
     tools: {
       "app.open": "opening an app",
+      "app.close": "closing an app",
       "files.read": "reading the file",
       "files.search": "searching your files",
       "files.list": "looking in the folder",
@@ -65,6 +67,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
     noReply: "Iska sahi jawab nahi de paya. Dusre tareeke se poocho.",
     kinds: {
       app: "app kholna",
+      close: "app band karna",
       reminder: "reminder lagana",
       media: "media control",
       other: "aisa kaam jiska Totum ke paas tool nahi hai",
@@ -72,6 +75,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
     },
     tools: {
       "app.open": "app kholna",
+      "app.close": "app band karna",
       "files.read": "file padhna",
       "files.search": "files dhoondhna",
       "files.list": "folder dekhna",
@@ -96,6 +100,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
     noReply: "इसका सही जवाब नहीं दे पाया। दूसरे तरीके से पूछें।",
     kinds: {
       app: "ऐप खोलना",
+      close: "ऐप बंद करना",
       reminder: "रिमाइंडर लगाना",
       media: "मीडिया कंट्रोल",
       other: "ऐसा काम जिसका Totum के पास टूल नहीं है",
@@ -103,6 +108,7 @@ export const PHRASES: Record<ReplyLanguage, Phrases> = {
     },
     tools: {
       "app.open": "ऐप खोलना",
+      "app.close": "ऐप बंद करना",
       "files.read": "फ़ाइल पढ़ना",
       "files.search": "फ़ाइलें ढूँढना",
       "files.list": "फ़ोल्डर देखना",

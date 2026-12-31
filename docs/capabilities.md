@@ -24,6 +24,7 @@ bundles (checked by `production-build.test.ts`).
 | `system.status` (battery, CPU, RAM, disk, uptime) | 0 | app `windows-system` | OS numbers, trusted | done |
 | `media.control` (volume, mute, play/pause, next/prev) | 1 | app `windows-media` | media virtual keys; undo for volume only (ADR 0009) | done |
 | `app.open` (installed apps by name) | 1/2 | app `<target>` | scope = shortcut path or packaged id; tier 2 for installers, shells, regedit, admin (ADR 0009); no undo | done |
+| `app.close` (an open app by name) | 1/2 | app `<target>` | same names and risky entries as `app.open`; WM_CLOSE to its windows, so the app can ask to save; reports "still open" unless they are gone; never ends a process; refuses Totum and the programs Windows runs on (File Explorer too); no undo; added in milestone 7 | done |
 | `reminder.set` (timer, minutes from now) | 1 | app `totum-reminders` | SQLite; main shows a notification; undo = cancel | done |
 
 ## Milestone 5 (files and context, `docs/plans/m5.md`)

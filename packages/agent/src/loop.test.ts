@@ -475,6 +475,8 @@ describe("Conversation: the user's language, per turn", () => {
 // Live, 2026-12-30: after one real open, the model only said it opened the next
 // apps, then repeated Totum's own "I didn't try" line, which showed as done.
 describe("Conversation: an order is done only when its tool was called", () => {
+  const closing: ModelToolDef[] = [...tools, { name: "app_close", description: "app_close", parameters: { type: "object", properties: { name: { type: "string" } } } }];
+
   it("shows the model that the last open was a real call", async () => {
     const { conversation, requests } = setup([calls(call("app_open", { name: "notepad" })), text("Notepad is open."), text("Hmm.")]);
     await conversation.run("open notepad");
@@ -505,6 +507,23 @@ describe("Conversation: an order is done only when its tool was called", () => {
       expect(requests.at(-1)!.messages.map((m) => m.role)).toEqual(["system", "user"]);
     },
   );
+
+  it.each(["Close Notepad.", "notepad band karo", "नोटपैड बंद कर दो"])("%s: closed only when app.close said so", async (order) => {
+    const lie = setup([calls(call("app_open", { name: "notepad" })), text("Notepad has been closed."), text("Notepad has been closed.")], {}, closing);
+    expect(await lie.conversation.run(order)).not.toMatch(/has been closed/);
+    expect(lie.conversation.lastFailed).toBe(true);
+
+    const real = setup([calls(call("app_close", { name: "notepad" })), text("Notepad has been closed.")], {}, closing);
+    expect(await real.conversation.run(order)).toBe("Notepad has been closed.");
+    expect(real.conversation.lastFailed).toBe(false);
+  });
+
+  it("an app that stays open to ask about saving isn't reported closed", async () => {
+    const stillOpen: CapabilityResult = { ok: false, code: "still_open", message: "It is still open.", untrusted: false };
+    const { conversation } = setup([calls(call("app_close", { name: "notepad" })), text("Notepad has been closed."), text("Notepad has been closed.")], { "app.close": stillOpen }, closing);
+    expect(await conversation.run("close notepad")).toBe("Didn't close Notepad - it's still open and may be asking you to save.");
+    expect(conversation.lastFailed).toBe(true);
+  });
 
   it("says which part of a message nothing tried", async () => {
     const { conversation } = setup([calls(call("system_status")), text("Battery is at 80%."), text("Battery is at 80%.")]);

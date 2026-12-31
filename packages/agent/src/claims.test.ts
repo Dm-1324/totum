@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkClaims, neverAskedFor, type Step } from "./claims.js";
 
 const open = (name: string, ok = true): Step => ({ capability: "app.open", input: { name }, ok });
+const close = (name: string, ok = true): Step => ({ capability: "app.close", input: { name }, ok });
 const reminder: Step = { capability: "reminder.set", input: { inMinutes: 2 }, ok: true };
 const media = (action: string): Step => ({ capability: "media.control", input: { action }, ok: true });
 const status: Step = { capability: "system.status", input: {}, ok: true };
@@ -35,7 +36,13 @@ describe("checkClaims: a claim with no successful result", () => {
     ["I've sent the email.", "other"],
     ["The file has been deleted.", "other"],
     ["Email bhej diya.", "other"],
-    ["Notepad band kar diya.", "other"],
+    ["Notepad band kar diya.", "close"],
+    ["Notepad has been closed.", "close"],
+    ["Notepad closed.", "close"],
+    ["I've closed Notepad.", "close"],
+    ["Closing Notepad...", "close"],
+    ["Notepad band ho gaya hai.", "close"],
+    ["नोटपैड बंद हो गया है।", "close"],
     ["Camera khul gaya hai jisse aap photo le sakte ho.", "app"],
     ["Done.", "task"],
     ["Ho gaya!", "task"],
@@ -60,6 +67,18 @@ describe("checkClaims: a claim with no successful result", () => {
     expect(unsupported("I opened Notepad and Camera.", [open("notepad"), open("camera", false)], user)).toEqual(["app"]);
     expect(unsupported("Notepad aur camera khul gaye.", [open("notepad")], "notepad aur camera kholo")).toEqual(["app"]);
     expect(unsupported("Notepad and Camera are open.", [open("notepad"), open("camera")], user)).toEqual([]);
+  });
+
+  it("opening an app doesn't support closing it, nor the other way round", () => {
+    expect(unsupported("Notepad has been closed.", [open("notepad")], "close notepad")).toEqual(["close"]);
+    expect(unsupported("Notepad is open.", [close("notepad")], "open notepad")).toEqual(["app"]);
+  });
+
+  it("finds the app that didn't close among those that did", () => {
+    const user = "close notepad and camera";
+    expect(unsupported("Notepad and Camera are closed.", [close("notepad"), close("camera", false)], user)).toEqual(["close"]);
+    expect(unsupported("Notepad and Camera are closed.", [close("notepad"), close("camera")], user)).toEqual([]);
+    expect(unsupported("Notepad is closed and Camera is open.", [close("notepad"), open("camera")], "close notepad and open camera")).toEqual([]);
   });
 
   it("keeps the honest sentences", () => {
@@ -95,6 +114,11 @@ describe("neverAskedFor", () => {
 describe("checkClaims: honest replies pass", () => {
   it.each<[string, Step[], string]>([
     ["Notepad khul gaya hai.", [open("notepad")], "notepad khol do"],
+    ["Notepad band ho gaya.", [close("notepad")], "notepad band karo"],
+    ["Your browser is closed.", [close("chrome")], "close my browser"],
+    ["Gaana band kar diya.", [media("play_pause")], "gaana band karo"],
+    ["Notepad is still open. It may be asking you to save.", [open("notepad")], "is notepad open"],
+    ["The shop is closed on Sunday.", [], "tell me about the shop"],
     ["Your browser is open.", [open("chrome")], "open my browser"],
     ["Calculator is now open.", [open("calc")], "open calculator"],
     ["नोटपैड खुल गया।", [open("notepad")], "नोटपैड खोलो"],

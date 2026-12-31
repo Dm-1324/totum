@@ -10,6 +10,7 @@ type Words = Record<ReplyLanguage, string>;
 const LABELS: Record<string, Words> = {
   "system.status": { english: "Checking your computer", hinglish: "Computer check ho raha hai", hindi: "कंप्यूटर चेक हो रहा है" },
   "app.open": { english: "Opening an app", hinglish: "App khul raha hai", hindi: "ऐप खुल रहा है" },
+  "app.close": { english: "Closing an app", hinglish: "App band ho raha hai", hindi: "ऐप बंद हो रहा है" },
   "media.control": { english: "Using media controls", hinglish: "Media control ho raha hai", hindi: "मीडिया कंट्रोल हो रहा है" },
   "reminder.set": { english: "Setting a reminder", hinglish: "Reminder lag raha hai", hindi: "रिमाइंडर लग रहा है" },
   "files.search": { english: "Searching your files", hinglish: "Files dhoondh raha hoon", hindi: "फ़ाइलें ढूँढ रहा हूँ" },
@@ -31,6 +32,7 @@ export const capabilityLabel = (capability: string, language: ReplyLanguage = "e
 const ABILITIES: Record<string, Words> = {
   "system.status": { english: "check your battery and disk space", hinglish: "battery aur disk space check karna", hindi: "बैटरी और डिस्क स्पेस चेक करना" },
   "app.open": { english: "open apps", hinglish: "apps kholna", hindi: "ऐप खोलना" },
+  "app.close": { english: "close apps", hinglish: "apps band karna", hindi: "ऐप बंद करना" },
   "media.control": { english: "control the volume and music", hinglish: "volume aur music control karna", hindi: "वॉल्यूम और म्यूज़िक कंट्रोल करना" },
   "reminder.set": { english: "set timers and reminders", hinglish: "timer aur reminder lagana", hindi: "टाइमर और रिमाइंडर लगाना" },
   "files.search": { english: "find files in Documents, Downloads and Desktop", hinglish: "Documents, Downloads aur Desktop mein files dhoondhna", hindi: "Documents, Downloads और Desktop में फ़ाइलें ढूँढना" },
@@ -65,6 +67,11 @@ const ASKS: Record<string, AskText> = {
     english: { title: (app) => `Open ${app}?`, about: "Opens this app from your Start menu." },
     hinglish: { title: (app) => `${app} kholu?`, about: "Start menu se ye app kholta hai." },
     hindi: { title: (app) => `${app} खोलूँ?`, about: "स्टार्ट मेन्यू से यह ऐप खोलता है।" },
+  },
+  "app.close": {
+    english: { title: (app) => `Close ${app}?`, about: "Closes all its windows. The app can still ask you to save." },
+    hinglish: { title: (app) => `${app} band karu?`, about: "Iski saari windows band karta hai. App save karne ka pooch sakta hai." },
+    hindi: { title: (app) => `${app} बंद करूँ?`, about: "इसकी सारी विंडो बंद करता है। ऐप सेव करने का पूछ सकता है।" },
   },
   "media.control": {
     english: { title: "Use media controls?", about: "Changes the volume, mutes, plays, pauses and skips." },
@@ -134,6 +141,7 @@ const SOURCES: Record<string, Words> = {
   "files.read": { english: "text from a file", hinglish: "ek file ka text", hindi: "एक फ़ाइल का टेक्स्ट" },
   "clipboard.read": { english: "text from your clipboard", hinglish: "aapke clipboard ka text", hindi: "आपके क्लिपबोर्ड का टेक्स्ट" },
   "app.open": { english: "app names from your Start menu", hinglish: "Start menu ke app names", hindi: "स्टार्ट मेन्यू के ऐप के नाम" },
+  "app.close": { english: "app names from your Start menu", hinglish: "Start menu ke app names", hindi: "स्टार्ट मेन्यू के ऐप के नाम" },
   "context.active": { english: "the title of a window", hinglish: "ek window ka title", hindi: "एक विंडो का टाइटल" },
 };
 const OUTSIDE: Words = { english: "outside content Totum read", hinglish: "Totum ka padha hua bahar ka content", hindi: "Totum का पढ़ा हुआ बाहरी कंटेंट" };

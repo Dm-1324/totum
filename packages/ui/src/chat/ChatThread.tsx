@@ -67,6 +67,8 @@ export function stepChipLabel(step: ChatStep): string {
       return "Checked battery";
     case "app.open":
       return detail ? `Opened ${detail}` : "Opened an app";
+    case "app.close":
+      return detail ? `Closed ${detail}` : "Closed an app";
     case "reminder.set":
       return detail ? `Set a reminder for ${detail}` : "Set a reminder";
     case "media.control":

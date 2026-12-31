@@ -2,7 +2,7 @@ import type { ModelToolDef } from "@totum/shared";
 import { describe, expect, it } from "vitest";
 import { untriedDemands } from "./demands.js";
 
-const tools = ["app_open", "files_open", "reminder_set", "media_control", "clipboard_write", "system_status"].map(
+const tools = ["app_open", "app_close", "files_open", "reminder_set", "media_control", "clipboard_write", "system_status"].map(
   (name): ModelToolDef => ({ name, description: name, parameters: {} }),
 );
 const ordered = (text: string) => untriedDemands(text, [], tools);
@@ -21,6 +21,13 @@ describe("untriedDemands", () => {
     ["नोटपैड खोल दो", "app.open"],
     ["नोटपैड खोलो।", "app.open"],
     ["कैलकुलेटर ओपन कर दो", "app.open"],
+    ["Close Notepad.", "app.close"],
+    ["please close notepad", "app.close"],
+    ["quit Brave", "app.close"],
+    ["notepad band karo", "app.close"],
+    ["chrome close kar do", "app.close"],
+    ["नोटपैड बंद कर दो", "app.close"],
+    ["gaana band karo", "media.control"],
     ["Set a timer for 5 minutes", "reminder.set"],
     ["Remind me to open Brave at 5", "reminder.set"],
     ["2 minute ka timer lagao", "reminder.set"],
@@ -39,6 +46,8 @@ describe("untriedDemands", () => {
     const text = "open notepad and set a timer for 2 minutes";
     expect(ordered(text)).toEqual(["app.open", "reminder.set"]);
     expect(untriedDemands(text, [{ capability: "app.open", input: {}, ok: false }], tools)).toEqual(["reminder.set"]);
+    // Opening it isn't closing it.
+    expect(untriedDemands("close notepad", [{ capability: "app.open", input: {}, ok: true }], tools)).toEqual(["app.close"]);
     // A file is opened in the same words.
     expect(untriedDemands("open report.pdf", [{ capability: "files.open", input: {}, ok: true }], tools)).toEqual([]);
   });
@@ -54,6 +63,11 @@ describe("untriedDemands", () => {
     "notepad khol diya",
     "timer laga diya kya",
     "Thanks",
+    "Don't close Notepad",
+    "timer band karo",
+    "laptop band karo",
+    "close the tab",
+    "The shop is close to home",
     "I opened Brave yesterday",
     "Tell me about open source",
     "Start with the first one",

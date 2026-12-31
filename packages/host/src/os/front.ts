@@ -7,6 +7,7 @@
 import { spawn } from "node:child_process";
 import type { StopSignal } from "@totum/shared";
 import { childEnv, powerShellExe, system32, windowsDir } from "./powershell.js";
+import { OWNER_CSHARP } from "./window-owner.js";
 
 /** Launch anyway if the helper isn't ready by now (its first step is a compile). */
 export const READY_MS = 4_000;
@@ -25,6 +26,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
+${OWNER_CSHARP}
 public static class TotumFront {
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
@@ -32,14 +34,6 @@ public static class TotumFront {
   [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int Size; public RECT Monitor, Work; public int Flags; }
   [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int X, Y, Data, Flags, Time; public IntPtr Extra; }
   [StructLayout(LayoutKind.Sequential)] struct INPUT { public int Type; public MOUSEINPUT Mouse; }
-  [StructLayout(LayoutKind.Sequential)] struct PROPERTYKEY { public Guid Id; public int Pid; }
-  [StructLayout(LayoutKind.Sequential)] struct PROPVARIANT { public short Type; public short R1, R2, R3; public IntPtr P1, P2; }
-  [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  interface IPropertyStore {
-    [PreserveSig] int GetCount(out int count);
-    [PreserveSig] int GetAt(int index, out PROPERTYKEY key);
-    [PreserveSig] int GetValue(ref PROPERTYKEY key, out PROPVARIANT value);
-  }
 
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
   [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
@@ -49,7 +43,6 @@ public static class TotumFront {
   [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
   [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
-  [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
   [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT p, int flags);
@@ -62,12 +55,6 @@ public static class TotumFront {
   [DllImport("user32.dll")] static extern int SendInput(int n, ref INPUT input, int size);
   [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attribute, out int value, int size);
-  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int access, bool inherit, int pid);
-  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
-  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr p, int flags, StringBuilder name, ref int size);
-  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetApplicationUserModelId(IntPtr p, ref int size, StringBuilder id);
-  [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, out IPropertyStore store);
-  [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT value);
 
   static string appId = "", exe = "", self = "";
 
@@ -81,34 +68,6 @@ public static class TotumFront {
       return true;
     }, IntPtr.Zero);
     return found;
-  }
-
-  static void Owner(IntPtr h, out string path, out string id) {
-    path = ""; id = "";
-    int pid;
-    GetWindowThreadProcessId(h, out pid);
-    IntPtr process = OpenProcess(0x1000, false, pid);
-    if (process != IntPtr.Zero) {
-      var text = new StringBuilder(1024);
-      int size = text.Capacity;
-      if (QueryFullProcessImageName(process, 0, text, ref size)) path = text.ToString();
-      text = new StringBuilder(1024);
-      size = text.Capacity;
-      if (GetApplicationUserModelId(process, ref size, text) == 0) id = text.ToString();
-      CloseHandle(process);
-    }
-    // Store apps share one frame process; the window itself says which app it is.
-    Guid iid = typeof(IPropertyStore).GUID;
-    IPropertyStore store;
-    if (id == "" && SHGetPropertyStoreForWindow(h, ref iid, out store) == 0 && store != null) {
-      var key = new PROPERTYKEY { Id = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Pid = 5 };
-      PROPVARIANT value;
-      if (store.GetValue(ref key, out value) == 0) {
-        if (value.Type == 31) id = Marshal.PtrToStringUni(value.P1) ?? "";
-        PropVariantClear(ref value);
-      }
-      Marshal.ReleaseComObject(store);
-    }
   }
 
   static bool Same(string a, string b) { return a != "" && string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
@@ -167,7 +126,7 @@ public static class TotumFront {
       IntPtr pick = IntPtr.Zero, old = IntPtr.Zero, stranger = IntPtr.Zero;
       foreach (IntPtr h in Windows()) {
         string path, id;
-        Owner(h, out path, out id);
+        TotumOwner.Of(h, out path, out id);
         if (Same(path, self)) continue;
         bool ours = Same(id, appId) || Same(path, exe);
         if (before.Contains(h)) { if (ours && old == IntPtr.Zero) old = h; continue; }

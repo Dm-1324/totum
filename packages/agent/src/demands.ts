@@ -59,6 +59,16 @@ const DEMANDS: readonly Demand[] = [
     not: /\b(?:files?|folders?|photos?|pictures?|downloads)\b|फ़ाइल|फाइल|फ़ोल्डर|फोल्डर/iu,
   },
   {
+    by: ["app.close"],
+    asks: re(
+      String.raw`${LEAD}(?:close|quit|exit)\s+(?!(?:to|with|by|in|on|as)\b)\S`,
+      `\\b(?:band|close|quit)${ORDER}`,
+      `(?:बंद|क्लोज़|क्लोज)${D_ORDER}`,
+    ),
+    // Timers, music, tabs and the computer aren't apps.
+    not: re(TIMER, D_TIMER, TRACK, VOLUME, D_TRACK, D_VOLUME, String.raw`\b(?:tabs?|computer|laptop|pc|wi-?fi|bluetooth)\b`, "टैब|कंप्यूटर|लैपटॉप|वाईफाई|वाई-फाई|ब्लूटूथ"),
+  },
+  {
     by: ["app.open", "files.open"],
     asks: re(
       String.raw`${LEAD}(?:open|launch|fire up)\s+\S`,

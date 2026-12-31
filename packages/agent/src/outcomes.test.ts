@@ -15,10 +15,18 @@ describe("outcomes in plain words", () => {
     }
   });
 
+  it.each([
+    ["english", "Didn't close Notepad - it's still open and may be asking you to save."],
+    ["hinglish", "Notepad band nahi kiya - ye abhi khula hai, shayad save karne ka pooch raha hai."],
+    ["hindi", "Notepad बंद नहीं किया - यह अभी खुला है, शायद सेव करने का पूछ रहा है।"],
+  ] as const)("an app that stayed open, in %s", (language, line) => {
+    expect(failuresOf([refused("app.close", { name: "notepad" }, "still_open")], language)).toBe(line);
+  });
+
   it("never shows an id or a code for a capability that ships", () => {
     for (const { id } of PRODUCTION_CAPABILITY_SPECS) {
       for (const language of REPLY_LANGUAGES) {
-        for (const code of ["not_granted", "app_not_found", "some_new_code"]) {
+        for (const code of ["not_granted", "app_not_found", "app_not_running", "system_app", "some_new_code"]) {
           expect(failuresOf([refused(id, {}, code)], language)).not.toMatch(/\w\.\w|_|undefined/);
         }
       }

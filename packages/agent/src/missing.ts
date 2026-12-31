@@ -5,7 +5,7 @@
 // Pattern lists, like claims.ts. When a capability for one of these ships, remove
 // its entry here.
 import { type ModelToolDef, type ReplyLanguage } from "@totum/shared";
-import { ASKS_ENGLISH, clausesOf, D_TIMER, D_VOLUME, REQUESTS, TIMER, TRACK, VOLUME } from "./claims.js";
+import { ASKS_ENGLISH, clausesOf, D_TIMER, REQUESTS, TIMER } from "./claims.js";
 import { capabilityFor } from "./tools.js";
 
 interface Missing {
@@ -65,9 +65,8 @@ const MISSING: readonly Missing[] = [
     app: "Microsoft Store",
   },
   {
-    asks: [/^(?:(?:please|pls|now|can you|could you|will you)\s+)*close\b(?!\s+to\b)|\b(?:band|close)\s+(?:kar|kr)\w*|बंद\s*कर/iu],
-    not: new RegExp(`${TRACK}|${VOLUME}|${D_VOLUME}|गान`, "iu"),
-    words: { english: "close apps", hinglish: "App band karna", hindi: "ऐप बंद करना" },
+    asks: [re("tabs?", "टैब"), re("close|band", "बंद")],
+    words: { english: "close one browser tab", hinglish: "Browser ka ek tab band karna", hindi: "ब्राउज़र का एक टैब बंद करना" },
   },
 ];
 

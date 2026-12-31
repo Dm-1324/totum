@@ -40,6 +40,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
           const app = appName(step) || "the app";
           return { did: `Opened ${app}`, didnt: `Didn't open ${app}` };
         }
+        case "app.close": {
+          const app = appName(step) || "the app";
+          return { did: `Closed ${app}`, didnt: `Didn't close ${app}` };
+        }
         case "reminder.set":
           return { did: "Set the reminder", didnt: "Didn't set the reminder" };
         case "media.control":
@@ -80,6 +84,12 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       app_index_loading: "Totum is still reading the Start menu",
       changed_since_asked: "it changed in the meantime",
       launch_failed: "Windows couldn't open it",
+      app_not_running: "it has no open window",
+      still_open: "it's still open and may be asking you to save",
+      system_app: "Windows itself runs on it",
+      own_app: "that's Totum itself",
+      close_blocked: "it runs as administrator",
+      close_failed: "Windows couldn't close it",
       key_failed: "Windows didn't accept it",
       stopped: "the task was stopped",
       host_unavailable: "Totum's host didn't answer",
@@ -109,6 +119,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
         case "app.open": {
           const app = appName(step) || "App";
           return { did: `${app} khola`, didnt: `${app} nahi khola` };
+        }
+        case "app.close": {
+          const app = appName(step) || "App";
+          return { did: `${app} band kiya`, didnt: `${app} band nahi kiya` };
         }
         case "reminder.set":
           return { did: "Reminder lagaya", didnt: "Reminder nahi lagaya" };
@@ -150,6 +164,12 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       app_index_loading: "Totum abhi Start menu padh raha hai",
       changed_since_asked: "is beech ye badal gaya",
       launch_failed: "Windows ise khol nahi paya",
+      app_not_running: "iski koi window khuli nahi hai",
+      still_open: "ye abhi khula hai, shayad save karne ka pooch raha hai",
+      system_app: "Windows khud ispar chalta hai",
+      own_app: "ye Totum khud hai",
+      close_blocked: "ye administrator ki tarah chal raha hai",
+      close_failed: "Windows ise band nahi kar paya",
       key_failed: "Windows ne ise nahi maana",
       stopped: "task rok diya gaya",
       host_unavailable: "Totum ke host ne jawab nahi diya",
@@ -179,6 +199,10 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
         case "app.open": {
           const app = appName(step) || "ऐप";
           return { did: `${app} खोला`, didnt: `${app} नहीं खोला` };
+        }
+        case "app.close": {
+          const app = appName(step) || "ऐप";
+          return { did: `${app} बंद किया`, didnt: `${app} बंद नहीं किया` };
         }
         case "reminder.set":
           return { did: "रिमाइंडर लगाया", didnt: "रिमाइंडर नहीं लगाया" };
@@ -220,6 +244,12 @@ const OUTCOMES: Record<ReplyLanguage, OutcomeWords> = {
       app_index_loading: "Totum अभी स्टार्ट मेन्यू पढ़ रहा है",
       changed_since_asked: "इस बीच यह बदल गया",
       launch_failed: "Windows इसे खोल नहीं पाया",
+      app_not_running: "इसकी कोई विंडो खुली नहीं है",
+      still_open: "यह अभी खुला है, शायद सेव करने का पूछ रहा है",
+      system_app: "Windows खुद इस पर चलता है",
+      own_app: "यह Totum खुद है",
+      close_blocked: "यह एडमिनिस्ट्रेटर की तरह चल रहा है",
+      close_failed: "Windows इसे बंद नहीं कर पाया",
       key_failed: "Windows ने इसे नहीं माना",
       stopped: "टास्क रोक दिया गया",
       host_unavailable: "Totum के होस्ट ने जवाब नहीं दिया",

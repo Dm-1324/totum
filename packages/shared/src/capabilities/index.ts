@@ -1,5 +1,5 @@
 import type { CapabilitySpec } from "../capability.js";
-import { appOpenSpec } from "./app.js";
+import { appCloseSpec, appOpenSpec } from "./app.js";
 import { clipboardReadSpec, clipboardWriteSpec } from "./clipboard.js";
 import { contextActiveSpec } from "./context.js";
 import { filesListSpec, filesOpenSpec, filesReadSpec, filesSearchSpec } from "./files.js";
@@ -24,6 +24,7 @@ export * from "./test.js";
 export const PRODUCTION_CAPABILITY_SPECS: ReadonlyArray<CapabilitySpec<unknown, unknown>> = [
   systemStatusSpec,
   appOpenSpec,
+  appCloseSpec,
   mediaControlSpec,
   reminderSetSpec,
   filesSearchSpec,

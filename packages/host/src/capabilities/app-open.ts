@@ -211,24 +211,76 @@ export function readLnkHints(bytes: Uint8Array): LnkHints {
 /** What actually launches: the shortcut file or the packaged app id. */
 export const targetOf = (entry: AppEntry) => (entry.kind === "lnk" ? entry.path : entry.appId);
 
-export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenInput, AppOpenOutput> {
-  /** The one entry a call opens, if the name picks exactly one. */
-  const resolve = (input: AppOpenInput) => {
+type Picked = { ok: true; entry: AppEntry } | Extract<Result<never>, { ok: false }>;
+
+/** The one entry `name` means, out of the index's matches for it, or why there isn't one. */
+export function pickApp(found: readonly AppEntry[], built: boolean, name: string, tool: string): Picked {
+  if (!built) {
+    return {
+      ok: false,
+      code: "app_index_loading",
+      message: "Totum is still reading the Start menu.",
+      hint: `Call ${tool} again with the same name in a moment.`,
+      untrusted: false,
+    };
+  }
+  if (found.length === 0) {
+    return {
+      ok: false,
+      code: "app_not_found",
+      message: `No installed app called ${quote(name)} is in the Start menu.`,
+      hint: "Ask the user for the app's name as it appears in the Start menu.",
+      untrusted: false,
+    };
+  }
+  if (found.length > 1) {
+    const names = found.slice(0, 5).map((e) => e.name);
+    return {
+      ok: false,
+      code: "app_ambiguous",
+      message: `Several apps match ${quote(name)}: ${names.join(", ")}.`,
+      hint: "Ask the user which one, then call again with that exact name.",
+      // The names come from the Start menu, which third-party apps write to.
+      untrusted: true,
+    };
+  }
+  return { ok: true, entry: found[0]! };
+}
+
+/** The parts of a call that name its app: the same for opening and closing it. */
+export function namesApp(index: AppIndex) {
+  /** The one entry a call is about, if the name picks exactly one. */
+  const resolve = (input: { name: string }) => {
     const found = index.match(input.name);
     return found.length === 1 ? found[0] : undefined;
   };
+  return {
+    resolve,
+    // Unresolved: a key no real target can have, so a grant on model text never covers a program.
+    scopeOf: (input: { name: string }): Scope => {
+      const entry = resolve(input);
+      return { kind: "app", app: entry ? targetOf(entry) : `name:${input.name}` };
+    },
+    targetName: (input: { name: string }) => resolve(input)?.name ?? input.name,
+    // The log also keeps which app the words picked: the request can say more than
+    // the app's name ("notepad and ..."), so Recent shows this and never `name`.
+    redact: (input: { name: string }) => {
+      const entry = resolve(input);
+      return entry ? { name: input.name, app: entry.name } : { name: input.name };
+    },
+  };
+}
+
+export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenInput, AppOpenOutput> {
+  const { resolve, scopeOf, targetName, redact } = namesApp(index);
 
   return {
     ...appOpenSpec,
     // The grant is for the exact target that will launch. The engine re-checks
     // scope and description right before run, and run resolves against the same
     // index without awaiting first, so what launches is what the user was asked about.
-    scopeOf: (input): Scope => {
-      const entry = resolve(input);
-      // Unresolved: a key no real target can have, so a grant on model text never covers a program.
-      return { kind: "app", app: entry ? targetOf(entry) : `name:${input.name}` };
-    },
-    targetName: (input) => resolve(input)?.name ?? input.name,
+    scopeOf,
+    targetName,
     // Installers, terminals, the registry editor and admin shortcuts ask every time (ADR 0009).
     tierOf: (input) => (resolve(input)?.risk ? 2 : 1),
     describe: (input) => {
@@ -238,48 +290,16 @@ export function appOpen(index: AppIndex, source: AppSource): Capability<AppOpenI
       const risk = entry.risk ? `. Asks every time: ${entry.risk}` : "";
       return `Open ${quote(entry.name)} from your Start menu (${what})${risk}`;
     },
-    // The log also keeps which app the words picked: the request can say more than
-    // the app's name ("notepad and ..."), so Recent shows this and never `name`.
-    redact: (input) => {
-      const entry = resolve(input);
-      return entry ? { name: input.name, app: entry.name } : { name: input.name };
-    },
+    redact,
     async run(input, { signal }): Promise<Result<AppOpenOutput>> {
       // Resolve first, synchronously: no index rebuild between the engine's check and the launch.
       const found = index.match(input.name);
       const built = index.built;
       // Keep the index fresh for later calls (rebuilds only when stale).
       void index.refresh();
-      if (!built) {
-        return {
-          ok: false,
-          code: "app_index_loading",
-          message: "Totum is still reading the Start menu.",
-          hint: "Call app_open again with the same name in a moment.",
-          untrusted: false,
-        };
-      }
-      if (found.length === 0) {
-        return {
-          ok: false,
-          code: "app_not_found",
-          message: `No installed app called ${quote(input.name)} is in the Start menu.`,
-          hint: "Ask the user for the app's name as it appears in the Start menu.",
-          untrusted: false,
-        };
-      }
-      if (found.length > 1) {
-        const names = found.slice(0, 5).map((e) => e.name);
-        return {
-          ok: false,
-          code: "app_ambiguous",
-          message: `Several apps match ${quote(input.name)}: ${names.join(", ")}.`,
-          hint: "Ask the user which one, then call again with that exact name.",
-          // The names come from the Start menu, which third-party apps write to.
-          untrusted: true,
-        };
-      }
-      const entry = found[0]!;
+      const picked = pickApp(found, built, input.name, "app_open");
+      if (!picked.ok) return picked;
+      const { entry } = picked;
       const outcome = await source.launch(entry, signal);
       if (outcome === "stopped") {
         return { ok: false, code: "stopped", message: "The task was stopped before this ran.", hint: "Don't continue the task.", untrusted: false };

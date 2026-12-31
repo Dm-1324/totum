@@ -18,8 +18,7 @@ describe("missingIn", () => {
     ["laptop band kar do", "shut down, restart or lock the computer"],
     ["delete this file", "delete, move or rename files"],
     ["install spotify", "install or remove apps"],
-    ["please close notepad", "close apps"],
-    ["नोटपैड बंद करो", "close apps"],
+    ["close this tab", "close one browser tab"],
   ])("%s", (text, words) => {
     expect(say(text)).toEqual([words]);
     expect(missingIn(text).only).toBe(true);
@@ -38,6 +37,9 @@ describe("missingIn", () => {
     "remind me to send the email in 5 minutes",
     "email bhejna yaad dila dena",
     "don't close notepad",
+    "please close notepad",
+    "notepad band karo",
+    "नोटपैड बंद करो",
     "is my wifi on?",
     "ye file kya hai",
     "when does the shop close",
