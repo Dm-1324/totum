@@ -32,6 +32,12 @@ describe("windowsAppCloser", () => {
     expect(f.calls[0]![1].join(" ").length).toBeLessThan(32_000);
   });
 
+  it("doesn't take every window of a program for a shortcut that passes it arguments", async () => {
+    const f = fake({ stdout: "none" });
+    await f.close(BRAVE, live());
+    expect(script(f.calls[0]![1])).toContain("if ($link.Arguments) { $exe = '' }");
+  });
+
   it("anything but a known answer is a failure, never closed", async () => {
     for (const result of [{ ok: false, stdout: "closed" }, { stdout: "" }, { stdout: "Closed it" }]) {
       expect(await fake(result).close(BRAVE, live())).toBe("failed");

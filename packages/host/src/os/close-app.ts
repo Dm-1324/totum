@@ -126,8 +126,9 @@ $exe = ''
 if ($in[1]) {
   $link = (New-Object -ComObject WScript.Shell).CreateShortcut($in[1])
   $exe = $link.TargetPath
-  # A Windows program told what to run (cmd /k ...): its other windows aren't this app.
-  if ($link.Arguments -and $exe -like "$env:SystemRoot\\*") { $exe = '' }
+  # A program told what to run (cmd /k ..., python tool.py): its other windows aren't this
+  # app, and weren't what the user approved. The app id or the exact name must match instead.
+  if ($link.Arguments) { $exe = '' }
 }
 [TotumClose]::Run($in[0], $exe, $in[2], $in[3], $in[4].Split(','), ${WAIT_MS})
 `;

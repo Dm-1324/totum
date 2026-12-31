@@ -102,12 +102,12 @@ describe("watchFullscreen", () => {
       const child = spawnFullscreenProbe();
       try {
         await new Promise((resolve) => overlay.stdout.once("data", resolve));
-        let after = 0;
         const answers = await new Promise<string[]>((resolve) => {
           const seen: string[] = [];
           child.stdout!.on("data", (c) => {
-            seen.push(...String(c).trim().split(/\s+/));
-            if (++after === 4) resolve(seen.slice(-3));
+            // A line and its line break can come in separate chunks.
+            seen.push(...(String(c).match(/[01]/g) ?? []));
+            if (seen.length >= 4) resolve(seen.slice(-3));
           });
         });
         expect(answers).toEqual(["0", "0", "0"]);
